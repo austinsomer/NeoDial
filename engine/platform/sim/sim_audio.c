@@ -17,7 +17,8 @@ enum {
     BYTES_PER_FRAME = STEREO * (int)sizeof(float),
     SLOT_COUNT = 2,
     HOST_PATH_CAPACITY = 1024,
-    MILLISECONDS_PER_SECOND = 1000
+    MILLISECONDS_PER_SECOND = 1000,
+    HEARD_FRAMES = 32768
 };
 
 static const float DECIBELS_PER_FACTOR_OF_TEN = 20.0f;
@@ -51,6 +52,8 @@ typedef struct SimAudio {
 
 static SimAudio audio;
 static float chunk[CHUNK_FRAMES * STEREO];
+static int16_t heard[HEARD_FRAMES];
+static uint32_t heard_count;
 static int32_t fixed_chunk[CHUNK_FRAMES * STEREO];
 
 static void lock(void)
@@ -165,6 +168,9 @@ static void measure_chunk(uint64_t frames)
         float mono = (chunk[frame * STEREO] + chunk[frame * STEREO + 1]) * MEASURE_SCALE;
         int64_t sample = (int64_t)mono;
         audio.measure.sum_squares += (uint64_t)(sample * sample);
+        heard[heard_count++ % HEARD_FRAMES] = (int16_t)(sample > INT16_MAX   ? INT16_MAX
+                                                        : sample < INT16_MIN ? INT16_MIN
+                                                                             : sample);
     }
     audio.measure.frames += (uint32_t)frames;
 }
@@ -414,6 +420,25 @@ HalAudioMeasure hal_audio_measure(void)
     audio.measure = (HalAudioMeasure){0};
     unlock();
     return measure;
+}
+
+bool hal_audio_listen(int16_t *mono, uint32_t count, uint32_t rate)
+{
+    lock();
+    const SimTrack *track = current_track();
+    uint32_t stride = track->open ? (track->decoder.sample_rate + rate / 2) / rate : 0;
+    stride = stride > 0 ? stride : 1;
+    bool ready = audio.state == HAL_AUDIO_PLAYING && heard_count >= count * stride;
+    uint32_t frame = heard_count - count * stride;
+    for (uint32_t index = 0; ready && index < count; index++) {
+        int32_t sum = 0;
+        for (uint32_t step = 0; step < stride; step++) {
+            sum += heard[frame++ % HEARD_FRAMES];
+        }
+        mono[index] = (int16_t)(sum / (int32_t)stride);
+    }
+    unlock();
+    return ready;
 }
 
 void hal_audio_static(uint32_t level)

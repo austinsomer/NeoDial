@@ -105,6 +105,7 @@ typedef enum ScreenKind {
     SCREEN_BLUETOOTH,
     SCREEN_BLUETOOTH_DEVICE,
     SCREEN_CLOCK,
+    SCREEN_THEMES,
     SCREEN_SOURCE
 } ScreenKind;
 
@@ -191,6 +192,8 @@ typedef struct NeoDialApp {
     bool podcasts_present;
     RowList settings_list;
     RowList clock_list;
+    RowList themes_list;
+    Meter meter;
     ClockSetup clock_setup;
     char clock_text[ROW_VALUE_BYTES];
     UsbChoice choice;
@@ -758,6 +761,30 @@ static void clock_ok(void)
     row_list_refresh(&app.clock_list);
 }
 
+static void preview_theme(void)
+{
+    PaletteKind kind = (PaletteKind)app.themes_list.list.selected;
+    app.palette = palette_of(palette_for_hour(kind, current_hour()));
+    app.view.palette = app.palette;
+}
+
+static void themes_ok(void)
+{
+    app.prefs.palette = (PaletteKind)app.themes_list.list.selected;
+    (void)prefs_save(&app.prefs);
+    apply_look();
+    pop_screen();
+    row_list_refresh(&app.settings_list);
+}
+
+static bool theme_row(void *context, int index, ListRow *row)
+{
+    (void)context;
+    copy_text(row->title, sizeof row->title, palette_name((PaletteKind)index));
+    copy_text(row->value, sizeof row->value, (int)app.prefs.palette == index ? "In use" : "");
+    return true;
+}
+
 static void settings_ok(void)
 {
     Setup setup = setup_context();
@@ -769,6 +796,10 @@ static void settings_ok(void)
         app.clock_setup.editing = false;
         row_list_open(&app.clock_list, CLOCK_SETUP_ROWS, 1, true);
         push(SCREEN_CLOCK);
+        break;
+    case SETUP_OPEN_THEMES:
+        row_list_open(&app.themes_list, PALETTE_COUNT, (int)app.prefs.palette, true);
+        push(SCREEN_THEMES);
         break;
     case SETUP_OPEN_BLUETOOTH:
         open_bluetooth();
@@ -1106,6 +1137,7 @@ static void go_home(void)
         return;
     }
     drop_moving_station();
+    apply_look();
     app.leaving = top();
     app.depth = 1;
     dial_drop(&app.now_playing.dial);
@@ -1471,6 +1503,7 @@ static void set_display(bool on)
     use_wanted_clock();
     if (on) {
         frame_diff_forget(&frame_diff);
+        apply_look();
         app.depth = 1;
         app.slide.active = false;
         app.summaries_stale = true;
@@ -1601,6 +1634,10 @@ static void turn(InputAction action)
             row_list_turn(&app.clock_list, action.direction);
         }
         return;
+    case SCREEN_THEMES:
+        row_list_turn(&app.themes_list, action.direction);
+        preview_theme();
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -1660,6 +1697,9 @@ static void press_ok(void)
         return;
     case SCREEN_CLOCK:
         clock_ok();
+        return;
+    case SCREEN_THEMES:
+        themes_ok();
         return;
     case SCREEN_SOURCE:
         return;
@@ -1739,6 +1779,7 @@ static NowPlayingLook now_playing_look(void)
                              .context = app.context[0] != '\0' ? app.context : "NOW PLAYING",
                              .format = app.format};
     return (NowPlayingLook){.palette = app.palette,
+                            .meter = &app.meter,
                             .battery_percent = app.view.battery_percent,
                             .now_ms = app.now_ms,
                             .state = state};
@@ -1791,6 +1832,10 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         copy_text(label, sizeof label, "TIME AND DATE");
         look.hint = clock_setup_hint(&app.clock_setup, app.clock_list.list.selected);
         rows = &app.clock_list;
+    } else if (screen == SCREEN_THEMES) {
+        copy_text(label, sizeof label, "THEME");
+        look.hint = "OK KEEPS IT \xC2\xB7 HOLD OK FOR HOME";
+        rows = &app.themes_list;
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
         look.note = "PICKS UP WHERE YOU LEFT OFF";
@@ -1855,6 +1900,7 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_BLUETOOTH:
     case SCREEN_BLUETOOTH_DEVICE:
     case SCREEN_CLOCK:
+    case SCREEN_THEMES:
         draw_list_screen(canvas, screen);
         return;
     case SCREEN_SOURCE:
@@ -1995,7 +2041,7 @@ static bool animating(void)
         &app.settings_list.list,   &app.editor.list.list,     &app.editor.menu.list,
         &app.editor.pick.list,     &app.books_list.list,      &app.shows_list.list,
         &app.episodes_list.list,   &app.bt_list.list,         &app.bt_device_list.list,
-        &app.clock_list.list};
+        &app.clock_list.list,      &app.themes_list.list};
     bool lists_moving = false;
     for (size_t index = 0; index < sizeof lists / sizeof lists[0]; index++) {
         lists_moving =
@@ -2345,6 +2391,9 @@ static void prepare_screen(ScreenKind screen)
         }
         row_list_prepare(&app.clock_list, clock_setup_row, &app.clock_setup);
         return;
+    case SCREEN_THEMES:
+        row_list_prepare(&app.themes_list, theme_row, NULL);
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -2378,6 +2427,7 @@ static void update_screens(uint32_t fraction)
     pointer_list_update(&app.bt_list.list, fraction);
     pointer_list_update(&app.bt_device_list.list, fraction);
     pointer_list_update(&app.clock_list.list, fraction);
+    pointer_list_update(&app.themes_list.list, fraction);
 }
 
 static void follow_awake(void)
@@ -2640,6 +2690,15 @@ void app_start(void)
     }
 }
 
+static void follow_meter(void)
+{
+    bool shown = app.display_on && app.palette->meter != 0 && top() == SCREEN_NOW_PLAYING &&
+                 !app.slide.active;
+    if (shown && meter_step(&app.meter, playback().state == PLAYER_PLAYING, app.now_ms)) {
+        app.dirty = true;
+    }
+}
+
 void app_step(void)
 {
     hal_audio_service();
@@ -2688,6 +2747,7 @@ void app_step(void)
         app.intro = false;
         app.dirty = true;
     }
+    follow_meter();
     if (app.display_on && (app.dirty || animating())) {
         app.dirty = false;
         prepare_screen(top());

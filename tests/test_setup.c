@@ -65,11 +65,34 @@ static void damaged_preferences_are_refused(void)
     CHECK(!prefs_decode(bytes, 8, &prefs));
 }
 
-static void the_defaults_have_the_auto_palette_and_no_station(void)
+static void the_defaults_have_the_hifi_theme_and_no_station(void)
 {
     Prefs prefs = prefs_defaults();
-    CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
+    CHECK_EQUAL(PALETTE_HIFI, prefs.palette);
     CHECK_EQUAL(PREFS_NO_STATION, prefs.station_id);
+}
+
+static void every_theme_survives_saving(void)
+{
+    for (int kind = 0; kind < PALETTE_COUNT; kind++) {
+        Prefs prefs = prefs_defaults();
+        prefs.palette = (PaletteKind)kind;
+        uint8_t bytes[PREFS_BYTES];
+        prefs_encode(&prefs, bytes);
+        Prefs back = prefs_defaults();
+        CHECK(prefs_decode(bytes, sizeof bytes, &back));
+        CHECK_EQUAL(kind, back.palette);
+    }
+}
+
+static void the_theme_row_names_the_theme(void)
+{
+    Prefs prefs = prefs_defaults();
+    Setup setup = {.prefs = &prefs};
+    ListRow row = {.valid = false};
+    CHECK(setup_row(&setup, SETUP_THEME, &row));
+    CHECK(strcmp(row.title, "Theme") == 0);
+    CHECK(strcmp(row.value, "Hi-fi") == 0);
 }
 
 static void the_sleep_timer_counts_down_in_minutes(void)
@@ -128,13 +151,8 @@ static void toggles_flip_the_preferences(void)
     Prefs prefs = prefs_defaults();
     SleepTimer sleep = {.choice = 0};
     Setup setup = {.prefs = &prefs, .stations = &stations, .sleep = &sleep, .now_ms = 100};
-    CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
-    CHECK_EQUAL(SETUP_LOOK_CHANGED, setup_press(&setup, SETUP_PALETTE));
-    CHECK_EQUAL(PALETTE_PAPER, prefs.palette);
-    CHECK_EQUAL(SETUP_LOOK_CHANGED, setup_press(&setup, SETUP_PALETTE));
-    CHECK_EQUAL(PALETTE_INK, prefs.palette);
-    CHECK_EQUAL(SETUP_LOOK_CHANGED, setup_press(&setup, SETUP_PALETTE));
-    CHECK_EQUAL(PALETTE_AUTO, prefs.palette);
+    CHECK_EQUAL(SETUP_OPEN_THEMES, setup_press(&setup, SETUP_THEME));
+    CHECK_EQUAL(PALETTE_HIFI, prefs.palette);
     CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_SLEEP));
     CHECK_EQUAL(1, sleep.choice);
     CHECK_EQUAL(100 + 15 * SETUP_MINUTE_MS, sleep.ends_ms);
@@ -331,7 +349,9 @@ int main(void)
         preferences_survive_a_round_trip,
         an_older_file_with_clicks_saved_still_loads,
         damaged_preferences_are_refused,
-        the_defaults_have_the_auto_palette_and_no_station,
+        the_defaults_have_the_hifi_theme_and_no_station,
+        every_theme_survives_saving,
+        the_theme_row_names_the_theme,
         the_sleep_timer_counts_down_in_minutes,
         the_sleep_timer_ends_once,
         every_row_has_a_name,

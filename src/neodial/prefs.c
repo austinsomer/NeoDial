@@ -34,7 +34,7 @@ static uint32_t le32(const uint8_t *bytes)
 
 Prefs prefs_defaults(void)
 {
-    return (Prefs){.palette = PALETTE_AUTO,
+    return (Prefs){.palette = PALETTE_HIFI,
 
                    .reduce_motion = false,
                    .station_id = PREFS_NO_STATION,

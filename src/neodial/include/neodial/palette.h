@@ -6,6 +6,14 @@ typedef enum PaletteKind {
     PALETTE_PAPER,
     PALETTE_INK,
     PALETTE_AUTO,
+    PALETTE_HIFI,
+    PALETTE_OMARCHY,
+    PALETTE_SMOKE,
+    PALETTE_WHEEL,
+    PALETTE_DUSK,
+    PALETTE_POCKET,
+    PALETTE_MIXTAPE,
+    PALETTE_ONE_BIT,
     PALETTE_COUNT
 } PaletteKind;
 
@@ -24,7 +32,9 @@ typedef struct Palette {
     Color sel_bg;
     Color sel_ink;
     Color sel_mute;
+    Color meter;
 } Palette;
 
 const Palette *palette_of(PaletteKind kind);
+const char *palette_name(PaletteKind kind);
 PaletteKind palette_for_hour(PaletteKind choice, int hour);

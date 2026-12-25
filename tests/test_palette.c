@@ -13,6 +13,45 @@ static void check_color(const char *name, Color actual, Color expected)
     }
 }
 
+static int linear(int value, int most)
+{
+    int percent = value * 100 / most;
+    return percent * percent;
+}
+
+static int brightness(Color color)
+{
+    return (2126 * linear(color >> 11, 31) + 7152 * linear(color >> 5 & 63, 63) +
+            722 * linear(color & 31, 31)) /
+           10000;
+}
+
+static void check_contrast(const char *theme, const char *what, Color first, Color second,
+                           int least_tenths)
+{
+    int one = brightness(first) + 500;
+    int two = brightness(second) + 500;
+    int tenths = one > two ? one * 10 / two : two * 10 / one;
+    if (tenths < least_tenths) {
+        printf("FAIL %s %s: contrast %d.%d\n", theme, what, tenths / 10, tenths % 10);
+        failures++;
+    }
+}
+
+static void check_theme(PaletteKind kind)
+{
+    const Palette *look = palette_of(kind);
+    const char *name = palette_name(kind);
+    if (name[0] == '\0') {
+        printf("FAIL theme %d has no name\n", (int)kind);
+        failures++;
+    }
+    check_contrast(name, "text", look->bg, look->ink, 70);
+    check_contrast(name, "quiet text", look->bg, look->mute, 45);
+    check_contrast(name, "row names", look->bg, look->key, 45);
+    check_contrast(name, "selected text", look->sel_bg, look->sel_ink, 40);
+}
+
 int main(void)
 {
     const Palette *paper = palette_of(PALETTE_PAPER);
@@ -35,6 +74,15 @@ int main(void)
     check_color("ink stays ink", palette_of(palette_for_hour(PALETTE_INK, 12))->bg, ink->bg);
     check_color("paper stays paper", palette_of(palette_for_hour(PALETTE_PAPER, 23))->bg,
                 paper->bg);
+    for (int kind = 0; kind < PALETTE_COUNT; kind++) {
+        check_theme((PaletteKind)kind);
+    }
+    check_color("only hi-fi has a meter", palette_of(PALETTE_OMARCHY)->meter, 0);
+    check_color("hi-fi meter", palette_of(PALETTE_HIFI)->meter, COLOR_RGB(0x3F, 0xE3, 0xCB));
+    if (palette_name((PaletteKind)99)[0] != '\0') {
+        printf("FAIL an unknown theme has a name\n");
+        failures++;
+    }
     if (failures != 0) {
         printf("%d failure(s)\n", failures);
         return 1;

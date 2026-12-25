@@ -10,6 +10,7 @@
 #include "radio/stations.h"
 
 typedef enum SetupRow {
+    SETUP_THEME,
     SETUP_STATIONS,
     SETUP_EQUALIZER,
     SETUP_SLEEP,
@@ -24,7 +25,6 @@ typedef enum SetupRow {
     SETUP_CLOCK,
     SETUP_HOUR_FORMAT,
     SETUP_REDUCE_MOTION,
-    SETUP_PALETTE,
     SETUP_RESCAN,
     SETUP_ABOUT,
     SETUP_ROW_COUNT
@@ -36,6 +36,7 @@ typedef enum SetupResult {
     SETUP_OPEN_STATIONS,
     SETUP_OPEN_BLUETOOTH,
     SETUP_OPEN_CLOCK,
+    SETUP_OPEN_THEMES,
     SETUP_RESCAN_NOW,
     SETUP_LOOK_CHANGED
 } SetupResult;

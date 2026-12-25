@@ -39,6 +39,7 @@ enum {
     STATIC_LEAD_MS = 60,
     STATIC_RATE = 44100,
     MEASURE_SHIFT = 16,
+    LISTEN_SPARE_DIVISOR = 4,
     OUTPUT_SHIFT = 8,
     SLOW_CLOCK_MHZ = 96,
     SLOW_CLOCK_MAX_RATE = 48000,
@@ -1372,4 +1373,29 @@ HalAudioMeasure hal_audio_measure(void)
     }
     measure.frames = count;
     return measure;
+}
+
+bool hal_audio_listen(int16_t *mono, uint32_t count, uint32_t rate)
+{
+    if (!engine_ready || !transferring || tone_active || engine.state != AUDIO_ENGINE_PLAYING) {
+        return false;
+    }
+    uint32_t stride = (path_rate + rate / 2) / rate;
+    stride = stride > 0 ? stride : 1;
+    uint32_t buffered = audio_engine_buffered(&engine, consumed);
+    if (buffered < count * stride || buffered < RING_FRAMES / LISTEN_SPARE_DIVISOR) {
+        return false;
+    }
+    uint32_t frames = ring_words / WORDS_PER_FRAME;
+    uint32_t frame = dma_loop_position(dmac_source(), ring_address(), ring_words) / WORDS_PER_FRAME;
+    for (uint32_t index = 0; index < count; index++) {
+        int32_t sum = 0;
+        for (uint32_t step = 0; step < stride; step++) {
+            const uint32_t *words = &music_ring[WORDS_PER_FRAME * frame];
+            sum += ((int32_t)words[0] >> MEASURE_SHIFT) + ((int32_t)words[1] >> MEASURE_SHIFT);
+            frame = frame + 1 == frames ? 0 : frame + 1;
+        }
+        mono[index] = (int16_t)(sum / (int32_t)(WORDS_PER_FRAME * stride));
+    }
+    return true;
 }

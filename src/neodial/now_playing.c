@@ -568,8 +568,14 @@ static void draw_progress(Canvas *canvas, const Dial *dial, NowPlayingLook look)
 {
     const Palette *palette = look.palette;
     int played = bar_x(look.state.position_ms, look.state.duration_ms);
-    canvas_fill_rect(canvas, (Rect){BAR_LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT}, palette->faint);
-    canvas_fill_rect(canvas, (Rect){BAR_LEFT, BAR_Y, played - BAR_LEFT, BAR_HEIGHT}, palette->ink);
+    if (palette->meter != 0) {
+        meter_draw_progress(canvas, (Rect){BAR_LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT}, played,
+                            palette);
+    } else {
+        canvas_fill_rect(canvas, (Rect){BAR_LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT}, palette->faint);
+        canvas_fill_rect(canvas, (Rect){BAR_LEFT, BAR_Y, played - BAR_LEFT, BAR_HEIGHT},
+                         palette->ink);
+    }
     if (dial->grab != DIAL_GRAB_POSITION) {
         canvas_fill_rect(canvas, (Rect){played - 1, BAR_Y - 5, 2, 12}, palette->acc);
         return;
@@ -626,7 +632,11 @@ void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook l
         draw_text(canvas, empty, (Point){CENTRE_X, 160}, "Nothing playing");
         return;
     }
-    draw_covers(canvas, screen, look.state);
+    if (look.palette->meter != 0 && !now_playing_sliding(screen, look.state.single_album)) {
+        meter_draw(canvas, look.meter, look.palette);
+    } else {
+        draw_covers(canvas, screen, look.state);
+    }
     draw_progress(canvas, &screen->dial, look);
     draw_details(canvas, screen, look);
     if (screen->dial.rise > 0) {

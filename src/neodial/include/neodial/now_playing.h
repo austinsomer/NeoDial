@@ -7,6 +7,7 @@
 #include "neodial/catalog.h"
 #include "neodial/cover.h"
 #include "neodial/dial.h"
+#include "neodial/meter.h"
 #include "neodial/palette.h"
 
 enum {
@@ -44,6 +45,7 @@ typedef struct NowPlayingState {
 
 typedef struct NowPlayingLook {
     const Palette *palette;
+    const Meter *meter;
     int battery_percent;
     uint32_t now_ms;
     NowPlayingState state;

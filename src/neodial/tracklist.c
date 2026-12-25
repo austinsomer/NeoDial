@@ -1,7 +1,6 @@
 #include "neodial/tracklist.h"
 
 #include "core/string_builder.h"
-#include "fonts/fonts.h"
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
@@ -126,7 +125,7 @@ static void draw_row(Canvas *canvas, const TrackList *list, int index, TrackList
     int32_t distance = pointer_list_offset(&list->list, index);
     int top = BAND_Y + (int)(distance * PITCH / MOTION_ONE);
     bool on = distance > -500 && distance < 500;
-    DrawText title = {.font = &FONT_INTER_REGULAR_12,
+    DrawText title = {.font = &FONT_NEODIAL_REGULAR_12,
                       .color = on ? palette->sel_ink : palette->ink,
                       .max_width = 138};
     if (back) {

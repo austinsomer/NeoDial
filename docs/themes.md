@@ -1,0 +1,25 @@
+# Themes in this build
+
+This build of NeoDial adds a theme list, a Hi-fi theme with a live spectrum, and the B612 font.
+
+## Choosing a theme
+
+Open Settings and press OK on **Theme**. Turning the wheel shows each theme straight away. OK keeps it. Holding OK goes home and keeps the old one.
+
+Themes: Paper, Ink, Auto, Hi-fi, Omarchy, Smoke, Click wheel, Dusk, Pocket radio, Mixtape and One bit. Hi-fi is the default. A preference file saved by an earlier NeoDial keeps its theme.
+
+## Adding a theme
+
+Add an entry to `PaletteKind` just before `PALETTE_COUNT` (never in the middle: the number is saved), then its colours and name in `src/neodial/palette.c`. `tests/test_palette.c` checks that every theme's text has enough contrast. A theme with a `meter` colour shows the spectrum in place of the cover.
+
+## The spectrum
+
+`hal_audio_listen()` copies a few samples from the buffer the sound chip is about to play. It only reads. `src/neodial/meter.c` measures 24 bands from 60 Hz to 15 kHz, 25 times a second, at 3 dB a row.
+
+If the player has less than a quarter of its sound buffer to spare, the spectrum waits, so that decoding always comes first. It runs only on Now Playing with the screen on.
+
+`tools/build_meter.py` works out the band table.
+
+## The font
+
+B612 was drawn for aircraft displays and is under the SIL Open Font License (`engine/assets/fonts/b612/OFL.txt`). Accented letters and other scripts still use Inter and Noto.

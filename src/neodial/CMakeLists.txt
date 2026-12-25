@@ -31,6 +31,7 @@ add_library(neodial_app STATIC
     home_view.c
     input.c
     library_menu.c
+    meter.c
     motion.c
     now_playing.c
     palette.c

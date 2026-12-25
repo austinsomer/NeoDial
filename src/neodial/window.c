@@ -36,12 +36,7 @@ bool window_ready(void)
     return current != NULL;
 }
 
-const Font *window_font_medium_15(void)
-{
-    return window_ready() ? current->medium_15 : &FONT_NEODIAL_REGULAR_12;
-}
-
 const Font *window_font_medium_24(void)
 {
-    return window_ready() ? current->medium_24 : &FONT_NEODIAL_REGULAR_12;
+    return window_ready() ? current->medium_24 : &FONT_NEODIAL_MEDIUM_15;
 }

@@ -2,7 +2,6 @@
 
 #include <stddef.h>
 
-#include "fonts/fonts.h"
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
@@ -75,7 +74,7 @@ static void draw_value(Canvas *canvas, const ListRow *row, int baseline, bool on
     bool off = row->value[0] == 'O' && row->value[1] == 'f' && row->value[2] == 'f';
     Color color =
         on ? (off ? palette->sel_mute : palette->sel_ink) : (off ? palette->mute : palette->ink);
-    DrawText value = {.font = &FONT_INTER_REGULAR_12, .color = color, .align = DRAW_RIGHT};
+    DrawText value = {.font = &FONT_NEODIAL_REGULAR_12, .color = color, .align = DRAW_RIGHT};
     draw_text(canvas, value, (Point){226, baseline}, row->value);
 }
 
@@ -101,7 +100,7 @@ static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, cons
         DrawText detail = {.font = &FONT_NEODIAL_REGULAR_11,
                            .color = row->marked ? palette->acc
                                                 : (on ? palette->sel_mute : palette->mute),
-                           .max_width = 200};
+                           .max_width = row->value[0] != '\0' ? 172 : 200};
         draw_text(canvas, detail, (Point){16, top + 34}, row->detail);
     }
     draw_value(canvas, row, top + 27, on, palette);
@@ -117,11 +116,11 @@ static void draw_compact_row(Canvas *canvas, const RowList *screen, int index,
     int32_t distance = pointer_list_offset(&screen->list, index);
     int top = COMPACT_BAND_Y + (int)(distance * COMPACT_PITCH / MOTION_ONE);
     bool on = distance > -NEAR && distance < NEAR;
-    DrawText key = {.font = on ? &FONT_INTER_SEMIBOLD_16 : &FONT_INTER_REGULAR_12,
+    DrawText key = {.font = on ? &FONT_NEODIAL_MEDIUM_15 : &FONT_NEODIAL_REGULAR_12,
                     .color = on ? palette->sel_ink : palette->key,
                     .max_width = 130};
     draw_text(canvas, key, (Point){14, top + 23}, row->title);
-    DrawText value = {.font = &FONT_INTER_REGULAR_12,
+    DrawText value = {.font = &FONT_NEODIAL_REGULAR_12,
                       .color = on ? palette->sel_ink : palette->ink,
                       .align = DRAW_RIGHT,
                       .max_width = 96};

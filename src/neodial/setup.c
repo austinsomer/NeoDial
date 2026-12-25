@@ -5,6 +5,7 @@
 #include "neodial/chrome.h"
 
 static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
+    [SETUP_THEME] = "Theme",
     [SETUP_STATIONS] = "Radio stations",
     [SETUP_EQUALIZER] = "Equalizer",
     [SETUP_SLEEP] = "Sleep timer",
@@ -19,7 +20,6 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_CLOCK] = "Time and date",
     [SETUP_HOUR_FORMAT] = "Clock",
     [SETUP_REDUCE_MOTION] = "Reduce motion",
-    [SETUP_PALETTE] = "Palette",
     [SETUP_RESCAN] = "Rescan music",
     [SETUP_ABOUT] = "About",
 };
@@ -155,10 +155,8 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
     case SETUP_REDUCE_MOTION:
         string_builder_append(builder, setup->prefs->reduce_motion ? "On" : "Off");
         return;
-    case SETUP_PALETTE:
-        string_builder_append(builder, setup->prefs->palette == PALETTE_INK     ? "Ink"
-                                       : setup->prefs->palette == PALETTE_PAPER ? "Paper"
-                                                                                : "Auto");
+    case SETUP_THEME:
+        string_builder_append(builder, palette_name(setup->prefs->palette));
         return;
     case SETUP_RESCAN:
         return;
@@ -296,10 +294,8 @@ SetupResult setup_press(Setup *setup, int index)
         setup->prefs->reduce_motion = !setup->prefs->reduce_motion;
         (void)prefs_save(setup->prefs);
         return SETUP_LOOK_CHANGED;
-    case SETUP_PALETTE:
-        setup->prefs->palette = (PaletteKind)((setup->prefs->palette + 1) % PALETTE_COUNT);
-        (void)prefs_save(setup->prefs);
-        return SETUP_LOOK_CHANGED;
+    case SETUP_THEME:
+        return SETUP_OPEN_THEMES;
     case SETUP_RESCAN:
         return SETUP_RESCAN_NOW;
     }

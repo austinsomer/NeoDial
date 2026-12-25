@@ -154,6 +154,7 @@ void hal_audio_allow_slow_clock(bool allowed);
 void hal_audio_click(uint32_t level);
 void hal_audio_static(uint32_t level);
 HalAudioMeasure hal_audio_measure(void);
+bool hal_audio_listen(int16_t *mono, uint32_t count, uint32_t rate);
 HalAudioStatus hal_audio_status(void);
 HalAudioStats hal_audio_stats(void);
 void hal_audio_service(void);

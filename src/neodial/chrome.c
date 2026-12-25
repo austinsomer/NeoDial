@@ -1,7 +1,6 @@
 #include "neodial/chrome.h"
 
 #include "core/string_builder.h"
-#include "fonts/fonts.h"
 #include "gfx/text.h"
 #include "hal/display.h"
 #include "neodial/draw.h"

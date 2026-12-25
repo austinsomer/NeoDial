@@ -11,6 +11,5 @@
 extern const NeoDialWindow WINDOW_TABLE;
 
 ECHO_NP_FACES_ENTRY const NeoDialWindow WINDOW_TABLE = {
-    .medium_15 = &WINDOW_FONT_MEDIUM_15,
     .medium_24 = &WINDOW_FONT_MEDIUM_24,
 };

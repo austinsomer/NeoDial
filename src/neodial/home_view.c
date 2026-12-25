@@ -1,7 +1,6 @@
 #include "neodial/home_view.h"
 
 #include "core/string_builder.h"
-#include "fonts/fonts.h"
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
@@ -123,9 +122,9 @@ static void settings_row(const Readout *readout, int row, const char *key, const
 {
     const Palette *palette = readout->view->palette;
     int baseline = 74 + row * 24;
-    DrawText name = {.font = &FONT_INTER_REGULAR_12, .color = palette->key};
+    DrawText name = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->key};
     text(readout, name, (Point){16, baseline}, key);
-    DrawText shown = {.font = &FONT_INTER_REGULAR_12, .color = palette->ink, .align = DRAW_RIGHT};
+    DrawText shown = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->ink, .align = DRAW_RIGHT};
     text(readout, shown, (Point){224, baseline}, value);
     if (row < 3) {
         canvas_fill_rect(readout->canvas, (Rect){16, baseline + 9, 208, 1},
@@ -325,7 +324,7 @@ static const Font *source_font(int closeness)
     if (closeness >= MOTION_ONE - HOME_NUDGE) {
         return &FONT_NEODIAL_MEDIUM_24;
     }
-    return closeness > 350 ? &FONT_INTER_SEMIBOLD_16 : &FONT_INTER_REGULAR_12;
+    return closeness > 350 ? &FONT_NEODIAL_MEDIUM_15 : &FONT_NEODIAL_REGULAR_12;
 }
 
 static void draw_source_names(Canvas *canvas, const Home *home, const Palette *palette)

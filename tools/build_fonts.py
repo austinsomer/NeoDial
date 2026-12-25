@@ -1,4 +1,4 @@
-"""Render NeoDial's own Inter sizes with the engine's font builder."""
+"""Render NeoDial's own B612 sizes with the engine's font builder."""
 
 import argparse
 import json
@@ -17,8 +17,8 @@ SOURCE = ROOT / "src" / "neodial" / "fonts.c"
 HEADER = ROOT / "src" / "neodial" / "include" / "neodial" / "fonts.h"
 WINDOW_SOURCE = ROOT / "src" / "neodial" / "window_fonts.c"
 WINDOW_HEADER = ROOT / "src" / "neodial" / "include" / "neodial" / "window_fonts.h"
-RESIDENT_BITMAPS = ("NEODIAL_REGULAR_12",)
-WINDOW_FONTS = ("NEODIAL_MEDIUM_15", "NEODIAL_MEDIUM_24")
+RESIDENT_BITMAPS = ("NEODIAL_REGULAR_11", "NEODIAL_REGULAR_12", "NEODIAL_MEDIUM_15")
+WINDOW_FONTS = ("NEODIAL_MEDIUM_24",)
 WINDOW_PREAMBLE = ('#include "neodial/window_fonts.h"\n\n#include <stdint.h>\n\n'
                    '#include "core/resident.h"\n\n')
 

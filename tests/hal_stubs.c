@@ -1,3 +1,7 @@
+#include "hal_stubs.h"
+
+#include <stddef.h>
+
 #include "hal/audio.h"
 #include "hal/bluetooth.h"
 #include "hal/clock.h"
@@ -70,6 +74,22 @@ void hal_audio_set_gain(HalAudioGain gain)
 void hal_audio_set_filter(uint8_t filter)
 {
     (void)filter;
+}
+
+static StubListen listen_source;
+
+void stub_listen(StubListen source)
+{
+    listen_source = source;
+}
+
+bool hal_audio_listen(int16_t *mono, uint32_t count, uint32_t rate)
+{
+    if (listen_source == NULL) {
+        return false;
+    }
+    listen_source(mono, count, rate);
+    return true;
 }
 
 void hal_audio_set_balance(uint8_t balance)
