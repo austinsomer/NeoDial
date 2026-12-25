@@ -14,6 +14,7 @@ enum {
     CENTRE_X = 120,
     COVER_Y = 117,
     COVER_SIDE = 174,
+    METER_TOP = 40,
     NEIGHBOUR_SIDE = 104,
     SLIDE_PIXELS = 150,
     BAR_LEFT = 14,
@@ -60,7 +61,8 @@ typedef enum Icon {
     ICON_QUEUE,
     ICON_HEART,
     ICON_HEART_FULL,
-    ICON_MODE
+    ICON_MODE,
+    ICON_BARS
 } Icon;
 
 typedef struct Arc {
@@ -243,6 +245,15 @@ static void draw_icon(Canvas *canvas, Icon icon, Point centre, int side, Color c
     case ICON_HEART_FULL:
         draw_heart(canvas, centre, side, color);
         return;
+    case ICON_BARS:
+        for (int bar = 0; bar < 3; bar++) {
+            int height = side * (bar == 1 ? 6 : 3 + bar) / 7;
+            canvas_fill_rect(
+                canvas,
+                (Rect){centre.x - half + bar * third, centre.y + half - height, third - 2, height},
+                color);
+        }
+        return;
     case ICON_MODE:
         return;
     }
@@ -292,8 +303,8 @@ static void draw_stops(const Arc *arc, const Dial *dial, NowPlayingState state)
         }
         Point centre = at_radius(arc, ICON_RADIUS, angle);
         int side = icon_side(angle, STOP_SPACING);
-        static const Icon ICONS[DIAL_STOPS] = {ICON_PLAY, ICON_POSITION, ICON_QUEUE, ICON_MODE,
-                                               ICON_HEART};
+        static const Icon ICONS[DIAL_STOPS] = {ICON_PLAY, ICON_POSITION, ICON_QUEUE,
+                                               ICON_MODE, ICON_BARS,     ICON_HEART};
         Icon icon = ICONS[stop];
         if (stop == DIAL_STOP_PLAY && state.playing) {
             icon = ICON_PAUSE;
@@ -450,6 +461,10 @@ static const char *free_line(const NowPlaying *screen, NowPlayingState state,
         }
         string_builder_append(builder, DOT);
         string_builder_append(builder, MODE_NAMES[state.mode]);
+        return "";
+    case DIAL_STOP_VIEW:
+        string_builder_append(builder,
+                              state.spectrum ? "VIEW \xC2\xB7 SPECTRUM" : "VIEW \xC2\xB7 COVER");
         return "";
     case DIAL_STOP_FAVOURITE:
         string_builder_append(builder, state.favourite ? "FAVOURITE \xC2\xB7 ON" : "FAVOURITE");
@@ -632,8 +647,8 @@ void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook l
         draw_text(canvas, empty, (Point){CENTRE_X, 160}, "Nothing playing");
         return;
     }
-    if (look.palette->meter != 0 && !now_playing_sliding(screen, look.state.single_album)) {
-        meter_draw(canvas, look.meter, look.palette);
+    if (look.state.spectrum && !now_playing_sliding(screen, look.state.single_album)) {
+        meter_draw(canvas, look.meter, look.palette, (MeterPlace){METER_TOP, METER_ROWS});
     } else {
         draw_covers(canvas, screen, look.state);
     }

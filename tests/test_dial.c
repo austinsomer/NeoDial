@@ -258,6 +258,18 @@ static void favourite_toggles_and_springs_back(void)
     CHECK_EQUAL(DIAL_STOP_PLAY, dial_stop(&dial));
 }
 
+static void the_view_stop_can_be_pressed_again(void)
+{
+    DialContext context = song(10);
+    Dial dial = raised();
+    dial_turn(&dial, DIAL_STOP_VIEW, false, &context);
+    CHECK_EQUAL(DIAL_VIEW, dial_ok(&dial, &context).effect);
+    CHECK_EQUAL(DIAL_FREE, dial.grab);
+    CHECK_EQUAL(DIAL_STOP_VIEW, dial_stop(&dial));
+    CHECK_EQUAL(DIAL_VIEW, dial_ok(&dial, &context).effect);
+    CHECK_EQUAL(DIAL_VIEW, dial_ok(&dial, &context).effect);
+}
+
 static void the_arc_sinks_after_2_s_and_a_grab_lets_go_after_3_s(void)
 {
     Dial dial = raised();
@@ -307,8 +319,9 @@ static void a_volume_tap_while_grabbed_keeps_the_grab(void)
 int main(void)
 {
     CHECK_RUN(
-        the_first_click_only_raises_the_arc_and_ok_pauses, stops_loop_both_ways,
-        position_jumps_once_the_wheel_rests, position_back_on_the_start_mark_undoes_a_jump,
+        the_view_stop_can_be_pressed_again, the_first_click_only_raises_the_arc_and_ok_pauses,
+        stops_loop_both_ways, position_jumps_once_the_wheel_rests,
+        position_back_on_the_start_mark_undoes_a_jump,
         position_out_and_back_before_resting_does_not_seek, ok_jumps_at_once_and_lets_go,
         position_stays_inside_the_song, a_song_change_lets_go,
         queue_turning_only_browses_and_ok_plays, queue_lets_go_by_itself_without_playing,

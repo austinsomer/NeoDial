@@ -42,6 +42,7 @@
 #include "neodial/home_view.h"
 #include "neodial/input.h"
 #include "neodial/library_menu.h"
+#include "neodial/lock_view.h"
 #include "neodial/motion.h"
 #include "neodial/now_playing.h"
 #include "neodial/palette.h"
@@ -106,6 +107,7 @@ typedef enum ScreenKind {
     SCREEN_BLUETOOTH_DEVICE,
     SCREEN_CLOCK,
     SCREEN_THEMES,
+    SCREEN_LOCK,
     SCREEN_SOURCE
 } ScreenKind;
 
@@ -1280,6 +1282,11 @@ static void toggle_favourite(void)
     app.now_favourite = song_favorites_contains(&app.songs, status.track);
 }
 
+static bool now_spectrum(void)
+{
+    return prefs_spectrum(&app.prefs, app.palette);
+}
+
 static void act_on_dial(DialResult result)
 {
     switch (result.effect) {
@@ -1304,6 +1311,10 @@ static void act_on_dial(DialResult result)
         return;
     case DIAL_FAVOURITE:
         toggle_favourite();
+        return;
+    case DIAL_VIEW:
+        app.prefs.now_view = now_spectrum() ? NOW_VIEW_COVER : NOW_VIEW_SPECTRUM;
+        (void)prefs_save(&app.prefs);
         return;
     case DIAL_NOT_ON_STATION:
         show_toast("A station plays in its own order");
@@ -1509,6 +1520,10 @@ static void set_display(bool on)
         app.summaries_stale = true;
         refresh_view();
         home_point_at(&app.home, home_wake_source(has_track()), app.now_ms);
+        if (has_track() && app.prefs.lock_screen != LOCK_SCREEN_OFF) {
+            app.around_track = -1;
+            app.stack[app.depth++] = SCREEN_LOCK;
+        }
     } else {
         remember();
         player_save(&app.player);
@@ -1569,6 +1584,13 @@ static void act_in_the_dark(InputAction action)
     case INPUT_VOLUME_RELEASE:
         return;
     }
+}
+
+static void unlock(void)
+{
+    app.leaving = top();
+    app.depth = 1;
+    slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
 }
 
 static void turn(InputAction action)
@@ -1638,6 +1660,9 @@ static void turn(InputAction action)
         row_list_turn(&app.themes_list, action.direction);
         preview_theme();
         return;
+    case SCREEN_LOCK:
+        unlock();
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -1701,6 +1726,9 @@ static void press_ok(void)
     case SCREEN_THEMES:
         themes_ok();
         return;
+    case SCREEN_LOCK:
+        player_toggle_pause(&app.player);
+        return;
     case SCREEN_SOURCE:
         return;
     }
@@ -1716,7 +1744,11 @@ static void act_on_screen(InputAction action)
         press_ok();
         return;
     case INPUT_HOME:
-        go_home();
+        if (top() == SCREEN_LOCK) {
+            unlock();
+        } else {
+            go_home();
+        }
         return;
     case INPUT_POWER:
         set_display(false);
@@ -1771,6 +1803,7 @@ static NowPlayingLook now_playing_look(void)
                              .station = app.radio.active,
                              .single_album = single_album(),
                              .favourite = app.now_favourite,
+                             .spectrum = now_spectrum(),
                              .mode = dial_mode_of(status.shuffle, status.repeat),
                              .earlier = app.queue_earlier,
                              .later = app.queue_later,
@@ -1852,6 +1885,24 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     row_list_draw(canvas, rows, look);
 }
 
+static void draw_lock(Canvas *canvas)
+{
+    const NowPlayingEntry *now = &app.now_playing.now;
+    char detail[2 * CATALOG_TEXT_BYTES] = "";
+    if (now->valid) {
+        catalog_join(detail, sizeof detail, now->track.artist, now->track.album_title);
+    }
+    LockLook look = {.palette = app.palette,
+                     .meter = &app.meter,
+                     .clock = app.view.clock,
+                     .title = now->valid ? now->track.title : "",
+                     .detail = detail,
+                     .art = now->art,
+                     .battery_percent = app.view.battery_percent,
+                     .spectrum = app.prefs.lock_screen == LOCK_SCREEN_SPECTRUM};
+    lock_view_draw(canvas, &look);
+}
+
 static void draw_screen(Canvas *canvas, ScreenKind screen)
 {
     switch (screen) {
@@ -1902,6 +1953,9 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_CLOCK:
     case SCREEN_THEMES:
         draw_list_screen(canvas, screen);
+        return;
+    case SCREEN_LOCK:
+        draw_lock(canvas);
         return;
     case SCREEN_SOURCE:
         draw_placeholder(canvas);
@@ -2344,6 +2398,7 @@ static void prepare_screen(ScreenKind screen)
         app.tracks_art = full_art(app.tracks.cover_album);
         return;
     case SCREEN_NOW_PLAYING:
+    case SCREEN_LOCK:
         prepare_now_playing();
         return;
     case SCREEN_HOME:
@@ -2692,8 +2747,9 @@ void app_start(void)
 
 static void follow_meter(void)
 {
-    bool shown = app.display_on && app.palette->meter != 0 && top() == SCREEN_NOW_PLAYING &&
-                 !app.slide.active;
+    bool wanted = (top() == SCREEN_NOW_PLAYING && now_spectrum()) ||
+                  (top() == SCREEN_LOCK && app.prefs.lock_screen == LOCK_SCREEN_SPECTRUM);
+    bool shown = app.display_on && wanted && !app.slide.active;
     if (shown && meter_step(&app.meter, playback().state == PLAYER_PLAYING, app.now_ms)) {
         app.dirty = true;
     }

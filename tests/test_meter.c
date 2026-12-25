@@ -115,10 +115,10 @@ static void drawing_in_strips_matches_drawing_at_once(void)
     Meter meter = heard(400.0, 0.3);
     const Palette *palette = palette_of(PALETTE_HIFI);
     Canvas canvas = canvas_make(whole, (Rect){0, 0, 240, 320});
-    meter_draw(&canvas, &meter, palette);
+    meter_draw(&canvas, &meter, palette, (MeterPlace){40, METER_ROWS});
     for (int top = 0; top < 320; top += 32) {
         Canvas strip = canvas_make(strips + top * 240, (Rect){0, top, 240, 32});
-        meter_draw(&strip, &meter, palette);
+        meter_draw(&strip, &meter, palette, (MeterPlace){40, METER_ROWS});
     }
     CHECK(memcmp(whole, strips, sizeof whole) == 0);
 }

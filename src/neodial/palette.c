@@ -2,7 +2,9 @@
 
 #include <stdbool.h>
 
-static const Palette PALETTES[PALETTE_COUNT] =
+#include "core/resident.h"
+
+ECHO_RESIDENT static const Palette PALETTES[PALETTE_COUNT] =
     {
         [PALETTE_PAPER] =
             {

@@ -1,7 +1,10 @@
 #include "neodial/meter.h"
 
+#include <stddef.h>
+
+#include "core/resident.h"
 #include "hal/audio.h"
-#include "neodial/draw.h"
+#include "neodial/window.h"
 
 enum {
     STREAMS = 3,
@@ -14,11 +17,6 @@ enum {
     FALL = 14,
     PEAK_FALL = 8,
     PEAK_HOLD = 14,
-    LEFT = 13,
-    TOP = 40,
-    PITCH = 9,
-    SEGMENT = 7,
-    UNLIT_ALPHA = 110,
     PROGRESS_PITCH = 6,
     PROGRESS_SEGMENT = 4,
     PROGRESS_HEIGHT = 7
@@ -37,7 +35,7 @@ typedef struct Band {
 
 static const Stream STREAM_LIST[STREAMS] = {{2756, 7}, {11025, 8}, {44100, 8}};
 
-static const Band BAND_LIST[METER_BANDS] = {
+ECHO_RESIDENT static const Band BAND_LIST[METER_BANDS] = {
     {32462, 0, 7}, {32274, 0, 7}, {31970, 0, 7}, {31482, 0, 7}, {30698, 0, 7}, {29444, 0, 6},
     {27453, 0, 6}, {24324, 0, 6}, {19498, 0, 5}, {12276, 0, 5}, {30465, 1, 6}, {29073, 1, 6},
     {26866, 1, 6}, {23410, 1, 5}, {18108, 1, 5}, {10250, 1, 5}, {30205, 2, 6}, {28659, 2, 6},
@@ -134,21 +132,11 @@ bool meter_step(Meter *meter, bool playing, uint32_t now_ms)
     return true;
 }
 
-void meter_draw(Canvas *canvas, const Meter *meter, const Palette *palette)
+void meter_draw(Canvas *canvas, const Meter *meter, const Palette *palette, MeterPlace place)
 {
-    Color unlit = draw_fade(palette->bg, palette->faint, UNLIT_ALPHA);
-    for (int row = 0; row < METER_ROWS; row++) {
-        int y = TOP + (METER_ROWS - 1 - row) * PITCH;
-        if (y >= canvas->clip.y + canvas->clip.height || y + SEGMENT <= canvas->clip.y) {
-            continue;
-        }
-        for (int index = 0; index < METER_BANDS; index++) {
-            int lit = meter->level[index] / METER_ROW_ONE;
-            int peak = meter->peak[index] / METER_ROW_ONE - 1;
-            Color color = row < lit ? palette->meter : unlit;
-            color = row == peak ? palette->acc : color;
-            canvas_fill_rect(canvas, (Rect){LEFT + index * PITCH, y, SEGMENT, SEGMENT}, color);
-        }
+    const NeoDialWindow *window = window_current();
+    if (window != NULL) {
+        window->draw_meter(canvas, meter, palette, place);
     }
 }
 

@@ -11,6 +11,8 @@
 
 typedef enum SetupRow {
     SETUP_THEME,
+    SETUP_NOW_VIEW,
+    SETUP_LOCK_SCREEN,
     SETUP_STATIONS,
     SETUP_EQUALIZER,
     SETUP_SLEEP,

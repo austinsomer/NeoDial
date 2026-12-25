@@ -55,13 +55,16 @@ void prefs_encode(const Prefs *prefs, uint8_t *bytes)
     put_le32(bytes + 12, (uint32_t)prefs->needle);
     bytes[16] = prefs->hide_battery_percent;
     bytes[17] = prefs->twelve_hour;
+    bytes[18] = (uint8_t)prefs->now_view;
+    bytes[19] = (uint8_t)prefs->lock_screen;
     put_le32(bytes + CHECKED_BYTES, hash_update(HASH_START, bytes, CHECKED_BYTES));
 }
 
 bool prefs_decode(const uint8_t *bytes, uint32_t length, Prefs *prefs)
 {
     if (length < PREFS_BYTES || le32(bytes) != MAGIC || bytes[4] != PREFS_VERSION ||
-        bytes[5] >= PALETTE_COUNT ||
+        bytes[5] >= PALETTE_COUNT || bytes[18] >= NOW_VIEW_COUNT ||
+        bytes[19] >= LOCK_SCREEN_COUNT ||
         le32(bytes + CHECKED_BYTES) != hash_update(HASH_START, bytes, CHECKED_BYTES)) {
         return false;
     }
@@ -70,6 +73,8 @@ bool prefs_decode(const uint8_t *bytes, uint32_t length, Prefs *prefs)
                      .reduce_motion = bytes[7] != 0,
                      .hide_battery_percent = bytes[16] != 0,
                      .twelve_hour = bytes[17] != 0,
+                     .now_view = (NowView)bytes[18],
+                     .lock_screen = (LockScreen)bytes[19],
                      .station_id = le32(bytes + 8),
                      .needle = (int32_t)le32(bytes + 12)};
     return true;
@@ -88,6 +93,12 @@ Prefs prefs_load(void)
         hal_file_close(&file);
     }
     return prefs;
+}
+
+bool prefs_spectrum(const Prefs *prefs, const Palette *palette)
+{
+    return prefs->now_view == NOW_VIEW_THEME ? palette->meter != 0
+                                             : prefs->now_view == NOW_VIEW_SPECTRUM;
 }
 
 bool prefs_save(const Prefs *prefs)

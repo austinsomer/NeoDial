@@ -21,6 +21,11 @@ typedef struct Meter {
     bool lit;
 } Meter;
 
+typedef struct MeterPlace {
+    int top;
+    int rows;
+} MeterPlace;
+
 bool meter_step(Meter *meter, bool playing, uint32_t now_ms);
-void meter_draw(Canvas *canvas, const Meter *meter, const Palette *palette);
+void meter_draw(Canvas *canvas, const Meter *meter, const Palette *palette, MeterPlace place);
 void meter_draw_progress(Canvas *canvas, Rect area, int played, const Palette *palette);

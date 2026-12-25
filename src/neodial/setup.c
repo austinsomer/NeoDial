@@ -6,6 +6,8 @@
 
 static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_THEME] = "Theme",
+    [SETUP_NOW_VIEW] = "Playing view",
+    [SETUP_LOCK_SCREEN] = "Lock screen",
     [SETUP_STATIONS] = "Radio stations",
     [SETUP_EQUALIZER] = "Equalizer",
     [SETUP_SLEEP] = "Sleep timer",
@@ -23,6 +25,9 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_RESCAN] = "Rescan music",
     [SETUP_ABOUT] = "About",
 };
+
+static const char *const NOW_VIEWS[NOW_VIEW_COUNT] = {"From theme", "Cover", "Spectrum"};
+static const char *const LOCK_SCREENS[LOCK_SCREEN_COUNT] = {"Cover", "Spectrum", "Off"};
 
 static const uint8_t SLEEP_MINUTES[SETUP_SLEEP_CHOICES] = {0, 15, 30, 60};
 
@@ -157,6 +162,12 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         return;
     case SETUP_THEME:
         string_builder_append(builder, palette_name(setup->prefs->palette));
+        return;
+    case SETUP_NOW_VIEW:
+        string_builder_append(builder, NOW_VIEWS[setup->prefs->now_view]);
+        return;
+    case SETUP_LOCK_SCREEN:
+        string_builder_append(builder, LOCK_SCREENS[setup->prefs->lock_screen]);
         return;
     case SETUP_RESCAN:
         return;
@@ -296,6 +307,15 @@ SetupResult setup_press(Setup *setup, int index)
         return SETUP_LOOK_CHANGED;
     case SETUP_THEME:
         return SETUP_OPEN_THEMES;
+    case SETUP_NOW_VIEW:
+        setup->prefs->now_view = (NowView)((setup->prefs->now_view + 1) % NOW_VIEW_COUNT);
+        (void)prefs_save(setup->prefs);
+        return SETUP_CHANGED;
+    case SETUP_LOCK_SCREEN:
+        setup->prefs->lock_screen =
+            (LockScreen)((setup->prefs->lock_screen + 1) % LOCK_SCREEN_COUNT);
+        (void)prefs_save(setup->prefs);
+        return SETUP_CHANGED;
     case SETUP_RESCAN:
         return SETUP_RESCAN_NOW;
     }

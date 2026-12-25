@@ -36,6 +36,21 @@ bool window_ready(void)
     return current != NULL;
 }
 
+const NeoDialWindow *window_current(void)
+{
+    return window_ready() ? current : NULL;
+}
+
+void lock_view_draw(Canvas *canvas, const LockLook *look)
+{
+    const NeoDialWindow *window = window_current();
+    if (window == NULL) {
+        canvas_clear(canvas, look->palette->bg);
+        return;
+    }
+    window->draw_lock(canvas, look);
+}
+
 const Font *window_font_medium_24(void)
 {
     return window_ready() ? current->medium_24 : &FONT_NEODIAL_MEDIUM_15;

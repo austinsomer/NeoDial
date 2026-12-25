@@ -270,7 +270,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 
 ### 7.3 Now Playing
 
-Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square cover, and a function dial that rises from the bottom when you turn the wheel (Play/Pause, Position, Queue, Shuffle/Repeat, Favourite). It replaces the earlier cover preview and seeking by holding vol ±.
+Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square cover, and a function dial that rises from the bottom when you turn the wheel (Play/Pause, Position, Queue, Shuffle/Repeat, View, Favourite). It replaces the earlier cover preview and seeking by holding vol ±.
 
 ### 7.4 Shelf
 
@@ -335,7 +335,8 @@ All four screens are fixed pointer lists whose first row is "‹ Back", with the
 - While the screen is off, screens don't animate and the board sleeps between key and audio checks.
 - While off: OK plays and pauses, tapping vol ± changes volume, holding vol ± skips tracks, and the wheel does nothing except change the volume within 1.2 s of a vol tap.
 - **Never turn the player off while music is playing** (EchoPod's Auto off already behaves this way; keep it).
-- Waking always shows Home with the pointer on Playing. There is no unlock gesture.
+- Waking with something loaded shows the lock screen: the clock, the cover or the spectrum, the song and its artist. Turning the wheel or holding OK opens Home with the pointer on Playing. OK plays and pauses, and the side buttons work as usual. Settings → Lock screen chooses Cover (default), Spectrum or Off.
+- With nothing loaded, or with Lock screen off, waking shows Home.
 
 ---
 
@@ -426,7 +427,7 @@ Every one of these is a requirement.
 | Album tracks play out of order; folders aren't alphabetical | Disc and track number from tags; natural sort for names and folders; never file system order. |
 | Titles shown after artist and album | Song title first in every list. |
 | No fast scroll or alphabet jump in long lists | Fast-spin speed-up and the letter tab (7.4). |
-| Press counting for skip and previous; turn-to-unlock | No press counting, no unlock gesture (5.1, 7.9). |
+| Press counting for skip and previous; turn-to-unlock | No press counting (5.1). Turning leaves the lock screen (7.9). |
 | No previous-track button | Hold vol − on any screen, screen on or off (5.2). |
 | Shuffle is hidden; no shuffle by genre | Everything and genre stations on Radio (8.2). |
 | Lock screen doesn't show the song | Waking shows Home on Playing with the song. |

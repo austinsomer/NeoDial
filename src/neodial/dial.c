@@ -94,7 +94,7 @@ static DialResult apply(Dial *dial)
 
 static void spring_back(Dial *dial)
 {
-    dial->stop = floor_div(dial->stop + 2, DIAL_STOPS) * DIAL_STOPS;
+    dial->stop = floor_div(dial->stop + DIAL_STOPS / 2, DIAL_STOPS) * DIAL_STOPS;
 }
 
 void dial_let_go(Dial *dial, uint32_t now_ms)
@@ -190,6 +190,8 @@ static DialResult grab_stop(Dial *dial, const DialContext *context)
         }
         grab_mode(dial, context);
         break;
+    case DIAL_STOP_VIEW:
+        return (DialResult){.effect = DIAL_VIEW};
     case DIAL_STOP_FAVOURITE:
         spring_back(dial);
         return (DialResult){.effect = DIAL_FAVOURITE};

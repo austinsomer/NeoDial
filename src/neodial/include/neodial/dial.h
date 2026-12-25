@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 enum {
-    DIAL_STOPS = 5,
+    DIAL_STOPS = 6,
     DIAL_IDLE_MS = 2000,
     DIAL_VOLUME_MS = 1200,
     DIAL_SEEK_TICKS = 24,
@@ -25,6 +25,7 @@ typedef enum DialStop {
     DIAL_STOP_POSITION,
     DIAL_STOP_QUEUE,
     DIAL_STOP_MODE,
+    DIAL_STOP_VIEW,
     DIAL_STOP_FAVOURITE
 } DialStop;
 
@@ -51,6 +52,7 @@ typedef enum DialEffect {
     DIAL_PLAY_NOW,
     DIAL_SET_MODE,
     DIAL_FAVOURITE,
+    DIAL_VIEW,
     DIAL_NOT_ON_STATION
 } DialEffect;
 

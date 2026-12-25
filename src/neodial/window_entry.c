@@ -1,6 +1,7 @@
 #include "core/resident.h"
 #include "neodial/window.h"
 #include "neodial/window_fonts.h"
+#include "window_views.h"
 
 #ifdef NEODIAL_WINDOW_SECTIONS
 #define WINDOW_TABLE NOW_PLAYING_FACES
@@ -12,4 +13,6 @@ extern const NeoDialWindow WINDOW_TABLE;
 
 ECHO_NP_FACES_ENTRY const NeoDialWindow WINDOW_TABLE = {
     .medium_24 = &WINDOW_FONT_MEDIUM_24,
+    .draw_meter = window_draw_meter,
+    .draw_lock = window_draw_lock,
 };

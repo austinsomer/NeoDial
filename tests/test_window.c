@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "check.h"
 #include "neodial/fonts.h"
 #include "neodial/window.h"
@@ -37,9 +39,47 @@ static void a_window_that_is_not_loaded_is_not_ready(void)
     CHECK(window_font_medium_24() == &FONT_NEODIAL_MEDIUM_15);
 }
 
+static void the_lock_screen_draws_the_same_in_strips(void)
+{
+    static Color whole[240 * 320];
+    static Color strips[240 * 320];
+    static const char *const CLOCKS[] = {"14:41", "9:05 PM", "--:--"};
+    Meter meter = {.lit = true};
+    meter.level[3] = 100;
+    meter.peak[3] = 180;
+    window_follow(window_load());
+    for (int index = 0; index < 6; index++) {
+        LockLook look = {.palette = palette_of(index < 3 ? PALETTE_HIFI : PALETTE_PAPER),
+                         .meter = &meter,
+                         .clock = CLOCKS[index % 3],
+                         .title = "Title",
+                         .detail = "Artist",
+                         .battery_percent = 50,
+                         .spectrum = index % 2 == 0};
+        Canvas canvas = canvas_make(whole, (Rect){0, 0, 240, 320});
+        lock_view_draw(&canvas, &look);
+        for (int top = 0; top < 320; top += 32) {
+            Canvas strip = canvas_make(strips + top * 240, (Rect){0, top, 240, 32});
+            lock_view_draw(&strip, &look);
+        }
+        CHECK(memcmp(whole, strips, sizeof whole) == 0);
+    }
+}
+
+static void a_missing_window_leaves_the_lock_screen_blank(void)
+{
+    static Color pixels[240 * 320];
+    LockLook look = {.palette = palette_of(PALETTE_HIFI)};
+    window_follow(NULL);
+    Canvas canvas = canvas_make(pixels, (Rect){0, 0, 240, 320});
+    lock_view_draw(&canvas, &look);
+    CHECK_EQUAL(look.palette->bg, pixels[240 * 100]);
+}
+
 int main(void)
 {
     CHECK_RUN(loaded_fonts_come_from_the_window, a_wiped_window_falls_back_to_the_title_font,
               following_again_after_a_wipe_brings_the_fonts_back,
-              a_window_that_is_not_loaded_is_not_ready);
+              a_window_that_is_not_loaded_is_not_ready, the_lock_screen_draws_the_same_in_strips,
+              a_missing_window_leaves_the_lock_screen_blank);
 }

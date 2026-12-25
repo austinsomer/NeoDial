@@ -85,6 +85,56 @@ static void every_theme_survives_saving(void)
     }
 }
 
+static void the_views_survive_saving_and_reject_nonsense(void)
+{
+    for (int view = 0; view < NOW_VIEW_COUNT; view++) {
+        for (int lock = 0; lock < LOCK_SCREEN_COUNT; lock++) {
+            Prefs prefs = prefs_defaults();
+            prefs.now_view = (NowView)view;
+            prefs.lock_screen = (LockScreen)lock;
+            uint8_t bytes[PREFS_BYTES];
+            prefs_encode(&prefs, bytes);
+            Prefs back = prefs_defaults();
+            CHECK(prefs_decode(bytes, sizeof bytes, &back));
+            CHECK_EQUAL(view, back.now_view);
+            CHECK_EQUAL(lock, back.lock_screen);
+        }
+    }
+    Prefs broken = prefs_defaults();
+    broken.lock_screen = LOCK_SCREEN_COUNT;
+    uint8_t bytes[PREFS_BYTES];
+    prefs_encode(&broken, bytes);
+    CHECK(!prefs_decode(bytes, sizeof bytes, &broken));
+}
+
+static void the_playing_view_follows_the_theme_until_chosen(void)
+{
+    Prefs prefs = prefs_defaults();
+    const Palette *hifi = palette_of(PALETTE_HIFI);
+    const Palette *smoke = palette_of(PALETTE_SMOKE);
+    CHECK(prefs_spectrum(&prefs, hifi));
+    CHECK(!prefs_spectrum(&prefs, smoke));
+    prefs.now_view = NOW_VIEW_COVER;
+    CHECK(!prefs_spectrum(&prefs, hifi));
+    prefs.now_view = NOW_VIEW_SPECTRUM;
+    CHECK(prefs_spectrum(&prefs, smoke));
+}
+
+static void pressing_the_view_rows_goes_round(void)
+{
+    Prefs prefs = prefs_defaults();
+    Setup setup = {.prefs = &prefs};
+    static const char *const LOCKS[] = {"Cover", "Spectrum", "Off"};
+    for (int press = 0; press < 6; press++) {
+        ListRow row = {.valid = false};
+        CHECK(setup_row(&setup, SETUP_LOCK_SCREEN, &row));
+        CHECK(strcmp(row.value, LOCKS[press % 3]) == 0);
+        CHECK_EQUAL(press % 3, prefs.now_view);
+        CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_LOCK_SCREEN));
+        CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_NOW_VIEW));
+    }
+}
+
 static void the_theme_row_names_the_theme(void)
 {
     Prefs prefs = prefs_defaults();
@@ -352,6 +402,9 @@ int main(void)
         the_defaults_have_the_hifi_theme_and_no_station,
         every_theme_survives_saving,
         the_theme_row_names_the_theme,
+        the_views_survive_saving_and_reject_nonsense,
+        the_playing_view_follows_the_theme_until_chosen,
+        pressing_the_view_rows_goes_round,
         the_sleep_timer_counts_down_in_minutes,
         the_sleep_timer_ends_once,
         every_row_has_a_name,

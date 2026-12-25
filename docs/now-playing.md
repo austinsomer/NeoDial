@@ -108,11 +108,11 @@ All y values are for the arc fully raised; add the slide offset while it moves.
 
 ### 3.3 Stops (Agreed)
 
-Five stops. The arc loops; turning right (clockwise) goes:
+Six stops. The arc loops; turning right (clockwise) goes:
 
-**Play/Pause → Position → Queue → Shuffle/Repeat → Favourite →** back to Play/Pause.
+**Play/Pause → Position → Queue → Shuffle/Repeat → View → Favourite →** back to Play/Pause.
 
-So one click right of Play/Pause is Position, and one click left is Favourite. Every stop is at most two clicks from Play/Pause.
+So one click right of Play/Pause is Position, and one click left is Favourite. Every stop is at most three clicks from Play/Pause.
 
 Volume is not a stop: it's on the side buttons (section 9). Album is not a stop: Queue picks songs, and the Shelf and Library open albums.
 
@@ -122,6 +122,7 @@ Volume is not a stop: it's on the side buttons (section 9). Album is not a stop:
 | Position | A line with an upright marker on it | POSITION | Grabs it (4.1) |
 | Queue | Three short lines, each with a dot | QUEUE | Grabs it (4.2) |
 | Shuffle/Repeat | The current mode (4.3) | SHUFFLE / REPEAT · {MODE} | Grabs it (4.3) |
+| View | Three bars | VIEW · COVER or VIEW · SPECTRUM | Switches between the cover and the spectrum at once, and saves it. The pointer stays, so OK switches back. |
 | Favourite | A heart, filled when the song is a favourite | FAVOURITE, or FAVOURITE · ON | Toggles it at once (section 5) |
 
 Icons are simple strokes and fills in the current colour. _Open_: the final icon set.
@@ -213,7 +214,7 @@ With the pointer on Play/Pause, the name line says what the player is doing: PLA
 |---|---|---|
 | Arc down | Play / pause | Home |
 | Arc up, on Play/Pause | Play / pause | Home |
-| Arc up, on another stop | Grab it, or toggle Favourite at once | Home |
+| Arc up, on another stop | Grab it, or toggle Favourite or View at once | Home |
 | A control grabbed | Let go now: a waiting change happens at once; on another Queue song, play it (section 4) | Home: changes already made stay, a waiting one is dropped |
 
 Hold OK always goes home, as on every other screen (SPEC 5.1).
@@ -372,7 +373,7 @@ Use these as they are. Name and hint lines are in capitals.
 Unit tests for the input logic, independent of drawing:
 
 1. Arc down: one click raises the arc and leaves the pointer on Play/Pause; OK pauses.
-2. From Play/Pause: left is Favourite, right is Position; five clicks either way come back to Play/Pause.
+2. From Play/Pause: left is Favourite, right is Position; six clicks either way come back to Play/Pause.
 3. Position grabbed: four clicks on a 9:22 song move the marker about 94 s; the music keeps playing until the wheel rests for `SETTLE_MS`, then jumps there; turning back to the start mark and resting jumps back; turning out and back before resting doesn't jump; OK jumps at once; hold OK goes home dropping a waiting jump; a song change lets go.
 4. Queue grabbed: the next songs are Up Next first, then the shuffled order when Shuffle is on. Turning plays nothing; OK on +2 plays that song from 0:00 and lets go; OK on the current song lets go; `QUEUE_IDLE_MS` without a turn lets go with nothing played.
 5. Queue in an album shows track numbers and keeps the big cover still.
@@ -387,7 +388,7 @@ Unit tests for the input logic, independent of drawing:
 
 ## 14. Open questions
 
-1. **Final icons** for the five stops and five modes.
+1. **Final icons** for the six stops and five modes.
 2. **Cover:** does the smooth 112 → 174 scaling look good enough on the device? If not, a rescan that stores larger covers (flash space and rescan time).
 3. **Arc idle time:** is 2 s right on the device?
 4. **Seek step:** set `SEEK_TICKS` to the wheel's measured clicks per turn so "one turn = one song" holds.

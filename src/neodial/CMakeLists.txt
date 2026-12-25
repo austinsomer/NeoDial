@@ -1,8 +1,9 @@
 add_library(neodial_window STATIC
     window_entry.c
     window_fonts.c
+    ../np_faces/window_views.c
 )
-target_include_directories(neodial_window PUBLIC include)
+target_include_directories(neodial_window PUBLIC include PRIVATE ../np_faces)
 if(CMAKE_CROSSCOMPILING)
     target_compile_definitions(neodial_window
         PUBLIC NEODIAL_WINDOW_SECTIONS
@@ -10,8 +11,8 @@ if(CMAKE_CROSSCOMPILING)
     )
 endif()
 target_link_libraries(neodial_window
-    PUBLIC echo_core echo_gfx
-    PRIVATE echo_options echo_compact echo_lto
+    PUBLIC echo_core echo_gfx echo_ui
+    PRIVATE neodial_app echo_options echo_compact echo_lto
 )
 
 add_library(neodial_app STATIC

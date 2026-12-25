@@ -34,6 +34,7 @@ typedef struct NowPlayingState {
     bool station;
     bool single_album;
     bool favourite;
+    bool spectrum;
     DialMode mode;
     int earlier;
     int later;

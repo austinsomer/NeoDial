@@ -37,7 +37,7 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 | Vol + / Vol −, press then turn | For a moment after a press, the wheel changes the volume | The same |
 | Vol +, hold | Next song | The same |
 | Vol −, hold | Back to the start of the song, or the previous song in its first 3 seconds | The same |
-| Power, press | Screen off | Screen on, at Home |
+| Power, press | Screen off | Screen on, at the lock screen |
 | Power, hold 2 s | Switch off | Switch off |
 
 Spinning the wheel fast moves further: two albums at a time on the Shelf, a letter at a time in the Library's A–Z lists.
@@ -45,6 +45,8 @@ Spinning the wheel fast moves further: two albums at a time on the Shelf, a lett
 Every menu and list loops round: turning on past the last item comes back to the first, and turning back from the first goes to the last. A fast spin stops on the last item first, so you see the end before it wraps.
 
 Music keeps playing with the screen off, and the wheel does nothing then, so it's safe in a pocket.
+
+When a song is loaded, turning the screen on shows the lock screen: the time, the cover or the live spectrum, and the song. Turn the wheel to go to Home. OK plays and pauses. Settings → Lock screen changes the picture or turns the lock screen off.
 
 ## Home
 
@@ -70,6 +72,7 @@ The cover, the song, the artist and album, and the time. Turning raises a dial o
 - **Position**: OK grabs it, turning moves the marker while the music plays, and OK jumps there.
 - **Queue**: the songs coming up. Pick one to play it now or next.
 - **Shuffle/Repeat**: Off, Shuffle songs, Shuffle albums, Repeat all, Repeat one.
+- **View**: OK switches between the cover and the live spectrum.
 - **Favourite**: marks the song. Favourites become a radio station after a rescan.
 
 The dial sinks again after 2 seconds without a turn. OK on Play/Pause pauses or plays.
