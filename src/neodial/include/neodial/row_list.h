@@ -42,6 +42,7 @@ typedef struct RowListLook {
     char letter;
     int glide;
     uint8_t marker;
+    bool swatches;
 } RowListLook;
 
 void row_list_open(RowList *screen, int count, int selected, bool compact);

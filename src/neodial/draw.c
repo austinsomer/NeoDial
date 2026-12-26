@@ -286,6 +286,15 @@ void draw_ring(Canvas *canvas, DrawPolar polar, int thickness, Color color)
     }
 }
 
+void draw_round(Canvas *canvas, DrawPolar edge, Color color)
+{
+    if (edge.radius <= 0) {
+        return;
+    }
+    draw_disc(canvas, (Point){edge.cx, edge.cy}, 2 * edge.radius, color);
+    draw_ring(canvas, edge, DRAW_PIXEL, color);
+}
+
 void draw_tick(Canvas *canvas, DrawPolar outer, DrawTick tick, Color color)
 {
     DrawPolar inner = {outer.cx, outer.cy, outer.radius - tick.length};

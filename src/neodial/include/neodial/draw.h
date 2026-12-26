@@ -58,6 +58,7 @@ void draw_line(Canvas *canvas, Point from, Point to, Color color);
 void draw_thick_line(Canvas *canvas, Point from, Point to, Color color);
 void draw_disc(Canvas *canvas, Point centre, int radius_halves, Color color);
 void draw_ring(Canvas *canvas, DrawPolar polar, int thickness, Color color);
+void draw_round(Canvas *canvas, DrawPolar edge, Color color);
 void draw_tick(Canvas *canvas, DrawPolar outer, DrawTick tick, Color color);
 void draw_stroke(Canvas *canvas, DrawFine from, DrawFine to, int thickness, Color color);
 void draw_dot(Canvas *canvas, Point centre, int radius, Color color);

@@ -4,7 +4,7 @@ This build of NeoDial adds a theme list, a Hi-fi theme with a live spectrum, and
 
 ## Choosing a theme
 
-Open Settings, then Display, and press OK on **Theme**. Turning the wheel shows each theme straight away. OK keeps it. Holding OK goes back and keeps the old one.
+Open Settings, then Display, and press OK on **Theme**. Each row shows its theme's background with the text, accent and selection colours on it; Auto shows its light and dark halves. Turning the wheel shows each theme straight away. OK keeps it. Holding OK goes back and keeps the old one.
 
 Themes: Paper, Ink, Auto, Hi-fi, Omarchy, Smoke, Click wheel, Dusk, Pocket radio, Mixtape and One bit. Hi-fi is the default. A preference file saved by an earlier NeoDial keeps its theme.
 

@@ -34,7 +34,13 @@ enum {
     MARKER_TRACK = 284,
     MARKER_SHORTEST = 24,
     ROWS_SEEN = 6,
-    MARKER_ROWS = 11
+    MARKER_ROWS = 11,
+    SWATCH_RADIUS = 9,
+    SWATCH_LEFT = 188,
+    SWATCH_MIDDLE = 202,
+    SWATCH_RIGHT = 216,
+    SWATCH_DOT = 4,
+    SWATCH_ROOM = 54
 };
 
 void row_list_open(RowList *screen, int count, int selected, bool compact)
@@ -162,6 +168,32 @@ static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, RowL
     draw_value(canvas, row, top + 27, on, palette);
 }
 
+static void draw_swatch_ground(Canvas *canvas, int y, int radius, Color left, Color right)
+{
+    int height = 2 * radius + 1;
+    draw_round(canvas, (DrawPolar){SWATCH_LEFT, y, radius}, left);
+    draw_round(canvas, (DrawPolar){SWATCH_RIGHT, y, radius}, right);
+    canvas_fill_rect(canvas, (Rect){SWATCH_LEFT, y - radius, SWATCH_MIDDLE - SWATCH_LEFT, height},
+                     left);
+    canvas_fill_rect(
+        canvas, (Rect){SWATCH_MIDDLE, y - radius, SWATCH_RIGHT - SWATCH_MIDDLE + 1, height}, right);
+}
+
+static void draw_swatch(Canvas *canvas, PaletteKind kind, int y, Color outline)
+{
+    if (y + SWATCH_RADIUS + 2 < LIST_TOP || y - SWATCH_RADIUS - 2 >= LIST_BOTTOM) {
+        return;
+    }
+    const Palette *day = palette_of(kind);
+    const Palette *night = kind == PALETTE_AUTO ? palette_of(PALETTE_INK) : day;
+    draw_swatch_ground(canvas, y, SWATCH_RADIUS + 1, outline, outline);
+    draw_swatch_ground(canvas, y, SWATCH_RADIUS, day->bg, night->bg);
+    draw_round(canvas, (DrawPolar){SWATCH_LEFT, y, SWATCH_DOT}, day->ink);
+    draw_round(canvas, (DrawPolar){SWATCH_MIDDLE, y, SWATCH_DOT}, day->acc);
+    draw_round(canvas, (DrawPolar){SWATCH_RIGHT, y, SWATCH_DOT},
+               kind == PALETTE_AUTO ? night->ink : day->sel_bg);
+}
+
 static void draw_compact_row(Canvas *canvas, const RowList *screen, int index, RowListLook look)
 {
     const Palette *palette = look.palette;
@@ -179,7 +211,13 @@ static void draw_compact_row(Canvas *canvas, const RowList *screen, int index, R
     DrawText value = {.font = &FONT_NEODIAL_REGULAR_12,
                       .color = on ? palette->sel_ink : palette->ink,
                       .align = DRAW_RIGHT};
-    draw_text(canvas, value, (Point){VALUE_X, top + 23}, row->value);
+    int value_x = VALUE_X;
+    if (look.swatches) {
+        value_x -= SWATCH_ROOM;
+        draw_swatch(canvas, (PaletteKind)index, top + COMPACT_BAND_HEIGHT / 2,
+                    on ? palette->sel_mute : palette->mute);
+    }
+    draw_text(canvas, value, (Point){value_x, top + 23}, row->value);
 }
 
 static void draw_letter_tab(Canvas *canvas, char letter, int band_middle, const Palette *palette)

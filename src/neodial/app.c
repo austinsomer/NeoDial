@@ -2058,6 +2058,7 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         look.hint = clock_setup_hint(&app.clock_setup);
     } else if (screen == SCREEN_THEMES) {
         copy_text(label, sizeof label, "THEME");
+        look.swatches = true;
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
     } else if (screen == SCREEN_PODCASTS) {
