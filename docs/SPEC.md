@@ -301,7 +301,7 @@ Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square 
 
 Every way into the music, as plain lists in the same style as Settings (tall rows, fixed pointer band, orange triangle).
 
-- **Menu**: Songs, Artists, Album artists, Albums, Genres, Playlists, Folders, each with its count on the right (Folders has none). Label: LIBRARY.
+- **Menu**: Playlists, Songs, Artists, Album artists, Albums, Genres, Folders, each with its count on the right (Folders has none). Label: LIBRARY.
 - **Lists below it**: Songs (every song, A–Z by title, "artist · album" and length), Artists / Album artists / Genres (name and "n ALBUMS"), Albums ("artist · year"), Playlists (name and "n SONGS", from `.m3u`/`.m3u8` files), and Folders, the card's own folders and files like a file manager (subfolders first with "n FOLDERS · n SONGS" and ›, then its files, named by file). A top folder that holds only one folder is skipped.
 - **Drilling in**: an artist, album artist or genre opens its albums; an album or playlist opens its songs; a folder opens its contents. Up to 8 levels deep.
 - **Back**: every list below the menu starts with a "‹ Back" row, and opens with the pointer on the first item under it. OK on Back returns one level, to where you were. Hold OK does the same from any row.

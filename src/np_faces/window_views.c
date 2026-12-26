@@ -24,7 +24,6 @@ enum {
     LOCK_ROWS = 15,
     TITLE_Y = 266,
     DETAIL_Y = 283,
-    HINT_Y = 308,
     TEXT_WIDTH = 222,
     DASH = 8,
     SIDE_BLOCKS = 10,
@@ -53,7 +52,6 @@ ECHO_NP_FACES_DATA static const Rect STROKES[7] = {
     {STROKE, DIGIT_HEIGHT - STROKE, DIGIT_WIDTH - 2 * STROKE, STROKE},
 };
 ECHO_NP_FACES_DATA static const char LOCKED[] = "LOCKED";
-ECHO_NP_FACES_DATA static const char HINT[] = "TURN THE WHEEL TO UNLOCK";
 
 ECHO_NP_FACES_CODE static Color unlit_color(const Palette *palette)
 {
@@ -197,8 +195,5 @@ ECHO_NP_FACES_CODE void window_draw_lock(Canvas *canvas, const LockLook *look)
     draw_text(canvas, text, (Point){CENTRE_X, DETAIL_Y}, look->detail);
     if (look->unlock > 0) {
         draw_unlock(canvas, look->unlock, palette);
-        return;
     }
-    text.font = &FONT_NEODIAL_REGULAR_11;
-    draw_text(canvas, text, (Point){CENTRE_X, HINT_Y}, HINT);
 }

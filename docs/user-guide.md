@@ -60,7 +60,7 @@ The bar along the top of every screen shows the battery, with its percentage bes
 
 ## Library
 
-Plain lists of everything: Songs, Artists, Album artists, Albums, Genres, Playlists (`.m3u` and `.m3u8` files) and Folders (the card's own folders). Every list below the menu starts with "‹ Back". OK on a song plays that list from there, in order.
+Plain lists of everything: Playlists (`.m3u` and `.m3u8` files), Songs, Artists, Album artists, Albums, Genres and Folders (the card's own folders). Every list below the menu starts with "‹ Back". OK on a song plays that list from there, in order.
 
 **Play next**: while a song is playing, hold Vol + on another song to line it up. The first one plays when the current song ends, and more follow in the order you add them; then the list you were playing carries on. Letting go before the bar fills cancels it. The songs waiting show in the Queue on Now Playing. It does not work with a radio station, a book or a podcast playing, where holding Vol + skips as usual.
 

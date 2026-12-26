@@ -118,6 +118,7 @@ static void the_menu_lists_every_way_in_with_counts(void)
 {
     LibraryMenu menu = opened();
     CHECK_EQUAL(LIBRARY_ENTRY_COUNT, menu.levels[0].count);
+    CHECK(strcmp(row_of(&menu, 0).title, "Playlists") == 0);
     ListRow songs = row_of(&menu, LIBRARY_ENTRY_SONGS);
     CHECK(strcmp(songs.title, "Songs") == 0);
     CHECK(strcmp(songs.value, "7") == 0);
