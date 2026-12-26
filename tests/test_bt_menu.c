@@ -102,7 +102,6 @@ static void a_connected_device_offers_disconnect(void)
     ListRow row = {0};
     CHECK(bt_device_row(&menu, 1, &row));
     CHECK(strcmp(row.title, "Disconnect") == 0);
-    CHECK(strcmp(bt_device_hint(&menu, 1), "OK DISCONNECTS") == 0);
 }
 
 static void switching_on_shows_the_devices(void)

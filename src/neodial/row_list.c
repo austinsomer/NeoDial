@@ -10,14 +10,15 @@
 enum {
     SCREEN_WIDTH = 240,
     LIST_TOP = 26,
+    LIST_BOTTOM = 320,
+    HINT_TOP = 284,
+    HINT_Y = 306,
     TALL_BAND_Y = 124,
     TALL_BAND_HEIGHT = 44,
     TALL_PITCH = 48,
-    TALL_BOTTOM = 278,
     COMPACT_BAND_Y = 120,
     COMPACT_BAND_HEIGHT = 36,
     COMPACT_PITCH = 40,
-    COMPACT_BOTTOM = 284,
     NEAR = 500,
     TAB_SIZE = 30,
     TAB_RIGHT = 12
@@ -102,14 +103,9 @@ static DrawText compact_title(bool on)
                       .max_width = 130};
 }
 
-const ListRow *row_list_selected(const RowList *screen)
-{
-    return row_at(screen, screen->list.selected);
-}
-
 int row_list_hidden(const RowList *screen)
 {
-    const ListRow *row = row_list_selected(screen);
+    const ListRow *row = row_at(screen, screen->list.selected);
     if (row == NULL) {
         return 0;
     }
@@ -187,7 +183,7 @@ void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
     chrome_status(canvas, palette, look.label, look.battery_percent);
     int band_y = screen->compact ? COMPACT_BAND_Y : TALL_BAND_Y;
     int band_height = screen->compact ? COMPACT_BAND_HEIGHT : TALL_BAND_HEIGHT;
-    int bottom = screen->compact ? COMPACT_BOTTOM : TALL_BOTTOM;
+    int bottom = look.hint != NULL ? HINT_TOP : LIST_BOTTOM;
     if (screen->list.count > 0) {
         canvas_fill_rect(canvas, (Rect){0, band_y, SCREEN_WIDTH, band_height}, palette->sel_bg);
     }
@@ -206,12 +202,9 @@ void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
     if (look.letter != '\0' && screen->list.count > 0) {
         draw_letter_tab(canvas, look.letter, band_y + band_height / 2, palette);
     }
-    DrawText note = {
-        .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
-    if (look.note != NULL) {
-        draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, 292}, look.note);
-    }
     if (look.hint != NULL) {
-        draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, 306}, look.hint);
+        DrawText hint = {
+            .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
+        draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, HINT_Y}, look.hint);
     }
 }

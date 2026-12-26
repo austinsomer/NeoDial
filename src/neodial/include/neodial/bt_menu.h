@@ -47,7 +47,5 @@ void bt_menu_build(BtMenu *menu, BluetoothLink *link, const HalBluetoothStatus *
 int bt_menu_rebuild(BtMenu *menu, int selected);
 bool bt_menu_row(void *context, int index, ListRow *row);
 BtPress bt_menu_press(BtMenu *menu, int index, uint32_t now_ms);
-const char *bt_menu_hint(const BtMenu *menu, int index);
 bool bt_device_row(void *context, int index, ListRow *row);
 BtPress bt_device_press(BtMenu *menu, int index, uint32_t now_ms);
-const char *bt_device_hint(const BtMenu *menu, int index);

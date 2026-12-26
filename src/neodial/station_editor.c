@@ -455,11 +455,5 @@ void station_editor_label(const StationEditor *editor, EditorPage page, char *bu
 
 const char *station_editor_hint(const StationEditor *editor, EditorPage page)
 {
-    if (page == EDITOR_LIST && editor->moving >= 0) {
-        return "TURN MOVES IT \xC2\xB7 OK DROPS IT";
-    }
-    if (page == EDITOR_PICK) {
-        return "OK ADDS IT \xC2\xB7 HOLD FOR BACK";
-    }
-    return "OK OPENS \xC2\xB7 HOLD FOR BACK";
+    return page == EDITOR_LIST && editor->moving >= 0 ? "TURN MOVES IT \xC2\xB7 OK DROPS IT" : NULL;
 }

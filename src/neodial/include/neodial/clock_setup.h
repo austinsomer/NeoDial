@@ -30,7 +30,7 @@ typedef struct ClockSetup {
 } ClockSetup;
 
 void clock_setup_load(ClockSetup *setup, const WallCivil *civil);
-const char *clock_setup_hint(const ClockSetup *setup, int index);
+const char *clock_setup_hint(const ClockSetup *setup);
 void clock_setup_store(const ClockSetup *setup, WallCivil *civil);
 void clock_setup_turn(ClockSetup *setup, int direction);
 bool clock_setup_row(void *context, int index, ListRow *row);

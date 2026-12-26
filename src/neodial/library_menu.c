@@ -154,7 +154,6 @@ static void track_row(const Library *library, BrowseQuery query, BrowseItem item
     }
     chrome_minutes_seconds(row->value, track.duration_ms);
     row->marked = item.index == playing_track;
-    row->song = true;
 }
 
 static void folder_row(const Library *library, BrowseQuery query, BrowseItem item, ListRow *row)

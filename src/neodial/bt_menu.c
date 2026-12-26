@@ -183,40 +183,6 @@ BtPress bt_menu_press(BtMenu *menu, int index, uint32_t now_ms)
     return BT_PRESS_STAY;
 }
 
-static const char *saved_hint(const BtMenu *menu, int index)
-{
-    switch (bluetooth_link_device_state(menu->link, index)) {
-    case BLUETOOTH_DEVICE_PLAYING:
-    case BLUETOOTH_DEVICE_CONNECTED:
-        return "OK TO DISCONNECT OR FORGET";
-    case BLUETOOTH_DEVICE_CONNECTING:
-    case BLUETOOTH_DEVICE_IDLE:
-        break;
-    }
-    return "OK TO CONNECT OR FORGET";
-}
-
-const char *bt_menu_hint(const BtMenu *menu, int index)
-{
-    if (index < 0 || index >= menu->count) {
-        return "HOLD FOR BACK";
-    }
-    BtRow entry = menu->rows[index];
-    switch (entry.kind) {
-    case BT_ROW_BACK:
-        return "OK GOES BACK";
-    case BT_ROW_POWER:
-        return menu->link->saved.enabled ? "OK TURNS IT OFF" : "OK TURNS IT ON";
-    case BT_ROW_SAVED:
-        return saved_hint(menu, entry.index);
-    case BT_ROW_SEARCH:
-        return "OK SEARCHES FOR HEADPHONES";
-    case BT_ROW_FOUND:
-        return "OK PAIRS";
-    }
-    return "HOLD FOR BACK";
-}
-
 static bool chosen_connected(const BtMenu *menu)
 {
     const BluetoothLink *link = menu->link;
@@ -254,16 +220,4 @@ BtPress bt_device_press(BtMenu *menu, int index, uint32_t now_ms)
         return BT_PRESS_STAY;
     }
     return BT_PRESS_BACK;
-}
-
-const char *bt_device_hint(const BtMenu *menu, int index)
-{
-    switch (index) {
-    case 1:
-        return chosen_connected(menu) ? "OK DISCONNECTS" : "OK CONNECTS";
-    case 2:
-        return "OK FORGETS THIS DEVICE";
-    default:
-        return "OK GOES BACK";
-    }
 }

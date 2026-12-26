@@ -1968,43 +1968,32 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     RowListLook look = {.palette = app.palette,
                         .battery_percent = app.view.battery_percent,
                         .label = label,
-                        .hint = "OK PLAYS \xC2\xB7 HOLD FOR BACK",
                         .glide = screen == top() ? app.glide.shown : 0};
     EditorPage page;
     if (screen == SCREEN_SETTINGS) {
         copy_text(label, sizeof label, "SETTINGS");
-        look.hint = "OK CHANGES \xC2\xB7 HOLD FOR BACK";
     } else if (editor_screen(screen, &page)) {
         station_editor_label(&app.editor, page, label, sizeof label);
         look.hint = station_editor_hint(&app.editor, page);
     } else if (screen == SCREEN_LIBRARY_EVEN || screen == SCREEN_LIBRARY_ODD) {
         const LibraryLevel *level = library_level_of(screen);
         library_menu_label(level, label, sizeof label);
-        look.hint = library_menu_plays(level) ? "OK PLAYS \xC2\xB7 HOLD FOR BACK"
-                                              : "OK OPENS \xC2\xB7 HOLD FOR BACK";
-        const ListRow *row = row_list_selected(rows_of(screen));
-        look.note = row != NULL && row->song && can_queue() ? "HOLD VOL + TO PLAY IT NEXT" : NULL;
         look.letter =
             screen == top() && app.now_ms < app.library_letter_until_ms ? app.library_letter : '\0';
     } else if (screen == SCREEN_BLUETOOTH) {
         copy_text(label, sizeof label, "BLUETOOTH");
-        look.hint = bt_menu_hint(&app.bt_menu, app.bt_list.list.selected);
     } else if (screen == SCREEN_BLUETOOTH_DEVICE) {
         copy_text(label, sizeof label, app.bt_menu.chosen.name);
         spoken_upper(label);
-        look.hint = bt_device_hint(&app.bt_menu, app.bt_device_list.list.selected);
     } else if (screen == SCREEN_CLOCK) {
         copy_text(label, sizeof label, "TIME AND DATE");
-        look.hint = clock_setup_hint(&app.clock_setup, app.clock_list.list.selected);
+        look.hint = clock_setup_hint(&app.clock_setup);
     } else if (screen == SCREEN_THEMES) {
         copy_text(label, sizeof label, "THEME");
-        look.hint = "OK KEEPS IT \xC2\xB7 HOLD FOR BACK";
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
-        look.note = "PICKS UP WHERE YOU LEFT OFF";
     } else if (screen == SCREEN_PODCASTS) {
         count_label(label, sizeof label, "PODCASTS", app.shows.count, " SHOWS");
-        look.hint = "OK OPENS \xC2\xB7 HOLD FOR BACK";
     } else {
         copy_text(label, sizeof label, app.episodes.title);
         spoken_upper(label);
@@ -3025,8 +3014,7 @@ static void draw_choice(void *context, Canvas *canvas)
     const UsbChoice *choice = context;
     RowListLook look = {.palette = app.palette,
                         .battery_percent = app.view.battery_percent,
-                        .label = choice->label,
-                        .hint = "OK CHOOSES"};
+                        .label = choice->label};
     row_list_draw(canvas, &choice->list, look);
 }
 

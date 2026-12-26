@@ -276,8 +276,6 @@ static void only_songs_can_be_queued(void)
     CHECK(!library_menu_song(&menu.levels[2], &library, LIBRARY_MENU_SHUFFLE_ROW, &track));
     CHECK(library_menu_song(&menu.levels[2], &library, 2, &track));
     CHECK_EQUAL(library_menu_choose(&menu, &library, 2).track, track);
-    CHECK(row_of(&menu, 2).song);
-    CHECK(!row_of(&menu, LIBRARY_MENU_SHUFFLE_ROW).song);
     CHECK(!library_menu_song(&menu.levels[2], &library, menu.levels[2].count, &track));
 }
 
