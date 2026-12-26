@@ -421,22 +421,21 @@ static void draw_modes(const Arc *arc, const Dial *dial)
     }
 }
 
-static const char *queue_line(const NowPlaying *screen, StringBuilder *builder)
+static void queue_line(const NowPlaying *screen, StringBuilder *builder)
 {
     int offset = screen->dial.queue;
     const NowPlayingEntry *entry = entry_at(screen, offset);
     if (offset == 0 || entry == NULL) {
         string_builder_append(builder, "QUEUE \xC2\xB7 PLAYING NOW");
-        return "TURN TO PICK A SONG";
+        return;
     }
     string_builder_append(builder, offset > 0 ? "NEXT " : "EARLIER ");
     string_builder_append_unsigned(builder, (uint32_t)magnitude(offset));
     string_builder_append(builder, DOT);
     chrome_append_upper(builder, entry->track.title);
-    return "OK PLAYS IT";
 }
 
-static const char *position_line(const Dial *dial, NowPlayingState state, StringBuilder *builder)
+static void position_line(const Dial *dial, NowPlayingState state, StringBuilder *builder)
 {
     char time[12];
     uint32_t marker = dial_marker_ms(dial, dial->marker);
@@ -445,14 +444,13 @@ static const char *position_line(const Dial *dial, NowPlayingState state, String
     string_builder_append(builder, DOT);
     string_builder_append(builder, time);
     if (!dial_waiting(dial)) {
-        return "";
+        return;
     }
     string_builder_append(builder, DOT);
     bool ahead = marker >= state.position_ms;
     chrome_minutes_seconds(time, ahead ? marker - state.position_ms : state.position_ms - marker);
     string_builder_append_char(builder, ahead ? '+' : '-');
     string_builder_append(builder, time);
-    return "STOP TURNING TO JUMP";
 }
 
 static const char *free_line(const NowPlaying *screen, NowPlayingState state,
@@ -495,14 +493,16 @@ static const char *grabbed_line(const NowPlaying *screen, NowPlayingState state,
     case DIAL_FREE:
         return free_line(screen, state, builder);
     case DIAL_GRAB_POSITION:
-        return position_line(dial, state, builder);
+        position_line(dial, state, builder);
+        return "";
     case DIAL_GRAB_QUEUE:
-        return queue_line(screen, builder);
+        queue_line(screen, builder);
+        return "";
     case DIAL_GRAB_MODE:
         string_builder_append(builder, "SHUFFLE / REPEAT");
         string_builder_append(builder, DOT);
         string_builder_append(builder, MODE_NAMES[dial->modes[dial->mode]]);
-        return dial_waiting(dial) ? "STOP TURNING TO SET IT" : "SET";
+        return "";
     }
     return "";
 }
@@ -529,9 +529,7 @@ static void draw_lines(const Arc *arc, const NowPlaying *screen, NowPlayingLook 
                       .align = DRAW_CENTER,
                       .max_width = NAME_WIDTH};
     draw_text(arc->canvas, style, (Point){CENTRE_X, NAME_Y + dy}, name);
-    bool set = screen->dial.grab == DIAL_GRAB_MODE && !dial_waiting(&screen->dial);
-    style.color =
-        draw_fade(arc->palette->bg, set ? arc->palette->acc : arc->palette->mute, arc->alpha);
+    style.color = draw_fade(arc->palette->bg, arc->palette->mute, arc->alpha);
     style.max_width = TEXT_WIDTH;
     draw_text(arc->canvas, style, (Point){CENTRE_X, HINT_Y + dy}, hint);
 }

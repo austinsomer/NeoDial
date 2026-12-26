@@ -135,8 +135,6 @@ static void library_readout(const Readout *readout)
     library_row(readout, 1, "Artists", totals->artists);
     library_row(readout, 2, "Albums", totals->albums);
     library_row(readout, 3, "Playlists", totals->playlists);
-    DrawText note = {.font = &FONT_NEODIAL_REGULAR_11, .color = readout->view->palette->mute};
-    text(readout, note, (Point){16, 180}, "PLUS GENRES AND FOLDERS");
 }
 
 static void playlists_readout(const Readout *readout)

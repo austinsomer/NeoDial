@@ -246,7 +246,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   | Playing | Square cover, title, artist · album, elapsed / length, format. Label: NOW PLAYING, NOW PLAYING · station name, or PAUSED. |
   | Radio | RADIO · ON AIR or TUNING, the station name large, the song on air and its artist, a small band with the needle and neighbouring station names. |
   | Shelf | The album where you left the Shelf: its cover in a small jewel case, with its title, artist and year beside it. |
-  | Library | LIBRARY, the number of songs, artists, albums and playlists, and PLUS GENRES AND FOLDERS. |
+  | Library | LIBRARY, the number of songs, artists, albums and playlists. |
   | Books / Podcasts | What's in progress and how far, or new episodes. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |
 
@@ -262,7 +262,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 - **Clarity**: with `d` = clicks from the nearest station, clarity `c = clamp(1 − (d − 0.12) / 2.2, 0, 1)`. One click off is about 0.6, two is about 0.15.
 - **Card**: a square cover of the song on air with a progress bar under it, the title and "artist · joined m:ss in". Below clarity 1 the cover is overlaid with moving noise in proportion. Below 0.35 the card says "Static / Nearest is …".
 - **Sound**: static gain `(1 − c) · 0.3`; station audio gain `c^1.5 · 0.9` (section 8.5).
-- **Hint line**: "OK tunes in · hold for back" when locked, "OK snaps to the nearest station" otherwise.
+- **Hint line**: none in this fork. OK tunes in when locked, and snaps to the nearest station otherwise.
 - **Bottom**: an arc centred at (120, 452), radius 168, with ticks every 3.75° (a longer one every 4, one per click) that **turn with the physical wheel**, and a fixed orange tick at the top.
 - **Turning** moves the needle one click (two when fast) between the first station − 4 and the last station + 4.
 - **OK**: between stations, snaps to the nearest one. On a station, tunes in: Now Playing opens with that station, live.

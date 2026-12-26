@@ -104,7 +104,7 @@ All y values are for the arc fully raised; add the slide offset while it moves.
 | Name line | Above the pointer, baseline 253, in the small-capitals font, `ink`, centred, ellipsis past 188 px (section 3.4). |
 | Stops | Spaced 9° apart, about 60 px, on radius 383 (5 px lower for the icon centre). The stop under the pointer is an 18 px icon in `ink`; the others are 13 px in `mute`. Opacity by distance from the centre: `clamp(1.4 − |x − 120| / 90, 0, 1)`, so you see the selected stop and one either side. |
 | Ticks | A 6 px tick in `mute` on the arc at each stop, and 3 px ticks in `faint` every 3° between them. |
-| Hint line | Baseline 316, small-capitals font, `mute`, centred. Shown while a control is grabbed (Agreed: keep the hints), and on a disabled stop. |
+| Hint line | Baseline 316, small-capitals font, `mute`, centred. Shown only on a disabled stop (this fork dropped the hints for grabbed controls). |
 
 ### 3.3 Stops (Agreed)
 
@@ -152,7 +152,7 @@ With the pointer on Play/Pause, the name line says what the player is doing: PLA
   - Resting on it before any jump does nothing, so the music doesn't jump back by the seconds that passed.
 - **Progress bar while grabbed:** the marker is an orange line, 2.4 × 14, with an orange triangle (10 × 5) above it. The real playhead is a 2 × 10 `ink` line and keeps moving; after a jump the two meet.
 - **Scale on the arc:** the song's timeline, one tick per step, 3.2° apart. Every 3rd tick is longer and labelled with its time. 13 px `ink` end ticks at the start and end, the start mark in `acc`, and an `ink` dot where the song is playing now.
-- Name line: POSITION · {marker time} · {+ or − difference from the playhead}, or POSITION · {time} once they meet. Hint line: STOP TURNING TO JUMP while the marker is away from the playhead.
+- Name line: POSITION · {marker time} · {+ or − difference from the playhead}, or POSITION · {time} once they meet. No hint line.
 - OK jumps at once if a jump is waiting, and lets go. On a station, a jump makes it TIME-SHIFTED.
 - If the song changes while Position is grabbed (it ended, for example), let go, dropping a jump that was waiting.
 
@@ -171,7 +171,7 @@ With the pointer on Play/Pause, the name line says what the player is doing: PLA
   - Neighbours are drawn only while Queue is grabbed or a slide is moving.
   - The arc shows a small square cover for each song, 9° apart: 18 px under the pointer, down to 12 px.
 - Name line: QUEUE · PLAYING NOW on the current song; NEXT {n} · {TITLE} or EARLIER {n} · {TITLE} otherwise.
-- Hint line: TURN TO PICK A SONG on the current song; OK PLAYS IT otherwise.
+- Hint line: none.
 - **Turning only browses** (Agreed 2026-12-04). Changing song on every click would be jarring, so Queue is the one control that waits for OK.
 - **OK on another song plays it** from its start, with no Play now / Play next / Back question (Agreed 2026-12-04). The covers finish their slide, the control lets go, and on a station it becomes TIME-SHIFTED.
 - **OK on the current song** lets go.
@@ -196,7 +196,7 @@ With the pointer on Play/Pause, the name line says what the player is doing: PLA
 - **Icons:** → for Off, crossed arrows for Shuffle songs, crossed arrows with a small square for Shuffle albums, a circular arrow for Repeat all, the same with a "1" for Repeat one. _Open_: final icons.
 - **Start mark:** the current mode when you grabbed it. The scale stops at both ends rather than wrapping, so an overshoot is undone by turning back.
 - **Live (Agreed 2026-12-04):** when the wheel rests on a mode for `SETTLE_MS`, it's set. Passing over Shuffle songs on the way to Repeat all doesn't reshuffle anything.
-- Name line: SHUFFLE / REPEAT · {MODE}. Hint line: STOP TURNING TO SET IT while the mode under the pointer isn't set yet, then SET in `acc` once it is. No toast: the arc already shows it.
+- Name line: SHUFFLE / REPEAT · {MODE}. No hint line. No toast: the arc already shows it.
 - OK sets a mode still waiting at once, and lets go.
 - **The mode belongs to the whole player, not to one album** (Default).
 - **What happens at the end of a song:**
@@ -327,7 +327,7 @@ Use these as they are. Name and hint lines are in capitals.
   - PLAYING or PAUSED on Play/Pause, POSITION, QUEUE, SHUFFLE / REPEAT · {OFF | SHUFFLE SONGS | SHUFFLE ALBUMS | REPEAT ALL | REPEAT ONE}, SHUFFLE / REPEAT, FAVOURITE, FAVOURITE · ON, VOLUME · {n}
   - POSITION · {m:ss} · {+|−}{m:ss}
   - QUEUE · PLAYING NOW, NEXT {n} · {TITLE}, EARLIER {n} · {TITLE}
-- **Hint line:** STOP TURNING TO JUMP, STOP TURNING TO SET IT, SET, TURN TO PICK A SONG, OK PLAYS IT, NOT ON A RADIO STATION
+- **Hint line:** NOT ON A RADIO STATION
 - **Hold pill:** Next song ›, ‹ Previous song, ‹ From the start, That's the last song, Nothing is playing
 - **Toasts:** Added to favourites, Removed from favourites, Favourites are full, A station plays in its own order, Next · {title}, Previous · {title}, From the start
 - **Times row:** PAUSED

@@ -371,10 +371,5 @@ void tuner_draw(Canvas *canvas, const Tuner *tuner, TunerLook look)
     TunerLook card = look;
     card.song = song != NULL && song->station == nearest ? song : NULL;
     draw_card(canvas, station, clarity, card);
-    if (clarity <= TUNER_ON_AIR) {
-        DrawText hint = {
-            .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
-        draw_text(canvas, hint, (Point){120, 262}, "OK SNAPS TO THE NEAREST STATION");
-    }
     draw_arc_ticks(canvas, tuner, palette);
 }
