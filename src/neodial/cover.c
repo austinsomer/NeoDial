@@ -9,7 +9,17 @@ enum {
     PLAYHEAD_REACH = 3,
     FIXED_BITS = 16,
     SMOOTH_BITS = 5,
-    SMOOTH_ONE = 1 << SMOOTH_BITS
+    SMOOTH_ONE = 1 << SMOOTH_BITS,
+    RECORD_PERCENT = 43,
+    LABEL_PERCENT = 16,
+    HOLE_PERCENT = 2,
+    GROOVE_FIRST = 22,
+    GROOVE_STEP = 5,
+    GROOVE_LAST = 38,
+    GROOVES_FROM_SIDE = 40,
+    RECORD_SHADE = 200,
+    GROOVE_SHADE = 160,
+    LABEL_TINT = 72
 };
 
 #define SPREAD_MASK 0x07E0F81Fu
@@ -31,12 +41,31 @@ Color cover_placeholder_color(uint32_t seed)
     return PLACEHOLDER_COLORS[seed % (sizeof PLACEHOLDER_COLORS / sizeof PLACEHOLDER_COLORS[0])];
 }
 
+static void draw_record(Canvas *canvas, Color color, Point centre, int side)
+{
+    Color dark = draw_fade(color, 0x0000, RECORD_SHADE);
+    DrawPolar edge = {centre.x, centre.y, side * RECORD_PERCENT / 100};
+    draw_round(canvas, edge, dark);
+    if (side >= GROOVES_FROM_SIDE) {
+        Color groove = draw_fade(color, 0x0000, GROOVE_SHADE);
+        for (int percent = GROOVE_FIRST; percent <= GROOVE_LAST; percent += GROOVE_STEP) {
+            edge.radius = side * percent / 100;
+            draw_ring(canvas, edge, DRAW_PIXEL / 2, groove);
+        }
+    }
+    edge.radius = side * LABEL_PERCENT / 100;
+    draw_round(canvas, edge, draw_fade(color, 0xFFFF, LABEL_TINT));
+    edge.radius = side * HOLE_PERCENT / 100;
+    draw_round(canvas, edge, dark);
+}
+
 void cover_draw(Canvas *canvas, CoverArt art, Point centre, int side)
 {
     int left = centre.x - side / 2;
     int top = centre.y - side / 2;
     if (!art.present || art.image.width <= 0 || art.image.height <= 0) {
         canvas_fill_rect(canvas, (Rect){left, top, side, side}, art.placeholder);
+        draw_record(canvas, art.placeholder, centre, side);
         return;
     }
     image_draw_quad(canvas, art.image, (Quad){left, side, top, side, top, side});

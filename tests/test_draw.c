@@ -1,6 +1,8 @@
+#include <stddef.h>
 #include <stdio.h>
 
 #include "gfx/color.h"
+#include "neodial/cover.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
 #include "neodial/icons.h"
@@ -229,6 +231,36 @@ static void long_titles_fade_where_they_go_on(void)
 
 static const Point LINE_ENDS[] = {{10, 5}, {200, 300}, {200, 30}, {30, 200}, {9, 9}, {120, 9}};
 
+static void draw_one_missing_cover(Canvas *canvas, int side)
+{
+    CoverArt art = {.present = false, .placeholder = COLOR_RGB(0x2F, 0x4A, 0x5C)};
+    cover_draw(canvas, art, (Point){120, 150}, side);
+}
+
+static void a_missing_cover_is_a_record_inside_its_square(void)
+{
+    static const int SIDES[] = {1, 6, 13, 24, 46, 62, 140, 174};
+    Color ground = COLOR_RGB(0x2F, 0x4A, 0x5C);
+    for (size_t index = 0; index < sizeof SIDES / sizeof SIDES[0]; index++) {
+        int side = SIDES[index];
+        Canvas whole = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+        clear_expected();
+        draw_one_missing_cover(&whole, side);
+        compare_strips("missing cover", draw_one_missing_cover, side);
+        int left = 120 - side / 2;
+        int top = 150 - side / 2;
+        if (side >= 13) {
+            check_color("corner", canvas_pixel_at(&whole, left, top), ground);
+            check_color("far corner", canvas_pixel_at(&whole, left + side - 1, top + side - 1),
+                        ground);
+        }
+        check_color("left of the cover", canvas_pixel_at(&whole, left - 1, 150), 0);
+        check_color("right of the cover", canvas_pixel_at(&whole, left + side, 150), 0);
+        check_color("above the cover", canvas_pixel_at(&whole, 120, top - 1), 0);
+        check_color("below the cover", canvas_pixel_at(&whole, 120, top + side), 0);
+    }
+}
+
 static void draw_one_line(Canvas *canvas, int which)
 {
     draw_line(canvas, LINE_ENDS[which], LINE_ENDS[which + 1], 0xFFFF);
@@ -264,6 +296,7 @@ int main(void)
     labels_join_up_between_strips();
     icons_stay_in_their_square_and_join_up();
     long_titles_fade_where_they_go_on();
+    a_missing_cover_is_a_record_inside_its_square();
     check_color("none keeps the background", draw_fade(0x0000, 0xFFFF, 0), 0x0000);
     check_color("opaque takes the colour", draw_fade(0x0000, 0xFFFF, DRAW_OPAQUE), 0xFFFF);
     check_color("half mixes", draw_fade(0x0000, 0xFFFF, 128), color_blend(0x0000, 0xFFFF, 8));

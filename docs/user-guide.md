@@ -169,7 +169,7 @@ Settings opens on Bluetooth and four groups, each showing its most useful value.
 
 ## Supported files
 
-FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedded in the files, or a `cover`, `folder`, `front` or `albumart` JPEG or PNG next to the songs.
+FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedded in the files, or a `cover`, `folder`, `front` or `albumart` JPEG or PNG next to the songs. A song without a cover shows a record in a colour picked for its album.
 
 ## Not there yet
 
