@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 
+#include "gfx/text.h"
+
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
@@ -21,7 +23,18 @@ enum {
     COMPACT_PITCH = 40,
     NEAR = 500,
     TAB_SIZE = 30,
-    TAB_RIGHT = 12
+    TAB_RIGHT = 12,
+    TITLE_X = 16,
+    COMPACT_TITLE_X = 14,
+    VALUE_X = 226,
+    VALUE_GAP = 10,
+    MARKER_X = 235,
+    MARKER_WIDTH = 3,
+    MARKER_TOP = 30,
+    MARKER_TRACK = 284,
+    MARKER_SHORTEST = 24,
+    ROWS_SEEN = 6,
+    MARKER_ROWS = 11
 };
 
 void row_list_open(RowList *screen, int count, int selected, bool compact)
@@ -82,25 +95,29 @@ static void draw_value(Canvas *canvas, const ListRow *row, int baseline, bool on
     Color color =
         on ? (off ? palette->sel_mute : palette->sel_ink) : (off ? palette->mute : palette->ink);
     DrawText value = {.font = &FONT_NEODIAL_REGULAR_12, .color = color, .align = DRAW_RIGHT};
-    draw_text(canvas, value, (Point){226, baseline}, row->value);
+    draw_text(canvas, value, (Point){VALUE_X, baseline}, row->value);
+}
+
+static int title_room(const ListRow *row, int x)
+{
+    int value = row->value[0] != '\0' ? text_width(&FONT_NEODIAL_REGULAR_12, row->value) : 0;
+    return VALUE_X - x - (value > 0 ? value + VALUE_GAP : 0);
 }
 
 static DrawText tall_title(const ListRow *row)
 {
-    return (DrawText){.font = &FONT_NEODIAL_MEDIUM_15,
-                      .max_width = row->value[0] != '\0' ? 150 : 200};
+    return (DrawText){.font = &FONT_NEODIAL_MEDIUM_15, .max_width = title_room(row, TITLE_X)};
 }
 
 static DrawText tall_detail(const ListRow *row)
 {
-    return (DrawText){.font = &FONT_NEODIAL_REGULAR_11,
-                      .max_width = row->value[0] != '\0' ? 172 : 200};
+    return (DrawText){.font = &FONT_NEODIAL_REGULAR_11, .max_width = title_room(row, TITLE_X)};
 }
 
-static DrawText compact_title(bool on)
+static DrawText compact_title(const ListRow *row, bool on)
 {
     return (DrawText){.font = on ? &FONT_NEODIAL_MEDIUM_15 : &FONT_NEODIAL_REGULAR_12,
-                      .max_width = 130};
+                      .max_width = title_room(row, COMPACT_TITLE_X)};
 }
 
 int row_list_hidden(const RowList *screen)
@@ -110,7 +127,7 @@ int row_list_hidden(const RowList *screen)
         return 0;
     }
     if (screen->compact) {
-        return draw_text_hidden(compact_title(true), row->title);
+        return draw_text_hidden(compact_title(row, true), row->title);
     }
     int title = draw_text_hidden(tall_title(row), row->title);
     int detail = draw_text_hidden(tall_detail(row), row->detail);
@@ -135,12 +152,12 @@ static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, RowL
     title.color = row->marked && !on ? palette->acc : ink;
     title.glide = on ? look.glide : 0;
     bool detailed = row->detail[0] != '\0';
-    draw_text(canvas, title, (Point){16, detailed ? top + 20 : top + 27}, row->title);
+    draw_text(canvas, title, (Point){TITLE_X, detailed ? top + 20 : top + 27}, row->title);
     if (detailed) {
         DrawText detail = tall_detail(row);
         detail.color = row->marked ? palette->acc : (on ? palette->sel_mute : palette->mute);
         detail.glide = on ? look.glide : 0;
-        draw_text(canvas, detail, (Point){16, top + 34}, row->detail);
+        draw_text(canvas, detail, (Point){TITLE_X, top + 34}, row->detail);
     }
     draw_value(canvas, row, top + 27, on, palette);
 }
@@ -155,15 +172,14 @@ static void draw_compact_row(Canvas *canvas, const RowList *screen, int index, R
     int32_t distance = pointer_list_offset(&screen->list, index);
     int top = COMPACT_BAND_Y + (int)(distance * COMPACT_PITCH / MOTION_ONE);
     bool on = distance > -NEAR && distance < NEAR;
-    DrawText key = compact_title(on);
+    DrawText key = compact_title(row, on);
     key.color = on ? palette->sel_ink : palette->key;
     key.glide = on ? look.glide : 0;
-    draw_text(canvas, key, (Point){14, top + 23}, row->title);
+    draw_text(canvas, key, (Point){COMPACT_TITLE_X, top + 23}, row->title);
     DrawText value = {.font = &FONT_NEODIAL_REGULAR_12,
                       .color = on ? palette->sel_ink : palette->ink,
-                      .align = DRAW_RIGHT,
-                      .max_width = 96};
-    draw_text(canvas, value, (Point){226, top + 23}, row->value);
+                      .align = DRAW_RIGHT};
+    draw_text(canvas, value, (Point){VALUE_X, top + 23}, row->value);
 }
 
 static void draw_letter_tab(Canvas *canvas, char letter, int band_middle, const Palette *palette)
@@ -174,6 +190,26 @@ static void draw_letter_tab(Canvas *canvas, char letter, int band_middle, const 
     char text[2] = {letter, '\0'};
     DrawText style = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->bg, .align = DRAW_CENTER};
     draw_text(canvas, style, (Point){tab.x + TAB_SIZE / 2, band_middle + 6}, text);
+}
+
+static void draw_marker(Canvas *canvas, const PointerList *list, Color color, uint8_t alpha)
+{
+    if (alpha == 0 || list->count < MARKER_ROWS) {
+        return;
+    }
+    int height = MARKER_TRACK * ROWS_SEEN / list->count;
+    height = height < MARKER_SHORTEST ? MARKER_SHORTEST : height;
+    int64_t last = (int64_t)(list->count - 1) * MOTION_ONE;
+    int64_t position = list->position < 0 ? 0 : (list->position > last ? last : list->position);
+    int down = (int)(position * (MARKER_TRACK - height) * DRAW_PIXEL / last);
+    int top = MARKER_TOP + down / DRAW_PIXEL;
+    int part = down % DRAW_PIXEL;
+    canvas_blend_rect(canvas, (Rect){MARKER_X, top, MARKER_WIDTH, 1}, color,
+                      draw_alpha((uint8_t)(alpha * (DRAW_PIXEL - part) / DRAW_PIXEL)));
+    canvas_blend_rect(canvas, (Rect){MARKER_X, top + 1, MARKER_WIDTH, height - 1}, color,
+                      draw_alpha(alpha));
+    canvas_blend_rect(canvas, (Rect){MARKER_X, top + height, MARKER_WIDTH, 1}, color,
+                      draw_alpha((uint8_t)(alpha * part / DRAW_PIXEL)));
 }
 
 void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
@@ -199,6 +235,7 @@ void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
     if (screen->list.count > 0) {
         draw_pointer_right(canvas, (Point){7, band_y + band_height / 2}, 7, palette->acc);
     }
+    draw_marker(canvas, &screen->list, palette->mute, look.marker);
     if (look.letter != '\0' && screen->list.count > 0) {
         draw_letter_tab(canvas, look.letter, band_y + band_height / 2, palette);
     }
