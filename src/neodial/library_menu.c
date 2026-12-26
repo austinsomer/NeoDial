@@ -8,7 +8,6 @@
 enum {
     ROOT_FOLDER = 0,
     THOUSAND = 1000,
-    FIRST_ITEM = 1,
     BEFORE_LETTERS = 0,
     FIRST_LETTER = 1,
     AFTER_LETTERS = 27
@@ -28,6 +27,16 @@ static const EntryInfo ENTRIES[LIBRARY_ENTRY_COUNT] = {
     [LIBRARY_ENTRY_PLAYLISTS] = {"Playlists", BROWSE_PLAYLISTS},
     [LIBRARY_ENTRY_FOLDERS] = {"Folders", BROWSE_FOLDER},
 };
+
+static int first_item(const LibraryLevel *level)
+{
+    return level->shuffles ? LIBRARY_MENU_SHUFFLE_ROW + 1 : LIBRARY_MENU_BACK_ROW + 1;
+}
+
+static bool on_shuffle(const LibraryLevel *level, int index)
+{
+    return level->shuffles && index == LIBRARY_MENU_SHUFFLE_ROW;
+}
 
 static void copy_text(char *buffer, size_t capacity, const char *text)
 {
@@ -184,8 +193,12 @@ bool library_menu_row(const LibraryLevel *level, const Library *library, int ind
         row->dim = true;
         return true;
     }
+    if (on_shuffle(level, index)) {
+        copy_text(row->title, sizeof row->title, "Shuffle");
+        return true;
+    }
     BrowseItem item;
-    if (!browse_item(library, level->query, (uint32_t)(index - 1), &item)) {
+    if (!browse_item(library, level->query, (uint32_t)(index - first_item(level)), &item)) {
         return false;
     }
     switch (item.kind) {
@@ -252,9 +265,11 @@ static LibraryChoice push_level(LibraryMenu *menu, const Library *library, Brows
     LibraryLevel *level = &menu->levels[menu->depth++];
     *level = (LibraryLevel){.menu = false,
                             .plays = lists_songs(library, query),
-                            .query = query,
-                            .count = (int)count + 1,
-                            .selected = 1};
+                            .shuffles = count > 1 && (query.kind == BROWSE_ALL_SONGS ||
+                                                      query.kind == BROWSE_PLAYLIST_TRACKS),
+                            .query = query};
+    level->selected = first_item(level);
+    level->count = (int)count + level->selected;
     copy_text(level->title, sizeof level->title, title);
     return LIBRARY_CHOICE_OPENED;
 }
@@ -282,8 +297,13 @@ LibraryPick library_menu_choose(LibraryMenu *menu, const Library *library, int i
         menu->depth--;
         return pick(LIBRARY_CHOICE_BACK);
     }
+    if (on_shuffle(level, index)) {
+        return (LibraryPick){.choice = LIBRARY_CHOICE_SHUFFLE,
+                             .source = level->query,
+                             .songs = (uint32_t)(level->count - first_item(level))};
+    }
     BrowseItem item;
-    uint32_t position = (uint32_t)(index - 1);
+    uint32_t position = (uint32_t)(index - first_item(level));
     if (!browse_item(library, level->query, position, &item)) {
         return pick(LIBRARY_CHOICE_NONE);
     }
@@ -340,7 +360,7 @@ void library_menu_label(const LibraryLevel *level, char *buffer, size_t capacity
     chrome_append_upper(&builder, level->title);
     if (!level->menu) {
         string_builder_append(&builder, " \xC2\xB7 ");
-        append_count(&builder, (uint32_t)(level->count - 1));
+        append_count(&builder, (uint32_t)(level->count - first_item(level)));
     }
 }
 
@@ -373,7 +393,7 @@ static int section_at(const LibraryLevel *level, const Library *library, int ind
     BrowseItem item;
     char label[ROW_TEXT_BYTES];
     char detail[ROW_VALUE_BYTES];
-    if (!browse_item(library, level->query, (uint32_t)(index - FIRST_ITEM), &item) ||
+    if (!browse_item(library, level->query, (uint32_t)(index - first_item(level)), &item) ||
         !browse_item_text(library, level->query, item,
                           (BrowseText){label, sizeof label, detail, sizeof detail})) {
         return AFTER_LETTERS;
@@ -402,21 +422,22 @@ static int first_reaching(const LibraryLevel *level, const Library *library, int
 int library_menu_jump(const LibraryLevel *level, const Library *library, int selected,
                       int direction)
 {
+    int first = first_item(level);
     int last = level->count - 1;
-    if (selected < FIRST_ITEM) {
-        return FIRST_ITEM;
+    if (selected < first) {
+        return first;
     }
     int here = section_at(level, library, selected);
     if (direction > 0) {
         int next = first_reaching(level, library, selected + 1, last, here + 1);
         return next > last ? last : next;
     }
-    int start = first_reaching(level, library, FIRST_ITEM, selected, here);
-    if (start < selected || selected == FIRST_ITEM) {
+    int start = first_reaching(level, library, first, selected, here);
+    if (start < selected || selected == first) {
         return start;
     }
     int previous = section_at(level, library, selected - 1);
-    return first_reaching(level, library, FIRST_ITEM, selected - 1, previous);
+    return first_reaching(level, library, first, selected - 1, previous);
 }
 
 char library_menu_letter(const LibraryLevel *level, const Library *library, int index)

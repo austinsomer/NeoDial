@@ -10,6 +10,7 @@
 enum {
     LIBRARY_MENU_DEPTH = 8,
     LIBRARY_MENU_BACK_ROW = 0,
+    LIBRARY_MENU_SHUFFLE_ROW = 1,
     LIBRARY_MENU_NO_TRACK = -1
 };
 
@@ -27,6 +28,7 @@ typedef enum LibraryEntry {
 typedef struct LibraryLevel {
     bool menu;
     bool plays;
+    bool shuffles;
     BrowseQuery query;
     int count;
     int selected;
@@ -43,13 +45,15 @@ typedef enum LibraryChoice {
     LIBRARY_CHOICE_EMPTY,
     LIBRARY_CHOICE_OPENED,
     LIBRARY_CHOICE_BACK,
-    LIBRARY_CHOICE_PLAY
+    LIBRARY_CHOICE_PLAY,
+    LIBRARY_CHOICE_SHUFFLE
 } LibraryChoice;
 
 typedef struct LibraryPick {
     LibraryChoice choice;
     BrowseQuery source;
     uint32_t position;
+    uint32_t songs;
     uint16_t track;
 } LibraryPick;
 

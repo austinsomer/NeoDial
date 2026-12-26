@@ -87,6 +87,11 @@ static void build_library(void)
     CHECK_EQUAL(BUILDER_OK, library_builder_begin_playlist(&builder, "Drive", "Music"));
     CHECK_EQUAL(BUILDER_OK,
                 library_builder_playlist_entry(&builder, "Loud Band/Amplifier/02.flac"));
+    CHECK_EQUAL(BUILDER_OK, library_builder_begin_playlist(&builder, "Evening", "Music"));
+    CHECK_EQUAL(BUILDER_OK,
+                library_builder_playlist_entry(&builder, "Loud Band/Amplifier/03.flac"));
+    CHECK_EQUAL(BUILDER_OK,
+                library_builder_playlist_entry(&builder, "Blue Quartet/Night Moves/01.flac"));
     uint32_t length = 0;
     CHECK_EQUAL(BUILDER_OK, library_builder_finish(&builder, (ByteSink){bytes_write, &output},
                                                    OUTPUT_BYTES, &length));
@@ -122,7 +127,7 @@ static void the_menu_lists_every_way_in_with_counts(void)
     CHECK_EQUAL(TRACKS, totals.songs);
     CHECK_EQUAL(2, totals.artists);
     CHECK_EQUAL(2, totals.albums);
-    CHECK_EQUAL(1, totals.playlists);
+    CHECK_EQUAL(2, totals.playlists);
 }
 
 static void a_list_opens_on_its_first_item_under_a_back_row(void)
@@ -176,8 +181,8 @@ static void songs_play_from_the_one_picked(void)
 {
     LibraryMenu menu = opened();
     (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_SONGS);
-    CHECK_EQUAL(TRACKS + 1, menu.levels[1].count);
-    LibraryPick pick = library_menu_choose(&menu, &library, 3);
+    CHECK_EQUAL(TRACKS + 2, menu.levels[1].count);
+    LibraryPick pick = library_menu_choose(&menu, &library, 4);
     CHECK_EQUAL(LIBRARY_CHOICE_PLAY, pick.choice);
     CHECK_EQUAL(BROWSE_ALL_SONGS, pick.source.kind);
     CHECK_EQUAL(2, pick.position);
@@ -187,12 +192,12 @@ static void the_playing_song_is_marked(void)
 {
     LibraryMenu menu = opened();
     (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_SONGS);
-    LibraryPick pick = library_menu_choose(&menu, &library, 1);
+    LibraryPick pick = library_menu_choose(&menu, &library, 2);
     ListRow row = {.valid = false};
-    CHECK(library_menu_row(&menu.levels[1], &library, 1, pick.track, &row));
+    CHECK(library_menu_row(&menu.levels[1], &library, 2, pick.track, &row));
     CHECK(row.marked);
     ListRow other = {.valid = false};
-    CHECK(library_menu_row(&menu.levels[1], &library, 2, pick.track, &other));
+    CHECK(library_menu_row(&menu.levels[1], &library, 3, pick.track, &other));
     CHECK(!other.marked);
 }
 
@@ -228,16 +233,36 @@ static void a_fast_spin_jumps_a_letter_at_a_time(void)
     LibraryMenu menu = opened();
     (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_SONGS);
     const LibraryLevel *songs = &menu.levels[1];
+    int last = TRACKS + 1;
     CHECK(library_menu_lettered(songs));
-    CHECK_EQUAL('A', library_menu_letter(songs, &library, 1));
-    CHECK_EQUAL(4, library_menu_jump(songs, &library, 1, 1));
-    CHECK_EQUAL('N', library_menu_letter(songs, &library, 4));
-    CHECK_EQUAL(TRACKS, library_menu_jump(songs, &library, 4, 1));
-    CHECK_EQUAL(4, library_menu_jump(songs, &library, TRACKS, -1));
-    CHECK_EQUAL(1, library_menu_jump(songs, &library, 4, -1));
-    CHECK_EQUAL(1, library_menu_jump(songs, &library, 2, -1));
-    CHECK_EQUAL(1, library_menu_jump(songs, &library, 1, -1));
-    CHECK_EQUAL(1, library_menu_jump(songs, &library, LIBRARY_MENU_BACK_ROW, 1));
+    CHECK_EQUAL('A', library_menu_letter(songs, &library, 2));
+    CHECK_EQUAL(5, library_menu_jump(songs, &library, 2, 1));
+    CHECK_EQUAL('N', library_menu_letter(songs, &library, 5));
+    CHECK_EQUAL(last, library_menu_jump(songs, &library, 5, 1));
+    CHECK_EQUAL(5, library_menu_jump(songs, &library, last, -1));
+    CHECK_EQUAL(2, library_menu_jump(songs, &library, 5, -1));
+    CHECK_EQUAL(2, library_menu_jump(songs, &library, 3, -1));
+    CHECK_EQUAL(2, library_menu_jump(songs, &library, 2, -1));
+    CHECK_EQUAL(2, library_menu_jump(songs, &library, LIBRARY_MENU_SHUFFLE_ROW, 1));
+    CHECK_EQUAL(2, library_menu_jump(songs, &library, LIBRARY_MENU_BACK_ROW, 1));
+}
+
+static void a_playlist_can_be_shuffled(void)
+{
+    LibraryMenu menu = opened();
+    (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_PLAYLISTS);
+    CHECK_EQUAL(LIBRARY_CHOICE_OPENED, library_menu_choose(&menu, &library, 2).choice);
+    CHECK_EQUAL(4, menu.levels[2].count);
+    CHECK_EQUAL(2, menu.levels[2].selected);
+    CHECK(strcmp(row_of(&menu, LIBRARY_MENU_SHUFFLE_ROW).title, "Shuffle") == 0);
+    CHECK(strcmp(row_of(&menu, 2).title, "Amplifier 3") == 0);
+    char label[64];
+    library_menu_label(&menu.levels[2], label, sizeof label);
+    CHECK(strcmp(label, "EVENING \xC2\xB7 2") == 0);
+    LibraryPick pick = library_menu_choose(&menu, &library, LIBRARY_MENU_SHUFFLE_ROW);
+    CHECK_EQUAL(LIBRARY_CHOICE_SHUFFLE, pick.choice);
+    CHECK_EQUAL(2, pick.songs);
+    CHECK_EQUAL(BROWSE_PLAYLIST_TRACKS, pick.source.kind);
 }
 
 static void lists_in_their_own_order_have_no_letters(void)
@@ -298,7 +323,7 @@ int main(void)
               an_artist_leads_to_albums_then_songs_that_play, songs_play_from_the_one_picked,
               the_playing_song_is_marked, folders_skip_a_lone_top_folder_and_reach_files,
               playlists_open_their_songs, a_fast_spin_jumps_a_letter_at_a_time,
-              lists_in_their_own_order_have_no_letters,
+              a_playlist_can_be_shuffled, lists_in_their_own_order_have_no_letters,
               an_album_opens_on_its_first_song_under_a_back_row,
               turning_up_reaches_back_then_wraps_and_down_picks_later_songs);
 }

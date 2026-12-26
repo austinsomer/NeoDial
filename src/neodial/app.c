@@ -1084,6 +1084,19 @@ static void play_from_library(LibraryPick pick)
     open_now_playing();
 }
 
+static void shuffle_from_library(LibraryPick pick)
+{
+    uint32_t seed = hal_clock_microseconds();
+    if (!play_list((PlayerListStart){.source = pick.source,
+                                     .position = seed % pick.songs,
+                                     .seed = seed,
+                                     .shuffled = true})) {
+        return;
+    }
+    library_menu_context(library_menu_top(&app.library_menu), app.context, sizeof app.context);
+    open_now_playing();
+}
+
 static void library_ok(void)
 {
     const RowList *rows = &app.library_rows[library_buffer(top())];
@@ -1105,6 +1118,9 @@ static void library_ok(void)
         return;
     case LIBRARY_CHOICE_PLAY:
         play_from_library(pick);
+        return;
+    case LIBRARY_CHOICE_SHUFFLE:
+        shuffle_from_library(pick);
         return;
     case LIBRARY_CHOICE_NONE:
         return;
