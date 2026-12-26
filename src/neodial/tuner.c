@@ -13,6 +13,10 @@ enum {
     PIXELS_PER_CLICK = 9,
     BAND_Y = 148,
     NAMES_Y = 126,
+    NAME_WIDTH = 66,
+    SIDE_WIDTH = 94,
+    SIDE_ARROW = 10,
+    SIDE_Y = 175,
     CLICKS_SHOWN = 15,
     MAJOR_EVERY = 5,
     CARD_X = 40,
@@ -209,10 +213,14 @@ static void draw_names(Canvas *canvas, const Tuner *tuner, int nearest, uint32_t
         const Station *station = band_station(look.band, index);
         bool on = index == nearest && clarity > TUNER_NAMED;
         Color color = on ? palette->ink : palette->mute;
-        DrawText name = {.font = &FONT_NEODIAL_REGULAR_11, .color = color, .align = DRAW_CENTER};
+        DrawText name = {.font = &FONT_NEODIAL_REGULAR_11,
+                         .color = color,
+                         .align = DRAW_CENTER,
+                         .max_width = NAME_WIDTH};
         draw_text(canvas, name, (Point){x, NAMES_Y}, station->name);
         if (station->mine) {
-            int half = text_width(&FONT_NEODIAL_REGULAR_11, station->name) / 2;
+            int width = text_width(&FONT_NEODIAL_REGULAR_11, station->name);
+            int half = (width < NAME_WIDTH ? width : NAME_WIDTH) / 2;
             canvas_fill_rect(canvas, (Rect){x - half - 8, NAMES_Y - 7, 4, 4}, color);
         }
     }
@@ -227,22 +235,17 @@ static void draw_needle(Canvas *canvas, const Palette *palette)
 static void draw_neighbours(Canvas *canvas, int nearest, TunerLook look)
 {
     DrawText side = {
-        .font = &FONT_NEODIAL_REGULAR_11, .color = look.palette->mute, .max_width = 104};
-    char text[STATIONS_NAME_BYTES + 4];
+        .font = &FONT_NEODIAL_REGULAR_11, .color = look.palette->mute, .max_width = SIDE_WIDTH};
     const Station *before = band_station(look.band, nearest - 1);
     if (before != NULL) {
-        StringBuilder builder = string_builder_make(text, sizeof text);
-        string_builder_append(&builder, "\xC2\xAB ");
-        string_builder_append(&builder, before->name);
-        draw_text(canvas, side, (Point){12, 175}, text);
+        draw_text(canvas, side, (Point){12, SIDE_Y}, "\xC2\xAB");
+        draw_text(canvas, side, (Point){12 + SIDE_ARROW, SIDE_Y}, before->name);
     }
     const Station *after = band_station(look.band, nearest + 1);
     if (after != NULL) {
-        StringBuilder builder = string_builder_make(text, sizeof text);
-        string_builder_append(&builder, after->name);
-        string_builder_append(&builder, " \xC2\xBB");
         side.align = DRAW_RIGHT;
-        draw_text(canvas, side, (Point){228, 175}, text);
+        draw_text(canvas, side, (Point){228, SIDE_Y}, "\xC2\xBB");
+        draw_text(canvas, side, (Point){228 - SIDE_ARROW, SIDE_Y}, after->name);
     }
 }
 
