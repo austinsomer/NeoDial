@@ -35,7 +35,7 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 | OK, hold | Go back one level | Nothing |
 | Vol + / Vol −, press | Volume one step up or down | The same |
 | Vol + / Vol −, press then turn | For a moment after a press, the wheel changes the volume | The same |
-| Vol +, hold | Next song | The same |
+| Vol +, hold | Next song; on a song in the Library while music plays, play it next | Next song |
 | Vol −, hold | Back to the start of the song, or the previous song in its first 3 seconds | The same |
 | Power, press | Screen off | Screen on, at the lock screen |
 | Power, hold 2 s | Switch off | Switch off |
@@ -61,6 +61,8 @@ The bar along the top of every screen shows the battery, with its percentage bes
 ## Library
 
 Plain lists of everything: Songs, Artists, Album artists, Albums, Genres, Playlists (`.m3u` and `.m3u8` files) and Folders (the card's own folders). Every list below the menu starts with "‹ Back". OK on a song plays that list from there, in order.
+
+**Play next**: while a song is playing, hold Vol + on another song to line it up. The first one plays when the current song ends, and more follow in the order you add them; then the list you were playing carries on. Letting go before the bar fills cancels it. The songs waiting show in the Queue on Now Playing. It does not work with a radio station, a book or a podcast playing, where holding Vol + skips as usual.
 
 Playlists and Songs also have a **Shuffle** row, one step up from the first song. It plays the whole list in random order. Playlists on Home opens the list of playlists directly.
 

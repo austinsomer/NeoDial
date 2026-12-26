@@ -102,9 +102,14 @@ static DrawText compact_title(bool on)
                       .max_width = 130};
 }
 
+const ListRow *row_list_selected(const RowList *screen)
+{
+    return row_at(screen, screen->list.selected);
+}
+
 int row_list_hidden(const RowList *screen)
 {
-    const ListRow *row = row_at(screen, screen->list.selected);
+    const ListRow *row = row_list_selected(screen);
     if (row == NULL) {
         return 0;
     }

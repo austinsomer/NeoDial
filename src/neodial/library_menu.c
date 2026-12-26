@@ -154,6 +154,7 @@ static void track_row(const Library *library, BrowseQuery query, BrowseItem item
     }
     chrome_minutes_seconds(row->value, track.duration_ms);
     row->marked = item.index == playing_track;
+    row->song = true;
 }
 
 static void folder_row(const Library *library, BrowseQuery query, BrowseItem item, ListRow *row)
@@ -215,6 +216,19 @@ bool library_menu_row(const LibraryLevel *level, const Library *library, int ind
         folder_row(library, level->query, item, row);
         break;
     }
+    return true;
+}
+
+bool library_menu_song(const LibraryLevel *level, const Library *library, int index,
+                       uint16_t *track)
+{
+    BrowseItem item;
+    if (level->menu || index < first_item(level) ||
+        !browse_item(library, level->query, (uint32_t)(index - first_item(level)), &item) ||
+        item.kind != BROWSE_ITEM_TRACK) {
+        return false;
+    }
+    *track = item.index;
     return true;
 }
 

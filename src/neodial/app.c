@@ -115,6 +115,8 @@ typedef struct ToastNote {
 typedef struct SideHold {
     bool active;
     int direction;
+    bool queues;
+    uint16_t song;
     uint32_t started_ms;
     const char *text;
 } SideHold;
@@ -1428,16 +1430,63 @@ static void side_press(int direction)
     volume_step(direction);
 }
 
+static bool can_queue(void)
+{
+    return has_track() && !app.radio.active && !app.player.spoken;
+}
+
+static bool song_to_queue(uint16_t *track)
+{
+    if (!app.display_on || !can_queue() ||
+        (top() != SCREEN_LIBRARY_EVEN && top() != SCREEN_LIBRARY_ODD)) {
+        return false;
+    }
+    return library_menu_song(library_menu_top(&app.library_menu), library(),
+                             app.library_rows[library_buffer(top())].list.selected, track);
+}
+
+static void queue_song(uint16_t track)
+{
+    if (player_add_to_up_next(&app.player, track) == PLAYER_UP_NEXT_FULL) {
+        show_toast("The queue is full");
+        return;
+    }
+    app.around_track = -1;
+    CatalogTrack song;
+    uint32_t waiting = app.player.up_next.count;
+    StringBuilder note = string_builder_make(app.skip_note, sizeof app.skip_note);
+    string_builder_append(&note, "Plays next");
+    if (waiting > 1) {
+        note = string_builder_make(app.skip_note, sizeof app.skip_note);
+        string_builder_append(&note, "In the queue, ");
+        string_builder_append_unsigned(&note, waiting);
+    }
+    if (catalog_track(library(), track, &song)) {
+        string_builder_append(&note, " \xC2\xB7 ");
+        string_builder_append(&note, song.title);
+    }
+    show_toast(app.skip_note);
+}
+
+static const char *queue_text(void)
+{
+    return app.player.up_next.count > 0 ? "Add to the queue" : "Play next";
+}
+
 static void side_hold_shows(int direction)
 {
+    uint16_t song = 0;
+    bool queues = direction > 0 && song_to_queue(&song);
     player_change_volume(&app.player, (int)app.volume_before - (int)playback().volume);
     app.volume_until_ms = 0;
     app.volume_turn_until_ms = 0;
     dial_hide_volume(&app.now_playing.dial, app.now_ms);
     app.hold = (SideHold){.active = true,
                           .direction = direction,
+                          .queues = queues,
+                          .song = song,
                           .started_ms = app.now_ms,
-                          .text = skip_text(direction)};
+                          .text = queues ? queue_text() : skip_text(direction)};
 }
 
 static bool act_on_side(InputAction action)
@@ -1450,8 +1499,12 @@ static bool act_on_side(InputAction action)
         side_hold_shows(action.direction);
         return true;
     case INPUT_SKIP:
+        if (app.hold.active && app.hold.queues) {
+            queue_song(app.hold.song);
+        } else {
+            skip_song(action.direction);
+        }
         app.hold.active = false;
-        skip_song(action.direction);
         return true;
     case INPUT_VOLUME_RELEASE:
         app.hold.active = false;
@@ -1886,6 +1939,8 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         library_menu_label(level, label, sizeof label);
         look.hint = library_menu_plays(level) ? "OK PLAYS \xC2\xB7 HOLD FOR BACK"
                                               : "OK OPENS \xC2\xB7 HOLD FOR BACK";
+        const ListRow *row = row_list_selected(rows_of(screen));
+        look.note = row != NULL && row->song && can_queue() ? "HOLD VOL + TO PLAY IT NEXT" : NULL;
         look.letter =
             screen == top() && app.now_ms < app.library_letter_until_ms ? app.library_letter : '\0';
     } else if (screen == SCREEN_BLUETOOTH) {

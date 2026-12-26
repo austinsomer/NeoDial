@@ -70,6 +70,8 @@ LibraryTotals library_menu_totals(const Library *library);
 bool library_menu_row(const LibraryLevel *level, const Library *library, int index,
                       int playing_track, ListRow *row);
 LibraryPick library_menu_choose(LibraryMenu *menu, const Library *library, int index);
+bool library_menu_song(const LibraryLevel *level, const Library *library, int index,
+                       uint16_t *track);
 bool library_menu_plays(const LibraryLevel *level);
 void library_menu_label(const LibraryLevel *level, char *buffer, size_t capacity);
 void library_menu_context(const LibraryLevel *level, char *buffer, size_t capacity);

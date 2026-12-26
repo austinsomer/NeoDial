@@ -264,6 +264,23 @@ static void a_playlist_can_be_shuffled(void)
     CHECK_EQUAL(BROWSE_PLAYLIST_TRACKS, pick.source.kind);
 }
 
+static void only_songs_can_be_queued(void)
+{
+    LibraryMenu menu = opened();
+    uint16_t track = 0;
+    CHECK(!library_menu_song(&menu.levels[0], &library, LIBRARY_ENTRY_SONGS, &track));
+    (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_PLAYLISTS);
+    CHECK(!library_menu_song(&menu.levels[1], &library, 2, &track));
+    (void)library_menu_choose(&menu, &library, 2);
+    CHECK(!library_menu_song(&menu.levels[2], &library, LIBRARY_MENU_BACK_ROW, &track));
+    CHECK(!library_menu_song(&menu.levels[2], &library, LIBRARY_MENU_SHUFFLE_ROW, &track));
+    CHECK(library_menu_song(&menu.levels[2], &library, 2, &track));
+    CHECK_EQUAL(library_menu_choose(&menu, &library, 2).track, track);
+    CHECK(row_of(&menu, 2).song);
+    CHECK(!row_of(&menu, LIBRARY_MENU_SHUFFLE_ROW).song);
+    CHECK(!library_menu_song(&menu.levels[2], &library, menu.levels[2].count, &track));
+}
+
 static void lists_in_their_own_order_have_no_letters(void)
 {
     LibraryMenu menu = opened();
@@ -281,5 +298,6 @@ int main(void)
               an_artist_leads_to_albums_then_songs_that_play, songs_play_from_the_one_picked,
               the_playing_song_is_marked, folders_skip_a_lone_top_folder_and_reach_files,
               playlists_open_their_songs, a_fast_spin_jumps_a_letter_at_a_time,
-              a_playlist_can_be_shuffled, lists_in_their_own_order_have_no_letters);
+              a_playlist_can_be_shuffled, only_songs_can_be_queued,
+              lists_in_their_own_order_have_no_letters);
 }
