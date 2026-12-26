@@ -7,7 +7,7 @@
 #include "library/library_browse.h"
 
 enum {
-    CATALOG_TEXT_BYTES = 64
+    CATALOG_TEXT_BYTES = 96
 };
 
 typedef struct CatalogAlbum {

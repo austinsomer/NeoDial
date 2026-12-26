@@ -91,6 +91,12 @@ static bool misses(const Canvas *canvas, const Font *font, int baseline)
            baseline + font->descent + OVERHANG <= canvas->clip.y;
 }
 
+int draw_text_hidden(DrawText style, const char *text)
+{
+    int hidden = style.max_width > 0 ? text_width(style.font, text) - style.max_width : 0;
+    return hidden > 0 ? hidden : 0;
+}
+
 void draw_text(Canvas *canvas, DrawText style, Point baseline, const char *text)
 {
     if (misses(canvas, style.font, baseline.y)) {
@@ -100,6 +106,15 @@ void draw_text(Canvas *canvas, DrawText style, Point baseline, const char *text)
     Point pen = {start_x(style.font, style, baseline, text), baseline.y};
     if (style.max_width <= 0) {
         text_draw(canvas, text_style, pen, text);
+        return;
+    }
+    int glide = style.glide > 0 ? draw_text_hidden(style, text) : 0;
+    if (glide > 0) {
+        Rect area = {pen.x, baseline.y - style.font->ascent - OVERHANG, style.max_width,
+                     font_line_height(style.font) + 2 * OVERHANG};
+        Canvas clipped = canvas_clipped(canvas, area);
+        pen.x -= style.glide < glide ? style.glide : glide;
+        text_draw(&clipped, text_style, pen, text);
         return;
     }
     LabelFit fit = label_fit(style.font, text, style.max_width);

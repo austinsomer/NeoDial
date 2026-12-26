@@ -84,8 +84,41 @@ static void draw_value(Canvas *canvas, const ListRow *row, int baseline, bool on
     draw_text(canvas, value, (Point){226, baseline}, row->value);
 }
 
-static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, const Palette *palette)
+static DrawText tall_title(const ListRow *row)
 {
+    return (DrawText){.font = &FONT_NEODIAL_MEDIUM_15,
+                      .max_width = row->value[0] != '\0' ? 150 : 200};
+}
+
+static DrawText tall_detail(const ListRow *row)
+{
+    return (DrawText){.font = &FONT_NEODIAL_REGULAR_11,
+                      .max_width = row->value[0] != '\0' ? 172 : 200};
+}
+
+static DrawText compact_title(bool on)
+{
+    return (DrawText){.font = on ? &FONT_NEODIAL_MEDIUM_15 : &FONT_NEODIAL_REGULAR_12,
+                      .max_width = 130};
+}
+
+int row_list_hidden(const RowList *screen)
+{
+    const ListRow *row = row_at(screen, screen->list.selected);
+    if (row == NULL) {
+        return 0;
+    }
+    if (screen->compact) {
+        return draw_text_hidden(compact_title(true), row->title);
+    }
+    int title = draw_text_hidden(tall_title(row), row->title);
+    int detail = draw_text_hidden(tall_detail(row), row->detail);
+    return title > detail ? title : detail;
+}
+
+static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, RowListLook look)
+{
+    const Palette *palette = look.palette;
     const ListRow *row = row_at(screen, index);
     if (row == NULL) {
         return;
@@ -97,24 +130,23 @@ static void draw_tall_row(Canvas *canvas, const RowList *screen, int index, cons
         canvas_fill_rect(canvas, (Rect){0, top, 4, TALL_BAND_HEIGHT}, palette->acc);
     }
     Color ink = on ? palette->sel_ink : (row->dim ? palette->mute : palette->ink);
-    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15,
-                      .color = row->marked && !on ? palette->acc : ink,
-                      .max_width = row->value[0] != '\0' ? 150 : 200};
+    DrawText title = tall_title(row);
+    title.color = row->marked && !on ? palette->acc : ink;
+    title.glide = on ? look.glide : 0;
     bool detailed = row->detail[0] != '\0';
     draw_text(canvas, title, (Point){16, detailed ? top + 20 : top + 27}, row->title);
     if (detailed) {
-        DrawText detail = {.font = &FONT_NEODIAL_REGULAR_11,
-                           .color = row->marked ? palette->acc
-                                                : (on ? palette->sel_mute : palette->mute),
-                           .max_width = row->value[0] != '\0' ? 172 : 200};
+        DrawText detail = tall_detail(row);
+        detail.color = row->marked ? palette->acc : (on ? palette->sel_mute : palette->mute);
+        detail.glide = on ? look.glide : 0;
         draw_text(canvas, detail, (Point){16, top + 34}, row->detail);
     }
     draw_value(canvas, row, top + 27, on, palette);
 }
 
-static void draw_compact_row(Canvas *canvas, const RowList *screen, int index,
-                             const Palette *palette)
+static void draw_compact_row(Canvas *canvas, const RowList *screen, int index, RowListLook look)
 {
+    const Palette *palette = look.palette;
     const ListRow *row = row_at(screen, index);
     if (row == NULL) {
         return;
@@ -122,9 +154,9 @@ static void draw_compact_row(Canvas *canvas, const RowList *screen, int index,
     int32_t distance = pointer_list_offset(&screen->list, index);
     int top = COMPACT_BAND_Y + (int)(distance * COMPACT_PITCH / MOTION_ONE);
     bool on = distance > -NEAR && distance < NEAR;
-    DrawText key = {.font = on ? &FONT_NEODIAL_MEDIUM_15 : &FONT_NEODIAL_REGULAR_12,
-                    .color = on ? palette->sel_ink : palette->key,
-                    .max_width = 130};
+    DrawText key = compact_title(on);
+    key.color = on ? palette->sel_ink : palette->key;
+    key.glide = on ? look.glide : 0;
     draw_text(canvas, key, (Point){14, top + 23}, row->title);
     DrawText value = {.font = &FONT_NEODIAL_REGULAR_12,
                       .color = on ? palette->sel_ink : palette->ink,
@@ -158,9 +190,9 @@ void row_list_draw(Canvas *canvas, const RowList *screen, RowListLook look)
     for (int index = screen->window_first; index < screen->window_first + ROW_LIST_WINDOW;
          index++) {
         if (screen->compact) {
-            draw_compact_row(&rows, screen, index, palette);
+            draw_compact_row(&rows, screen, index, look);
         } else {
-            draw_tall_row(&rows, screen, index, palette);
+            draw_tall_row(&rows, screen, index, look);
         }
     }
     if (screen->list.count > 0) {

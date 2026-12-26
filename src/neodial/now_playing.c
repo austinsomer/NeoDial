@@ -604,22 +604,40 @@ static void draw_progress(Canvas *canvas, const Dial *dial, NowPlayingLook look)
     draw_pointer_down(canvas, (Point){marker, BAR_Y - 8}, 5, palette->acc);
 }
 
+static DrawText details_style(const Font *font, Color color, int glide)
+{
+    return (DrawText){.font = font,
+                      .color = color,
+                      .align = DRAW_CENTER,
+                      .max_width = TEXT_WIDTH,
+                      .glide = glide};
+}
+
+static void join_detail(char *detail, size_t capacity, const CatalogTrack *track)
+{
+    catalog_join(detail, capacity, track->artist, track->album_title);
+}
+
+int now_playing_hidden(const NowPlaying *screen)
+{
+    char detail[2 * CATALOG_TEXT_BYTES];
+    join_detail(detail, sizeof detail, &screen->now.track);
+    int title =
+        draw_text_hidden(details_style(&FONT_NEODIAL_MEDIUM_15, 0, 0), screen->now.track.title);
+    int line = draw_text_hidden(details_style(&FONT_NEODIAL_REGULAR_12, 0, 0), detail);
+    return title > line ? title : line;
+}
+
 static void draw_details(Canvas *canvas, const NowPlaying *screen, NowPlayingLook look)
 {
     const Palette *palette = look.palette;
     const CatalogTrack *track = &screen->now.track;
-    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15,
-                      .color = palette->ink,
-                      .align = DRAW_CENTER,
-                      .max_width = TEXT_WIDTH};
-    draw_text(canvas, title, (Point){CENTRE_X, TITLE_Y}, track->title);
+    draw_text(canvas, details_style(&FONT_NEODIAL_MEDIUM_15, palette->ink, look.glide),
+              (Point){CENTRE_X, TITLE_Y}, track->title);
     char detail[2 * CATALOG_TEXT_BYTES];
-    catalog_join(detail, sizeof detail, track->artist, track->album_title);
-    DrawText line = {.font = &FONT_NEODIAL_REGULAR_12,
-                     .color = palette->mute,
-                     .align = DRAW_CENTER,
-                     .max_width = TEXT_WIDTH};
-    draw_text(canvas, line, (Point){CENTRE_X, DETAIL_Y}, detail);
+    join_detail(detail, sizeof detail, track);
+    draw_text(canvas, details_style(&FONT_NEODIAL_REGULAR_12, palette->mute, look.glide),
+              (Point){CENTRE_X, DETAIL_Y}, detail);
     char elapsed[12];
     char remaining[16] = "-";
     chrome_minutes_seconds(elapsed, look.state.position_ms);

@@ -36,6 +36,7 @@
 #include "neodial/clock_setup.h"
 #include "neodial/cover.h"
 #include "neodial/dac_keys.h"
+#include "neodial/glide.h"
 #include "neodial/history_facts.h"
 #include "neodial/home.h"
 #include "neodial/home_view.h"
@@ -216,6 +217,7 @@ typedef struct NeoDialApp {
     bool display_on;
     bool lit;
     bool reduce_motion;
+    Glide glide;
     int look_hour;
     bool dirty;
     bool rescan_wanted;
@@ -1522,6 +1524,7 @@ static void set_display(bool on)
     app.lit = on;
     use_wanted_clock();
     if (on) {
+        glide_restart(&app.glide, app.now_ms);
         frame_diff_forget(&frame_diff);
         apply_look();
         app.depth = 1;
@@ -1803,6 +1806,7 @@ static NowPlayingLook now_playing_look(void)
                             .meter = &app.meter,
                             .battery_percent = app.view.battery_percent,
                             .now_ms = app.now_ms,
+                            .glide = top() == SCREEN_NOW_PLAYING ? app.glide.shown : 0,
                             .state = state};
 }
 
@@ -1816,14 +1820,60 @@ static void count_label(char *label, size_t capacity, const char *name, uint32_t
     string_builder_append(&builder, what);
 }
 
+static const RowList *rows_of(ScreenKind screen)
+{
+    EditorPage page;
+    if (editor_screen(screen, &page)) {
+        return station_editor_rows(&app.editor, page);
+    }
+    switch (screen) {
+    case SCREEN_LIBRARY_EVEN:
+    case SCREEN_LIBRARY_ODD:
+        return &app.library_rows[library_buffer(screen)];
+    case SCREEN_SETTINGS:
+        return &app.settings_list;
+    case SCREEN_BLUETOOTH:
+        return &app.bt_list;
+    case SCREEN_BLUETOOTH_DEVICE:
+        return &app.bt_device_list;
+    case SCREEN_CLOCK:
+        return &app.clock_list;
+    case SCREEN_THEMES:
+        return &app.themes_list;
+    case SCREEN_BOOKS:
+        return &app.books_list;
+    case SCREEN_PODCASTS:
+        return &app.shows_list;
+    case SCREEN_EPISODES:
+        return &app.episodes_list;
+    default:
+        return NULL;
+    }
+}
+
+static void follow_glide(void)
+{
+    const RowList *rows = rows_of(top());
+    uint32_t key = (uint32_t)app.depth << 24 | (uint32_t)top() << 16;
+    int travel = 0;
+    if (rows != NULL && rows->list.position == rows->list.selected * MOTION_ONE) {
+        key |= (uint32_t)rows->list.selected & 0xFFFFu;
+        travel = row_list_hidden(rows);
+    } else if (top() == SCREEN_NOW_PLAYING && app.now_playing.now.valid) {
+        key |= app.now_playing.now.track.index;
+        travel = now_playing_hidden(&app.now_playing);
+    }
+    glide_follow(&app.glide, key, app.reduce_motion ? 0 : travel, app.now_ms);
+}
+
 static void draw_list_screen(Canvas *canvas, ScreenKind screen)
 {
     char label[CATALOG_TEXT_BYTES + 16];
     RowListLook look = {.palette = app.palette,
                         .battery_percent = app.view.battery_percent,
                         .label = label,
-                        .hint = "OK PLAYS \xC2\xB7 HOLD FOR BACK"};
-    const RowList *rows = &app.settings_list;
+                        .hint = "OK PLAYS \xC2\xB7 HOLD FOR BACK",
+                        .glide = screen == top() ? app.glide.shown : 0};
     EditorPage page;
     if (screen == SCREEN_SETTINGS) {
         copy_text(label, sizeof label, "SETTINGS");
@@ -1831,46 +1881,37 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     } else if (editor_screen(screen, &page)) {
         station_editor_label(&app.editor, page, label, sizeof label);
         look.hint = station_editor_hint(&app.editor, page);
-        rows = station_editor_rows(&app.editor, page);
     } else if (screen == SCREEN_LIBRARY_EVEN || screen == SCREEN_LIBRARY_ODD) {
         const LibraryLevel *level = library_level_of(screen);
         library_menu_label(level, label, sizeof label);
         look.hint = library_menu_plays(level) ? "OK PLAYS \xC2\xB7 HOLD FOR BACK"
                                               : "OK OPENS \xC2\xB7 HOLD FOR BACK";
-        rows = &app.library_rows[library_buffer(screen)];
         look.letter =
             screen == top() && app.now_ms < app.library_letter_until_ms ? app.library_letter : '\0';
     } else if (screen == SCREEN_BLUETOOTH) {
         copy_text(label, sizeof label, "BLUETOOTH");
         look.hint = bt_menu_hint(&app.bt_menu, app.bt_list.list.selected);
-        rows = &app.bt_list;
     } else if (screen == SCREEN_BLUETOOTH_DEVICE) {
         copy_text(label, sizeof label, app.bt_menu.chosen.name);
         spoken_upper(label);
         look.hint = bt_device_hint(&app.bt_menu, app.bt_device_list.list.selected);
-        rows = &app.bt_device_list;
     } else if (screen == SCREEN_CLOCK) {
         copy_text(label, sizeof label, "TIME AND DATE");
         look.hint = clock_setup_hint(&app.clock_setup, app.clock_list.list.selected);
-        rows = &app.clock_list;
     } else if (screen == SCREEN_THEMES) {
         copy_text(label, sizeof label, "THEME");
         look.hint = "OK KEEPS IT \xC2\xB7 HOLD FOR BACK";
-        rows = &app.themes_list;
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
         look.note = "PICKS UP WHERE YOU LEFT OFF";
-        rows = &app.books_list;
     } else if (screen == SCREEN_PODCASTS) {
         count_label(label, sizeof label, "PODCASTS", app.shows.count, " SHOWS");
         look.hint = "OK OPENS \xC2\xB7 HOLD FOR BACK";
-        rows = &app.shows_list;
     } else {
         copy_text(label, sizeof label, app.episodes.title);
         spoken_upper(label);
-        rows = &app.episodes_list;
     }
-    row_list_draw(canvas, rows, look);
+    row_list_draw(canvas, rows_of(screen), look);
 }
 
 static void draw_lock(Canvas *canvas)
@@ -2079,7 +2120,7 @@ static bool animating(void)
            (top() == SCREEN_LOCK && unlock_moving(&app.unlock)) ||
            (top() == SCREEN_RADIO &&
             (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
-           app.home.selected != app.home.readout ||
+           app.home.selected != app.home.readout || glide_due(&app.glide, app.now_ms) ||
            home_readout_alpha(&app.home, app.now_ms) < 255 ||
            app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50 ||
            app.now_ms < app.library_letter_until_ms + 50;
@@ -2718,6 +2759,7 @@ void app_step(void)
         if (app.slide.active) {
             prepare_screen(app.leaving);
         }
+        follow_glide();
         render();
     }
 }

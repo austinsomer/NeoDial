@@ -42,6 +42,8 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 
 Keep spinning the wheel fast and it moves further: a letter at a time in the Library's A–Z lists. This starts after about 12 quick clicks in one direction, so a short flick still moves one step per click.
 
+A title too long for its row waits a second, glides sideways to show the rest, and comes back. It does this twice, then rests until you move. Now Playing does the same for a long song, artist or album name. Reduce motion turns it off.
+
 Every menu and list loops round: turning on past the last item comes back to the first, and turning back from the first goes to the last. A fast spin stops on the last item first, so you see the end before it wraps.
 
 Music keeps playing with the screen off, and the wheel does nothing then, so it's safe in a pocket.

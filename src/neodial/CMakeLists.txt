@@ -28,6 +28,7 @@ add_library(neodial_app STATIC
     draw.c
     fonts.c
     history_facts.c
+    glide.c
     home.c
     home_view.c
     input.c

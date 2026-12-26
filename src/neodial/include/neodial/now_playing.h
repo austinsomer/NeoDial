@@ -49,10 +49,12 @@ typedef struct NowPlayingLook {
     const Meter *meter;
     int battery_percent;
     uint32_t now_ms;
+    int glide;
     NowPlayingState state;
 } NowPlayingLook;
 
 void now_playing_open(NowPlaying *screen);
 NowPlayingEntry *now_playing_entry(NowPlaying *screen, int offset);
+int now_playing_hidden(const NowPlaying *screen);
 bool now_playing_sliding(const NowPlaying *screen, bool single_album);
 void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook look);

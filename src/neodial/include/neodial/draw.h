@@ -16,6 +16,7 @@ typedef struct DrawText {
     Color color;
     DrawAlign align;
     int max_width;
+    int glide;
 } DrawText;
 
 typedef struct DrawPolar {
@@ -28,6 +29,7 @@ int draw_sin(int centidegrees);
 int draw_cos(int centidegrees);
 Point draw_polar_point(DrawPolar polar, int centidegrees);
 void draw_text(Canvas *canvas, DrawText style, Point baseline, const char *text);
+int draw_text_hidden(DrawText style, const char *text);
 void draw_line(Canvas *canvas, Point from, Point to, Color color);
 void draw_thick_line(Canvas *canvas, Point from, Point to, Color color);
 void draw_disc(Canvas *canvas, Point centre, int radius_halves, Color color);
