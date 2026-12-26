@@ -459,7 +459,7 @@ const char *station_editor_hint(const StationEditor *editor, EditorPage page)
         return "TURN MOVES IT \xC2\xB7 OK DROPS IT";
     }
     if (page == EDITOR_PICK) {
-        return "OK ADDS IT \xC2\xB7 HOLD OK FOR HOME";
+        return "OK ADDS IT \xC2\xB7 HOLD FOR BACK";
     }
-    return "OK OPENS \xC2\xB7 HOLD OK FOR HOME";
+    return "OK OPENS \xC2\xB7 HOLD FOR BACK";
 }

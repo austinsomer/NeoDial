@@ -26,7 +26,7 @@ DacPress dac_press_of(InputAction action)
         return once(action.direction > 0 ? APP_DAC_KEY_NEXT : APP_DAC_KEY_PREVIOUS);
     case INPUT_OK:
         return once(APP_DAC_KEY_PLAY_PAUSE);
-    case INPUT_HOME:
+    case INPUT_BACK:
         return once(APP_DAC_KEY_LEAVE);
     case INPUT_POWER:
         return once(APP_DAC_KEY_SCREEN);

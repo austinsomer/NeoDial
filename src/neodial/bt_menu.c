@@ -199,12 +199,12 @@ static const char *saved_hint(const BtMenu *menu, int index)
 const char *bt_menu_hint(const BtMenu *menu, int index)
 {
     if (index < 0 || index >= menu->count) {
-        return "HOLD OK FOR HOME";
+        return "HOLD FOR BACK";
     }
     BtRow entry = menu->rows[index];
     switch (entry.kind) {
     case BT_ROW_BACK:
-        return "OK GOES BACK \xC2\xB7 HOLD OK FOR HOME";
+        return "OK GOES BACK";
     case BT_ROW_POWER:
         return menu->link->saved.enabled ? "OK TURNS IT OFF" : "OK TURNS IT ON";
     case BT_ROW_SAVED:
@@ -214,7 +214,7 @@ const char *bt_menu_hint(const BtMenu *menu, int index)
     case BT_ROW_FOUND:
         return "OK PAIRS";
     }
-    return "HOLD OK FOR HOME";
+    return "HOLD FOR BACK";
 }
 
 static bool chosen_connected(const BtMenu *menu)
@@ -264,6 +264,6 @@ const char *bt_device_hint(const BtMenu *menu, int index)
     case 2:
         return "OK FORGETS THIS DEVICE";
     default:
-        return "OK GOES BACK \xC2\xB7 HOLD OK FOR HOME";
+        return "OK GOES BACK";
     }
 }

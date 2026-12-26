@@ -32,7 +32,7 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 |---|---|---|
 | Turn the wheel | Move one step per click | Nothing |
 | OK, press | Act on what's under the pointer | Play / pause |
-| OK, hold | Go home, from any screen | Nothing |
+| OK, hold | Go back one level | Nothing |
 | Vol + / Vol −, press | Volume one step up or down | The same |
 | Vol + / Vol −, press then turn | For a moment after a press, the wheel changes the volume | The same |
 | Vol +, hold | Next song | The same |

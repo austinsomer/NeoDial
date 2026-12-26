@@ -42,7 +42,7 @@ static void a_side_hold_takes_back_its_step_and_skips(void)
 static void ok_pauses_and_holding_ok_leaves(void)
 {
     CHECK_EQUAL(APP_DAC_KEY_PLAY_PAUSE, press_of(INPUT_OK, 0, false).key);
-    CHECK_EQUAL(APP_DAC_KEY_LEAVE, press_of(INPUT_HOME, 0, false).key);
+    CHECK_EQUAL(APP_DAC_KEY_LEAVE, press_of(INPUT_BACK, 0, false).key);
 }
 
 static void power_turns_the_screen_off_and_on(void)

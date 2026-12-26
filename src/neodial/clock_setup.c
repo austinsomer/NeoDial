@@ -141,8 +141,7 @@ bool clock_setup_row(void *context, int index, ListRow *row)
 const char *clock_setup_hint(const ClockSetup *setup, int index)
 {
     if (index == 0) {
-        return "OK GOES BACK \xC2\xB7 HOLD OK FOR HOME";
+        return "OK GOES BACK";
     }
-    return setup->editing ? "TURN TO CHANGE \xC2\xB7 OK SETS"
-                          : "OK CHANGES \xC2\xB7 HOLD OK FOR HOME";
+    return setup->editing ? "TURN TO CHANGE \xC2\xB7 OK SETS" : "OK CHANGES \xC2\xB7 HOLD FOR BACK";
 }

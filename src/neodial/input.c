@@ -120,7 +120,7 @@ static bool action_of(Input *input, KeyEvent event, uint32_t time_ms, InputActio
         *action = turn_of(input, event.key == KEY_WHEEL_DOWN ? 1 : -1, time_ms);
         return true;
     case KEY_PLAY:
-        *action = (InputAction){.kind = held ? INPUT_HOME : INPUT_OK, .time_ms = time_ms};
+        *action = (InputAction){.kind = held ? INPUT_BACK : INPUT_OK, .time_ms = time_ms};
         return true;
     case KEY_POWER:
         *action = (InputAction){.kind = held ? INPUT_POWER_HOLD : INPUT_POWER, .time_ms = time_ms};

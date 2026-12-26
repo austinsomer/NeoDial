@@ -115,7 +115,7 @@ static void ok_held_450_ms_goes_home_without_a_tap(void)
     press(&input, KEY_PLAY, 0);
     input_update(&input, 450);
     release(&input, KEY_PLAY, 900);
-    CHECK_EQUAL(INPUT_HOME, next(&input).kind);
+    CHECK_EQUAL(INPUT_BACK, next(&input).kind);
     CHECK_EQUAL(NO_ACTION, next(&input).kind);
 }
 

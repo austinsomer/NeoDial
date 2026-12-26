@@ -21,7 +21,7 @@ enum {
 typedef enum InputKind {
     INPUT_TURN,
     INPUT_OK,
-    INPUT_HOME,
+    INPUT_BACK,
     INPUT_VOLUME,
     INPUT_SKIP_SHOW,
     INPUT_SKIP,

@@ -21,7 +21,7 @@ These were folded into `SPEC.md` on 2026-12-04:
 | SPEC.md | Change |
 |---|---|
 | 5.1 rule 4 | The wheel does nothing with the screen off, except for volume right after a side-button tap (section 9). |
-| 5.1 rule 5 | Hold OK still always goes home. On Now Playing it also lets go of a grabbed control: changes already made stay, a change still waiting is dropped. |
+| 5.1 rule 5 | Hold OK always goes back one level. On Now Playing it also lets go of a grabbed control: changes already made stay, a change still waiting is dropped. |
 | 5.2 | Tap = volume step and hold = skip, on every screen including Radio and with the screen off. Tap then turn = volume. No volume ramp, no seeking by holding. The _Decide_ under the table is closed. |
 | 6.2, 6.3 | Now Playing title size, the 174 px cover, the volume overlay showing 0–50. |
 | 7.3 | Replaced by a pointer to this file. |
@@ -45,7 +45,7 @@ The resting screen is a plain, traditional Now Playing: a big square cover, a pr
 - **Stop turning and it lets go by itself**, and the arc sinks. OK lets go at once.
 - Queue is the one control that waits for you: turning only browses the songs, and OK plays the one you're on.
 - Stop turning without grabbing anything and the arc sinks away.
-- Hold OK goes home, as everywhere.
+- Hold OK goes back one level, as everywhere.
 
 The side buttons do volume and skipping on every screen: tap for a volume step, tap then turn for a bigger change, hold for the next or previous song.
 
@@ -141,7 +141,7 @@ With the pointer on Play/Pause, the name line says what the player is doing: PLA
 - **Let go by stopping (Agreed 2026-12-04):** after `GRAB_IDLE_MS` without a turn, the control lets go and the arc sinks.
 - **Let go now:** OK. A change still waiting for `SETTLE_MS` happens at once. The pointer springs back to Play/Pause (sliding the short way round the loop), and the arc stays up with its idle timer restarted.
 - **Undo by turning back:** every scale has a start mark, where things were when you grabbed it. Resting back on it puts things back as they were.
-- **Leave:** hold OK goes home. What already changed stays changed; a change still waiting is dropped.
+- **Leave:** hold OK goes back one level. What already changed stays changed; a change still waiting is dropped.
 
 ### 4.1 Position
 
@@ -212,12 +212,12 @@ With the pointer on Play/Pause, the name line says what the player is doing: PLA
 
 | State | OK | Hold OK (450 ms) |
 |---|---|---|
-| Arc down | Play / pause | Home |
-| Arc up, on Play/Pause | Play / pause | Home |
-| Arc up, on another stop | Grab it, or toggle Favourite or View at once | Home |
-| A control grabbed | Let go now: a waiting change happens at once; on another Queue song, play it (section 4) | Home: changes already made stay, a waiting one is dropped |
+| Arc down | Play / pause | Back one level |
+| Arc up, on Play/Pause | Play / pause | Back one level |
+| Arc up, on another stop | Grab it, or toggle Favourite or View at once | Back one level |
+| A control grabbed | Let go now: a waiting change happens at once; on another Queue song, play it (section 4) | Back one level: changes already made stay, a waiting one is dropped |
 
-Hold OK always goes home, as on every other screen (SPEC 5.1).
+Hold OK always goes back one level, as on every other screen (SPEC 5.1).
 
 **Favourite** toggles the song in the song favourites (hook E11, section 10), toasts "Added to favourites" or "Removed from favourites" (or "Favourites are full"), and the pointer springs back to Play/Pause. It marks the song, not the album.
 
@@ -243,7 +243,7 @@ Hold OK always goes home, as on every other screen (SPEC 5.1).
 | Turn | Raises the arc (moves nothing) | Moves one stop per click, looping | Changes the control; Position and Shuffle/Repeat act when the wheel rests for `SETTLE_MS`; Queue browses |
 | Turn within 1.2 s of a vol tap | Volume (section 9) | Volume | Changes the control (the wheel stays with it) |
 | OK | Play / pause | Act on the stop (section 5) | Let go now (Queue: play the song) |
-| Hold OK | Home | Home | Home; changes already made stay |
+| Hold OK | Back one level | Back one level | Back one level; changes already made stay |
 | No turn for a while | — | After 2 s: arc sinks, pointer back to Play/Pause | After `GRAB_IDLE_MS`: lets go, arc sinks |
 | Tap vol ± | One volume step; the arc rises showing the volume scale for 1.2 s | Same, then back to the stops | One volume step; the name line shows VOLUME · {n} for 1.2 s |
 | Hold vol ± | Next / back (section 9); drops the arc | Same | Same |
@@ -380,7 +380,7 @@ Unit tests for the input logic, independent of drawing:
 6. Shuffle/Repeat: resting on a mode for `SETTLE_MS` sets it, passing over one doesn't; each mode sets the engine's shuffle and repeat pair; each mode's end-of-song rule (4.3); Shuffle albums is missing from the scale in a single album unless current; disabled on a station; stations ignore the mode.
 7. Favourite toggles the song (not the album) and springs back; the Favorites station includes favourite songs and favourite albums' songs, once each.
 8. Idle: 2 s without a turn sinks the arc; `GRAB_IDLE_MS` without a turn lets a grabbed control go and sinks the arc, keeping what it changed; the screen timeout drops a grab the same way.
-9. Hold OK: goes home from every state; changes already made stay, a waiting one is dropped.
+9. Hold OK: goes back one level from every state; changes already made stay, a waiting one is dropped.
 10. Side buttons: a press changes the volume one step at once; turns within 1.2 s change the volume and restart the window; at 250 ms of holding the volume goes back; a 700 ms hold skips once; a release at 500 ms neither skips nor changes the volume; back restarts after 3 s and goes to the previous song before; the last song with Off refuses; Repeat all wraps; on the Radio screen a hold skips the station's song.
 11. Screen off: the same side-button results; the wheel does nothing except within 1.2 s of a vol tap.
 

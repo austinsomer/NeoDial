@@ -182,6 +182,5 @@ void tracklist_draw(Canvas *canvas, const TrackList *list, TrackListLook look)
     DrawText hint = {
         .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, 306},
-              tracklist_on_back(list) ? "OK GOES BACK \xC2\xB7 HOLD OK FOR HOME"
-                                      : "OK PLAYS \xC2\xB7 HOLD OK FOR HOME");
+              tracklist_on_back(list) ? "OK GOES BACK" : "OK PLAYS \xC2\xB7 HOLD FOR BACK");
 }

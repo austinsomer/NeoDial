@@ -508,11 +508,16 @@ static int band_target(void)
                               : TUNER_NO_STATION;
 }
 
-static void open_radio(void)
+static void settle_radio(void)
 {
     app.tuner.shown = app.tuner.target;
     app.tuner.resting = TUNER_NO_STATION;
     app.tuner.locked = app.radio.active ? band_index_of(app.radio.station) : TUNER_NO_STATION;
+}
+
+static void open_radio(void)
+{
+    settle_radio();
     push(SCREEN_RADIO);
 }
 
@@ -1217,6 +1222,36 @@ static void go_home(void)
     slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
 }
 
+static void library_back(void)
+{
+    (void)library_menu_choose(&app.library_menu, library(), LIBRARY_MENU_BACK_ROW);
+    app.library_letter_until_ms = app.now_ms;
+    show_library_level(app.library_menu.depth - 1);
+}
+
+static void go_back(void)
+{
+    if (app.depth <= 2) {
+        go_home();
+        return;
+    }
+    ScreenKind from = top();
+    pop_screen();
+    drop_moving_station();
+    apply_look();
+    dial_drop(&app.now_playing.dial);
+    if (from == SCREEN_LIBRARY_EVEN || from == SCREEN_LIBRARY_ODD) {
+        library_back();
+    } else if (from == SCREEN_BLUETOOTH_DEVICE) {
+        fit_bluetooth_list();
+    }
+    if (top() == SCREEN_RADIO) {
+        settle_radio();
+    }
+    row_list_refresh(&app.settings_list);
+    row_list_refresh(station_editor_rows(&app.editor, EDITOR_LIST));
+}
+
 static void open_album(void)
 {
     uint16_t album;
@@ -1504,7 +1539,7 @@ static bool act_on_side(InputAction action)
         return true;
     case INPUT_TURN:
     case INPUT_OK:
-    case INPUT_HOME:
+    case INPUT_BACK:
     case INPUT_POWER:
     case INPUT_POWER_HOLD:
         return false;
@@ -1634,7 +1669,7 @@ static void act_in_the_dark(InputAction action)
         power_off();
         return;
     case INPUT_TURN:
-    case INPUT_HOME:
+    case INPUT_BACK:
     case INPUT_VOLUME:
     case INPUT_SKIP_SHOW:
     case INPUT_SKIP:
@@ -1798,11 +1833,11 @@ static void act_on_screen(InputAction action)
     case INPUT_OK:
         press_ok();
         return;
-    case INPUT_HOME:
+    case INPUT_BACK:
         if (top() == SCREEN_LOCK) {
             unlock();
         } else {
-            go_home();
+            go_back();
         }
         return;
     case INPUT_POWER:
@@ -1881,12 +1916,12 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     RowListLook look = {.palette = app.palette,
                         .battery_percent = app.view.battery_percent,
                         .label = label,
-                        .hint = "OK PLAYS \xC2\xB7 HOLD OK FOR HOME"};
+                        .hint = "OK PLAYS \xC2\xB7 HOLD FOR BACK"};
     const RowList *rows = &app.settings_list;
     EditorPage page;
     if (screen == SCREEN_SETTINGS) {
         copy_text(label, sizeof label, "SETTINGS");
-        look.hint = "OK CHANGES \xC2\xB7 HOLD OK FOR HOME";
+        look.hint = "OK CHANGES \xC2\xB7 HOLD FOR BACK";
     } else if (editor_screen(screen, &page)) {
         station_editor_label(&app.editor, page, label, sizeof label);
         look.hint = station_editor_hint(&app.editor, page);
@@ -1894,8 +1929,8 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     } else if (screen == SCREEN_LIBRARY_EVEN || screen == SCREEN_LIBRARY_ODD) {
         const LibraryLevel *level = library_level_of(screen);
         library_menu_label(level, label, sizeof label);
-        look.hint = library_menu_plays(level) ? "OK PLAYS \xC2\xB7 HOLD OK FOR HOME"
-                                              : "OK OPENS \xC2\xB7 HOLD OK FOR HOME";
+        look.hint = library_menu_plays(level) ? "OK PLAYS \xC2\xB7 HOLD FOR BACK"
+                                              : "OK OPENS \xC2\xB7 HOLD FOR BACK";
         rows = &app.library_rows[library_buffer(screen)];
         look.letter =
             screen == top() && app.now_ms < app.library_letter_until_ms ? app.library_letter : '\0';
@@ -1914,7 +1949,7 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         rows = &app.clock_list;
     } else if (screen == SCREEN_THEMES) {
         copy_text(label, sizeof label, "THEME");
-        look.hint = "OK KEEPS IT \xC2\xB7 HOLD OK FOR HOME";
+        look.hint = "OK KEEPS IT \xC2\xB7 HOLD FOR BACK";
         rows = &app.themes_list;
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
@@ -1922,7 +1957,7 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
         rows = &app.books_list;
     } else if (screen == SCREEN_PODCASTS) {
         count_label(label, sizeof label, "PODCASTS", app.shows.count, " SHOWS");
-        look.hint = "OK OPENS \xC2\xB7 HOLD OK FOR HOME";
+        look.hint = "OK OPENS \xC2\xB7 HOLD FOR BACK";
         rows = &app.shows_list;
     } else {
         copy_text(label, sizeof label, app.episodes.title);
@@ -3026,7 +3061,7 @@ static void follow_choice(UsbChoice *choice, InputAction action)
         row_list_turn(&choice->list, action.direction);
     } else if (action.kind == INPUT_OK) {
         choice->result = choice->list.list.selected;
-    } else if (action.kind == INPUT_HOME) {
+    } else if (action.kind == INPUT_BACK) {
         choice->result = choice->current;
     }
 }

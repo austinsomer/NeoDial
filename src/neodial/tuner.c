@@ -374,7 +374,7 @@ void tuner_draw(Canvas *canvas, const Tuner *tuner, TunerLook look)
     DrawText hint = {
         .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
     draw_text(canvas, hint, (Point){120, 262},
-              clarity > TUNER_ON_AIR ? "OK TUNES IN \xC2\xB7 HOLD OK FOR HOME"
+              clarity > TUNER_ON_AIR ? "OK TUNES IN \xC2\xB7 HOLD FOR BACK"
                                      : "OK SNAPS TO THE NEAREST STATION");
     draw_arc_ticks(canvas, tuner, palette);
 }

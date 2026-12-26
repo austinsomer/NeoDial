@@ -150,7 +150,7 @@ Write the results to `docs/neo-hardware.md`.
 2. **One click, one step**, with a fixed orange pointer and content moving under it, on every screen.
 3. **No press counting.** No double or triple presses anywhere. Each control is a single press or a single hold.
 4. **Accidental turns never act.** With the screen off, the wheel does nothing, except change the volume within 1.2 s of a side-button tap (`docs/now-playing.md` section 9). On Home a single click springs back.
-5. **Hold OK always goes home**, from any screen, with Home's pointer on where you came from. On Now Playing it also lets go of a grabbed control: changes already made stay, a change still waiting is dropped.
+5. **Hold OK always goes back one level**, from any screen. From a source's first screen that is Home, with its pointer on where you came from. On Now Playing it also lets go of a grabbed control: changes already made stay, a change still waiting is dropped.
 
 ### 5.2 Controls
 
@@ -159,7 +159,7 @@ Write the results to `docs/neo-hardware.md`.
 | Turn the wheel | Move one step per click (per screen below) | Nothing |
 | Turn the wheel within 1.2 s of a vol tap | Volume, one step per click (3 when fast) | Volume, the same |
 | OK, tap (released before 450 ms) | Act on what's under the pointer | Play / pause |
-| OK, hold (450 ms) | Go home | Nothing |
+| OK, hold (450 ms) | Go back one level | Nothing |
 | Vol + / vol −, press | Volume one step up / down at once (0–50) | The same |
 | Vol + / vol −, hold (700 ms) | Next song / back (previous song, or the start of this one after 3 s), on every screen including Radio. The volume goes back at 250 ms, when the hold pill shows. | The same |
 | Power, tap | Screen off | Screen on, straight to Home with the pointer on Playing |
@@ -229,7 +229,7 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 
 ## 7. Screens
 
-Home is the root. Every other screen is pushed from Home or from a screen above it. Hold OK pops to Home.
+Home is the root. Every other screen is pushed from Home or from a screen above it. Hold OK pops one screen.
 
 ### 7.1 Home
 
@@ -262,7 +262,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 - **Clarity**: with `d` = clicks from the nearest station, clarity `c = clamp(1 − (d − 0.12) / 2.2, 0, 1)`. One click off is about 0.6, two is about 0.15.
 - **Card**: a square cover of the song on air with a progress bar under it, the title and "artist · joined m:ss in". Below clarity 1 the cover is overlaid with moving noise in proportion. Below 0.35 the card says "Static / Nearest is …".
 - **Sound**: static gain `(1 − c) · 0.3`; station audio gain `c^1.5 · 0.9` (section 8.5).
-- **Hint line**: "OK tunes in · hold OK for home" when locked, "OK snaps to the nearest station" otherwise.
+- **Hint line**: "OK tunes in · hold for back" when locked, "OK snaps to the nearest station" otherwise.
 - **Bottom**: an arc centred at (120, 452), radius 168, with ticks every 3.75° (a longer one every 4, one per click) that **turn with the physical wheel**, and a fixed orange tick at the top.
 - **Turning** moves the needle one click (two when fast) between the first station − 4 and the last station + 4.
 - **OK**: between stations, snaps to the nearest one. On a station, tunes in: Now Playing opens with that station, live.
@@ -290,7 +290,7 @@ Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square 
 - **Header**: square cover, title, "artist · year" (or "Playlist · in your order"), and "n TRACKS · m MIN · format".
 - **Rows**: track number, **song title first**, length on the right. An orange dot marks the one playing. Fixed pointer band at y 150.
 - **Order**: albums in disc then track number from the tags. Never shuffled, never by file name unless the tags are missing.
-- **Back**: the list starts with a "‹ Back" row and opens with the pointer on the first track under it. OK on Back returns to the Shelf on the same album; the hint then reads "OK GOES BACK · HOLD OK FOR HOME". The status label and the summary count tracks, not the Back row.
+- **Back**: the list starts with a "‹ Back" row and opens with the pointer on the first track under it. OK on Back returns to the Shelf on the same album; the hint then reads "OK GOES BACK". The status label and the summary count tracks, not the Back row.
 - **OK** plays from the track under the pointer, opening Now Playing.
 
 ### 7.6 Library
@@ -300,8 +300,8 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 - **Menu**: Songs, Artists, Album artists, Albums, Genres, Playlists, Folders, each with its count on the right (Folders has none). Label: LIBRARY.
 - **Lists below it**: Songs (every song, A–Z by title, "artist · album" and length), Artists / Album artists / Genres (name and "n ALBUMS"), Albums ("artist · year"), Playlists (name and "n SONGS", from `.m3u`/`.m3u8` files), and Folders, the card's own folders and files like a file manager (subfolders first with "n FOLDERS · n SONGS" and ›, then its files, named by file). A top folder that holds only one folder is skipped.
 - **Drilling in**: an artist, album artist or genre opens its albums; an album or playlist opens its songs; a folder opens its contents. Up to 8 levels deep.
-- **Back**: every list below the menu starts with a "‹ Back" row, and opens with the pointer on the first item under it. OK on Back returns one level, to where you were. Hold OK still goes home from anywhere.
-- **Label**: the list's name and count, e.g. ARTISTS · 30. **Hint**: OK PLAYS · HOLD OK FOR HOME on lists of songs, OK OPENS · HOLD OK FOR HOME otherwise.
+- **Back**: every list below the menu starts with a "‹ Back" row, and opens with the pointer on the first item under it. OK on Back returns one level, to where you were. Hold OK does the same from any row.
+- **Label**: the list's name and count, e.g. ARTISTS · 30. **Hint**: OK PLAYS · HOLD FOR BACK on lists of songs, OK OPENS · HOLD FOR BACK otherwise.
 - **OK on a song** plays that list in order from that song and opens Now Playing (status ALBUM · title, PLAYLIST · name, FOLDER · name, or the list's name). OK on the song already playing just opens Now Playing.
 - The song playing is marked with an orange bar at the row's left edge.
 - **Fast spin**: in the A–Z lists (Songs, Artists, Album artists, Albums, Genres) each fast click jumps to the first item of the next letter, or back to the start of this letter and then the one before. A 30 px `acc` letter tab shows at the right of the pointer band until 700 ms after the last fast click. Letters follow the sort (a leading "The" is skipped); anything before A or outside A–Z shows as #. Other lists move 4 rows per fast click.
@@ -538,7 +538,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 
 | Constant | Value |
 |---|---|
-| OK hold → home | 450 ms |
+| OK hold → back | 450 ms |
 | Vol hold → skip | 700 ms (pill and volume back at 250 ms) |
 | Fast spin | ≥ 5 clicks within 350 ms |
 | Alphabet scale stays | 700 ms after the last fast click |
@@ -560,10 +560,10 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 
 Status labels and hints are in capitals; everything else in sentence case. Use these strings as they are:
 
-- RADIO · ON AIR, RADIO · TUNING, Between stations, Static, Nearest is {station}, OK tunes in · hold OK for home, OK snaps to the nearest station
+- RADIO · ON AIR, RADIO · TUNING, Between stations, Static, Nearest is {station}, OK tunes in · hold for back, OK snaps to the nearest station
 - NOW PLAYING, PAUSED, {STATION} · LIVE, {STATION} · TIME-SHIFTED, ALBUM · {TITLE}, PLAYLIST · {NAME}. Now Playing's own strings and the hold pill: `docs/now-playing.md` section 11.
 - SHELF · A–Z · {n} ALBUMS, PLAYED {n}× · LAST {MONTH}, NEVER PLAYED
-- {n} TRACKS · {m} MIN · {FORMAT}, Playlist · in your order, OK plays from here · hold OK for home
+- {n} TRACKS · {m} MIN · {FORMAT}, Playlist · in your order, OK plays from here · hold for back
 - PLAYLISTS · {n}, FROM .M3U FILES ON THE CARD, EACH ONE IS ALSO A RADIO STATION
 - ‹ Back, + Add a station, AUTOMATIC, YOUR PLAYLIST, ADDED BY YOU, Hide from the band, Show on the band, Move, Remove, TURN TO MOVE · OK TO DROP, ALREADY ON THE BAND, TOO LITTLE FOR A STATION
 - Toasts: Already home, Hidden from the band, Back on the band, Placed, Removed, Keep at least one station, Needs {n} min of music, Turn to place it, OK to drop, Sleep timer ended
