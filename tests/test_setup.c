@@ -348,6 +348,19 @@ static void auto_off_steps_through_its_choices(void)
     }
 }
 
+static void volume_levelling_starts_off_and_goes_round(void)
+{
+    SettingsStore settings = {.settings = settings_defaults()};
+    Setup setup = {.settings = &settings};
+    const char *const expected[] = {"Off", "By song", "By album", "Off"};
+    for (int press = 0; press < 4; press++) {
+        ListRow row = {.valid = false};
+        CHECK(setup_row(&setup, SETUP_LEVELLING, &row));
+        CHECK(strcmp(row.value, expected[press]) == 0);
+        CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_LEVELLING));
+    }
+}
+
 static void usb_mode_switches_between_storage_and_dac(void)
 {
     Stations stations = {.count = 0};
@@ -415,6 +428,7 @@ int main(void)
         the_time_reads_in_either_clock,
         the_field_being_set_shows_between_arrows,
         auto_off_steps_through_its_choices,
+        volume_levelling_starts_off_and_goes_round,
         usb_mode_switches_between_storage_and_dac,
         asking_when_connected_starts_on_and_turns_off,
     };

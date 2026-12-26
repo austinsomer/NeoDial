@@ -10,6 +10,7 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_LOCK_SCREEN] = "Lock screen",
     [SETUP_STATIONS] = "Radio stations",
     [SETUP_EQUALIZER] = "Equalizer",
+    [SETUP_LEVELLING] = "Volume levelling",
     [SETUP_SLEEP] = "Sleep timer",
     [SETUP_BLUETOOTH] = "Bluetooth",
     [SETUP_BATTERY] = "Battery",
@@ -28,6 +29,8 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
 
 static const char *const NOW_VIEWS[NOW_VIEW_COUNT] = {"From theme", "Cover", "Spectrum"};
 static const char *const LOCK_SCREENS[LOCK_SCREEN_COUNT] = {"Cover", "Spectrum", "Off"};
+
+static const char *const LEVELLINGS[REPLAY_GAIN_COUNT] = {"Off", "By song", "By album"};
 
 static const uint8_t SLEEP_MINUTES[SETUP_SLEEP_CHOICES] = {0, 15, 30, 60};
 
@@ -112,6 +115,10 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         return;
     case SETUP_EQUALIZER:
         string_builder_append(builder, setup_equalizer_name(setup->equalizer));
+        return;
+    case SETUP_LEVELLING:
+        string_builder_append(builder,
+                              LEVELLINGS[setup->settings->settings.options[OPTION_REPLAY_GAIN]]);
         return;
     case SETUP_SLEEP: {
         char sleep[24];
@@ -259,6 +266,13 @@ static void next_brightness(Setup *setup)
     save_settings(setup);
 }
 
+static void next_levelling(Setup *setup)
+{
+    uint8_t *mode = &setup->settings->settings.options[OPTION_REPLAY_GAIN];
+    *mode = (uint8_t)((*mode + 1) % REPLAY_GAIN_COUNT);
+    save_settings(setup);
+}
+
 SetupResult setup_press(Setup *setup, int index)
 {
     switch ((SetupRow)index) {
@@ -266,6 +280,9 @@ SetupResult setup_press(Setup *setup, int index)
         return SETUP_OPEN_STATIONS;
     case SETUP_EQUALIZER:
         next_equalizer(setup->equalizer);
+        return SETUP_CHANGED;
+    case SETUP_LEVELLING:
+        next_levelling(setup);
         return SETUP_CHANGED;
     case SETUP_SLEEP:
         next_sleep(setup);
