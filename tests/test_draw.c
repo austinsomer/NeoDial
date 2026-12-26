@@ -3,6 +3,7 @@
 #include "gfx/color.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
+#include "neodial/icons.h"
 
 static int failures;
 
@@ -18,8 +19,7 @@ static void check_color(const char *name, Color actual, Color expected)
 enum {
     WIDE = 240,
     TALL = 320,
-    STRIP = 32,
-    DOT_STEP = 20
+    STRIP = 32
 };
 
 static Color expected_pixels[WIDE * TALL];
@@ -57,12 +57,6 @@ static void compare_strips(const char *name, void (*draw)(Canvas *canvas, int wh
 }
 
 static const DrawPolar ARCS[] = {{120, 430, 206}, {120, 130, 38}, {60, 60, 5}, {120, 160, 150}};
-static const Point ARC_ENDS[] = {{-5400, 5400}, {0, 36000}, {4500, 33000}, {-9000, 20000}};
-
-static void draw_one_arc(Canvas *canvas, int which)
-{
-    draw_arc(canvas, ARCS[which], ARC_ENDS[which].x, ARC_ENDS[which].y, 0xFFFF);
-}
 
 static void draw_one_disc(Canvas *canvas, int halves)
 {
@@ -159,6 +153,80 @@ static void labels_join_up_between_strips(void)
     }
 }
 
+static void draw_one_icon(Canvas *canvas, int icon)
+{
+    icon_draw(canvas, (Icon)icon, (DrawFine){120 * DRAW_PIXEL + 70, 96 * DRAW_PIXEL + 90},
+              17 * DRAW_PIXEL, 0xFFFF);
+}
+
+static int icon_ink(const Canvas *whole, int from_x, int to_x)
+{
+    int ink = 0;
+    for (int y = 0; y < TALL; y++) {
+        for (int x = from_x; x < to_x; x++) {
+            ink += canvas_pixel_at(whole, x, y) != 0;
+        }
+    }
+    return ink;
+}
+
+static void icons_stay_in_their_square_and_join_up(void)
+{
+    Canvas whole = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    for (int icon = 0; icon < ICON_COUNT; icon++) {
+        canvas_clear(&whole, 0);
+        draw_one_icon(&whole, icon);
+        compare_strips("icon", draw_one_icon, icon);
+        int inside = icon_ink(&whole, 109, 132);
+        if (inside < 30 || icon_ink(&whole, 0, WIDE) != inside) {
+            printf("FAIL icon %d: %d inside\n", icon, inside);
+            failures++;
+        }
+    }
+}
+
+static const char LONG_TITLE[] = "A title that is much too long for its place";
+
+static void draw_one_title(Canvas *canvas, int glide)
+{
+    DrawText style = {
+        .font = &FONT_NEODIAL_MEDIUM_15, .color = 0xFFFF, .max_width = 120, .glide = glide};
+    draw_text(canvas, style, (Point){40, 100}, LONG_TITLE);
+}
+
+static int brightest(const Canvas *whole, int x)
+{
+    int most = 0;
+    for (int y = 0; y < TALL; y++) {
+        int green = canvas_pixel_at(whole, x, y) >> 5 & 0x3F;
+        most = green > most ? green : most;
+    }
+    return most;
+}
+
+static void long_titles_fade_where_they_go_on(void)
+{
+    Canvas whole = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    DrawText style = {.font = &FONT_NEODIAL_MEDIUM_15, .max_width = 120};
+    int hidden = draw_text_hidden(style, LONG_TITLE);
+    const int glides[] = {0, hidden / 2, hidden};
+    for (int which = 0; which < 3; which++) {
+        canvas_clear(&whole, 0);
+        draw_one_title(&whole, glides[which]);
+        compare_strips("title", draw_one_title, glides[which]);
+        int left = brightest(&whole, 40) + brightest(&whole, 41);
+        int right = brightest(&whole, 158) + brightest(&whole, 159);
+        if ((which > 0 && left > 20) || (which < 2 && right > 20)) {
+            printf("FAIL title at %d ends at %d and %d\n", glides[which], left, right);
+            failures++;
+        }
+        if (icon_ink(&whole, 0, 40) != 0 || icon_ink(&whole, 160, WIDE) != 0) {
+            printf("FAIL title at %d strays\n", glides[which]);
+            failures++;
+        }
+    }
+}
+
 static const Point LINE_ENDS[] = {{10, 5}, {200, 300}, {200, 30}, {30, 200}, {9, 9}, {120, 9}};
 
 static void draw_one_line(Canvas *canvas, int which)
@@ -168,14 +236,6 @@ static void draw_one_line(Canvas *canvas, int which)
 
 static void shapes_match_dot_by_dot_drawing_in_every_strip(void)
 {
-    for (int which = 0; which < 4; which++) {
-        clear_expected();
-        for (int angle = ARC_ENDS[which].x; angle <= ARC_ENDS[which].y; angle += DOT_STEP) {
-            Point point = draw_polar_point(ARCS[which], angle);
-            dot(point.x, point.y);
-        }
-        compare_strips("arc", draw_one_arc, which);
-    }
     for (int halves = 0; halves <= 120; halves++) {
         clear_expected();
         for (int dy = -61; dy <= 61; dy++) {
@@ -202,6 +262,8 @@ int main(void)
     a_ring_is_equally_heavy_all_along();
     a_label_at_full_size_is_plain_text();
     labels_join_up_between_strips();
+    icons_stay_in_their_square_and_join_up();
+    long_titles_fade_where_they_go_on();
     check_color("none keeps the background", draw_fade(0x0000, 0xFFFF, 0), 0x0000);
     check_color("opaque takes the colour", draw_fade(0x0000, 0xFFFF, DRAW_OPAQUE), 0xFFFF);
     check_color("half mixes", draw_fade(0x0000, 0xFFFF, 128), color_blend(0x0000, 0xFFFF, 8));

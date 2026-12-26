@@ -6,6 +6,7 @@
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
+#include "neodial/icons.h"
 #include "neodial/motion.h"
 
 enum {
@@ -54,17 +55,6 @@ enum {
     VOLUME_MOST = 50,
     LINE_BYTES = CATALOG_TEXT_BYTES + 40
 };
-
-typedef enum Icon {
-    ICON_PLAY,
-    ICON_PAUSE,
-    ICON_POSITION,
-    ICON_QUEUE,
-    ICON_HEART,
-    ICON_HEART_FULL,
-    ICON_MODE,
-    ICON_BARS
-} Icon;
 
 typedef struct Arc {
     Canvas *canvas;
@@ -166,122 +156,31 @@ static void label(const Arc *arc, int angle, Color color, const char *text)
     draw_text(arc->canvas, style, (Point){point.x, point.y + 4}, text);
 }
 
-static void draw_heart(Canvas *canvas, Point centre, int side, Color color)
-{
-    int quarter = side / 4;
-    int lobe = side * 3 / 5;
-    draw_disc(canvas, (Point){centre.x - quarter, centre.y - side / 6}, lobe, color);
-    draw_disc(canvas, (Point){centre.x + quarter, centre.y - side / 6}, lobe, color);
-    draw_pointer_down(canvas, (Point){centre.x, centre.y + side / 2}, side / 2, color);
-}
-
-static void draw_repeat(Canvas *canvas, Point centre, int side, Color color)
-{
-    int radius = side / 3;
-    draw_arc(canvas, (DrawPolar){centre.x, centre.y, radius}, 4500, 33000, color);
-    draw_arc(canvas, (DrawPolar){centre.x, centre.y, radius - 1}, 4500, 33000, color);
-    draw_pointer_right(canvas, (Point){centre.x + 3, centre.y - radius}, 2, color);
-}
-
-static void draw_shuffle(Canvas *canvas, Point centre, int side, Color color)
-{
-    int half = side / 2;
-    int third = side / 3;
-    draw_thick_line(canvas, (Point){centre.x - half, centre.y + third},
-                    (Point){centre.x + half - 2, centre.y - third}, color);
-    draw_thick_line(canvas, (Point){centre.x - half, centre.y - third},
-                    (Point){centre.x + half - 2, centre.y + third}, color);
-    draw_pointer_right(canvas, (Point){centre.x + half, centre.y - third}, 2, color);
-    draw_pointer_right(canvas, (Point){centre.x + half, centre.y + third}, 2, color);
-}
-
-static void draw_mode_icon(Canvas *canvas, DialMode mode, Point centre, int side, Color color)
-{
-    int half = side / 2;
-    switch (mode) {
-    case DIAL_MODE_OFF:
-        canvas_fill_rect(canvas, (Rect){centre.x - half, centre.y - 1, side - 3, 2}, color);
-        draw_pointer_right(canvas, (Point){centre.x + half, centre.y}, side / 4, color);
-        return;
-    case DIAL_MODE_SHUFFLE_SONGS:
-        draw_shuffle(canvas, centre, side, color);
-        return;
-    case DIAL_MODE_SHUFFLE_ALBUMS:
-        draw_shuffle(canvas, centre, side, color);
-        canvas_fill_rect(canvas,
-                         (Rect){centre.x - side / 8, centre.y + side / 3 + 2, side / 4, side / 4},
-                         color);
-        return;
-    case DIAL_MODE_REPEAT_ALL:
-        draw_repeat(canvas, centre, side, color);
-        return;
-    case DIAL_MODE_REPEAT_ONE:
-        draw_repeat(canvas, centre, side, color);
-        canvas_fill_rect(canvas, (Rect){centre.x, centre.y - side / 6, 1, side / 3 + 1}, color);
-        return;
-    case DIAL_MODES:
-        return;
-    }
-}
-
-static void draw_icon(Canvas *canvas, Icon icon, Point centre, int side, Color color, Color bg)
-{
-    int half = side / 2;
-    int third = side / 3;
-    switch (icon) {
-    case ICON_PLAY:
-        draw_pointer_right(canvas, (Point){centre.x + side / 4, centre.y}, half, color);
-        return;
-    case ICON_PAUSE: {
-        int width = side / 4 < 2 ? 2 : side / 4;
-        int height = side * 3 / 4;
-        canvas_fill_rect(canvas,
-                         (Rect){centre.x - width - width / 2, centre.y - height / 2, width, height},
-                         color);
-        canvas_fill_rect(canvas, (Rect){centre.x + width / 2, centre.y - height / 2, width, height},
-                         color);
-        return;
-    }
-    case ICON_POSITION:
-        canvas_fill_rect(canvas, (Rect){centre.x - half, centre.y, side, 2}, color);
-        canvas_fill_rect(canvas, (Rect){centre.x - 3, centre.y - third, 2, 2 * third + 1}, color);
-        return;
-    case ICON_QUEUE:
-        for (int row = -1; row <= 1; row++) {
-            int y = centre.y + row * third;
-            canvas_fill_rect(canvas, (Rect){centre.x - half, y - 1, 2, 2}, color);
-            canvas_fill_rect(canvas, (Rect){centre.x - half + 4, y - 1, side - 4, 2}, color);
-        }
-        return;
-    case ICON_HEART:
-        draw_heart(canvas, centre, side, color);
-        draw_heart(canvas, (Point){centre.x, centre.y - 1}, side - 5, bg);
-        return;
-    case ICON_HEART_FULL:
-        draw_heart(canvas, centre, side, color);
-        return;
-    case ICON_BARS:
-        for (int bar = 0; bar < 3; bar++) {
-            int height = side * (bar == 1 ? 6 : 3 + bar) / 7;
-            canvas_fill_rect(
-                canvas,
-                (Rect){centre.x - half + bar * third, centre.y + half - height, third - 2, height},
-                color);
-        }
-        return;
-    case ICON_MODE:
-        return;
-    }
-}
-
 static int icon_side(int angle, int spacing)
 {
-    return ICON_SMALL + (ICON_BIG - ICON_SMALL) * closeness(angle, spacing) / spacing;
+    int near = closeness(angle, spacing);
+    return (ICON_SMALL * spacing + (ICON_BIG - ICON_SMALL) * near) * DRAW_PIXEL / spacing;
+}
+
+static const Icon MODE_ICONS[DIAL_MODES] = {
+    [DIAL_MODE_OFF] = ICON_ORDER,
+    [DIAL_MODE_SHUFFLE_SONGS] = ICON_SHUFFLE,
+    [DIAL_MODE_SHUFFLE_ALBUMS] = ICON_SHUFFLE_ALBUMS,
+    [DIAL_MODE_REPEAT_ALL] = ICON_REPEAT,
+    [DIAL_MODE_REPEAT_ONE] = ICON_REPEAT_ONE,
+};
+
+static void draw_icon(const Arc *arc, Icon icon, int angle, int spacing, Color color)
+{
+    DrawPolar ring = {arc->circle.cx, arc->circle.cy, ICON_RADIUS};
+    icon_draw(arc->canvas, icon, draw_polar_fine(ring, angle), icon_side(angle, spacing), color);
 }
 
 static Color pick(const Arc *arc, int angle, int spacing)
 {
-    return magnitude(angle) < spacing / 2 ? arc->palette->ink : arc->palette->mute;
+    int lit = closeness(angle, spacing) * 2 - spacing / 2;
+    lit = lit < 0 ? 0 : (lit > spacing ? spacing : lit);
+    return draw_fade(arc->palette->mute, arc->palette->ink, (uint8_t)(lit * DRAW_OPAQUE / spacing));
 }
 
 static int floor_units(int32_t shown)
@@ -316,21 +215,17 @@ static void draw_stops(const Arc *arc, const Dial *dial, NowPlayingState state)
         if (stop == DIAL_STOP_MODE && state.station) {
             color = draw_fade(arc->palette->bg, color, DRAW_OPAQUE * DISABLED_PERCENT / 100);
         }
-        Point centre = at_radius(arc, ICON_RADIUS, angle);
-        int side = icon_side(angle, STOP_SPACING);
-        static const Icon ICONS[DIAL_STOPS] = {ICON_PLAY, ICON_POSITION, ICON_QUEUE,
-                                               ICON_MODE, ICON_BARS,     ICON_HEART};
+        static const Icon ICONS[DIAL_STOPS] = {ICON_PLAY,  ICON_POSITION, ICON_QUEUE,
+                                               ICON_ORDER, ICON_BARS,     ICON_HEART};
         Icon icon = ICONS[stop];
         if (stop == DIAL_STOP_PLAY && state.playing) {
             icon = ICON_PAUSE;
         } else if (stop == DIAL_STOP_FAVOURITE && state.favourite) {
             icon = ICON_HEART_FULL;
+        } else if (stop == DIAL_STOP_MODE) {
+            icon = MODE_ICONS[state.mode];
         }
-        if (icon == ICON_MODE) {
-            draw_mode_icon(arc->canvas, state.mode, centre, side, color);
-        } else {
-            draw_icon(arc->canvas, icon, centre, side, color, arc->palette->bg);
-        }
+        draw_icon(arc, icon, angle, STOP_SPACING, color);
     }
 }
 
@@ -415,9 +310,8 @@ static void draw_modes(const Arc *arc, const Dial *dial)
     for (int index = 0; index < dial->mode_count; index++) {
         int angle = angle_of(index, dial->mode_shown, MODE_SPACING);
         if (magnitude(angle) <= ARC_REACH) {
-            draw_mode_icon(arc->canvas, dial->modes[index], at_radius(arc, ICON_RADIUS, angle),
-                           icon_side(angle, MODE_SPACING),
-                           faded(arc, pick(arc, angle, MODE_SPACING), angle));
+            draw_icon(arc, MODE_ICONS[dial->modes[index]], angle, MODE_SPACING,
+                      faded(arc, pick(arc, angle, MODE_SPACING), angle));
         }
     }
 }

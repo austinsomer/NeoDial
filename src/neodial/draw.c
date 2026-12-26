@@ -1,24 +1,20 @@
 #include "neodial/draw.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "core/utf8.h"
 #include "gfx/text.h"
-#include "ui/label.h"
 
 enum {
     OVERHANG = 8,
+    FADE_WIDTH = 18,
     TRIG_ONE = 32767,
     TRIG_STEP = 50,
     TRIG_ENTRIES = 9000 / TRIG_STEP + 1,
-    ARC_STEP = 20,
-    ARC_STEPS_PER_RADIUS = 286,
-    ARC_ROUNDING = 2,
     HALF_PIXEL = DRAW_PIXEL / 2,
     TRIG_TO_PIXEL_SHIFT = 7
 };
-
-static const char ELLIPSIS[] = "\xE2\x80\xA6";
 
 static const int16_t SINE_TABLE[TRIG_ENTRIES] = {
     0,     286,   572,   858,   1144,  1429,  1715,  2000,  2286,  2571,  2856,  3141,  3425,
@@ -76,6 +72,11 @@ Point draw_polar_point(DrawPolar polar, int centidegrees)
     return (Point){x, y};
 }
 
+static int smaller(int first, int second)
+{
+    return first < second ? first : second;
+}
+
 static int start_x(const Font *font, DrawText style, Point baseline, const char *text)
 {
     int width = text_width(font, text);
@@ -100,6 +101,39 @@ int draw_text_hidden(DrawText style, const char *text)
     return hidden > 0 ? hidden : 0;
 }
 
+typedef struct Fade {
+    Rect area;
+    int edge;
+    int inward;
+} Fade;
+
+static void draw_faded(Canvas *canvas, TextStyle style, Point pen, const char *text, Fade fade)
+{
+    Rect clip = rect_intersection(fade.area, canvas->clip);
+    if (rect_is_empty(clip)) {
+        return;
+    }
+    const char *cursor = text;
+    for (uint32_t letter = utf8_next(&cursor); letter != 0; letter = utf8_next(&cursor)) {
+        const Glyph *glyph = font_find_glyph(style.font, letter);
+        if (glyph == NULL) {
+            continue;
+        }
+        Rect area = {pen.x + glyph->left, pen.y - glyph->top, glyph->width, glyph->height};
+        Rect visible = rect_intersection(area, clip);
+        const uint8_t *bitmap =
+            rect_is_empty(visible) ? NULL : font_glyph_bitmap(style.font, glyph);
+        for (int y = visible.y; y < visible.y + visible.height; y++) {
+            for (int x = visible.x; x < visible.x + visible.width; x++) {
+                int level = font_bitmap_level(bitmap, glyph, x - area.x, y - area.y);
+                int shown = level * (x - fade.edge) * fade.inward / (FADE_WIDTH + 1);
+                canvas_blend_pixel(canvas, (Point){x, y}, style.color, (uint8_t)shown);
+            }
+        }
+        pen.x += glyph->advance;
+    }
+}
+
 void draw_text(Canvas *canvas, DrawText style, Point baseline, const char *text)
 {
     if (misses(canvas, style.font, baseline.y)) {
@@ -111,20 +145,24 @@ void draw_text(Canvas *canvas, DrawText style, Point baseline, const char *text)
         text_draw(canvas, text_style, pen, text);
         return;
     }
-    int glide = style.glide > 0 ? draw_text_hidden(style, text) : 0;
-    if (glide > 0) {
-        Rect area = {pen.x, baseline.y - style.font->ascent - OVERHANG, style.max_width,
-                     font_line_height(style.font) + 2 * OVERHANG};
-        Canvas clipped = canvas_clipped(canvas, area);
-        pen.x -= style.glide < glide ? style.glide : glide;
-        text_draw(&clipped, text_style, pen, text);
+    int hidden = draw_text_hidden(style, text);
+    if (hidden == 0) {
+        text_draw(canvas, text_style, pen, text);
         return;
     }
-    LabelFit fit = label_fit(style.font, text, style.max_width);
-    pen.x = text_draw_span(canvas, text_style, pen, (TextSpan){text, fit.byte_count});
-    if (fit.ellipsis) {
-        text_draw(canvas, text_style, pen, ELLIPSIS);
-    }
+    int glide = smaller(style.glide > 0 ? style.glide : 0, hidden);
+    Rect area = {pen.x, baseline.y - style.font->ascent - OVERHANG, style.max_width,
+                 font_line_height(style.font) + 2 * OVERHANG};
+    pen.x -= glide;
+    int left = smaller(glide, FADE_WIDTH);
+    int right = smaller(hidden - glide, FADE_WIDTH);
+    Rect middle = {area.x + left, area.y, area.width - left - right, area.height};
+    Canvas clear = canvas_clipped(canvas, middle);
+    text_draw(&clear, text_style, pen, text);
+    Rect start = {area.x, area.y, left, area.height};
+    draw_faded(canvas, text_style, pen, text, (Fade){start, area.x - 1, 1});
+    Rect end = {area.x + area.width - right, area.y, right, area.height};
+    draw_faded(canvas, text_style, pen, text, (Fade){end, area.x + area.width, -1});
 }
 
 static int magnitude(int value)
@@ -201,27 +239,6 @@ void draw_disc(Canvas *canvas, Point centre, int radius_halves, Color color)
         canvas_fill_rect(canvas, (Rect){centre.x - across, centre.y + dy, 2 * across + 1, 1},
                          color);
     }
-}
-
-void draw_arc(Canvas *canvas, DrawPolar polar, int from_centidegrees, int to_centidegrees,
-              Color color)
-{
-    int angle = from_centidegrees;
-    while (angle <= to_centidegrees) {
-        Point point = draw_polar_point(polar, angle);
-        int spare = rows_away(canvas, point.y, point.y) - ARC_ROUNDING;
-        if (spare > 0) {
-            angle += ARC_STEP * (spare * ARC_STEPS_PER_RADIUS / polar.radius + 1);
-            continue;
-        }
-        plot(canvas, point.x, point.y, color);
-        angle += ARC_STEP;
-    }
-}
-
-static int smaller(int first, int second)
-{
-    return first < second ? first : second;
 }
 
 static void blend(Canvas *canvas, Point point, Color color, int coverage)
@@ -373,6 +390,55 @@ void draw_label(Canvas *canvas, DrawLabel label, DrawFine baseline, const char *
         if (glyph != NULL) {
             draw_scaled_glyph(canvas, label, glyph, pen);
             pen.x += glyph->advance * label.scale;
+        }
+    }
+}
+
+static int root(int value)
+{
+    int result = 0;
+    for (int bit = 1 << 14; bit > 0; bit >>= 1) {
+        if ((result + bit) * (result + bit) <= value) {
+            result += bit;
+        }
+    }
+    return result;
+}
+
+static int clamped(int value, int low, int high)
+{
+    return value < low ? low : smaller(value, high);
+}
+
+static int floor_pixel(int fine)
+{
+    return fine >= 0 ? fine / DRAW_PIXEL : -((DRAW_PIXEL - 1 - fine) / DRAW_PIXEL);
+}
+
+void draw_stroke(Canvas *canvas, DrawFine from, DrawFine to, int thickness, Color color)
+{
+    int edge = thickness / 2 + HALF_PIXEL;
+    int top = floor_pixel(smaller(from.y, to.y) - edge);
+    int bottom = floor_pixel(from.y + to.y - smaller(from.y, to.y) + edge) + 1;
+    if (rows_away(canvas, top, bottom) > 0) {
+        return;
+    }
+    int left = floor_pixel(smaller(from.x, to.x) - edge);
+    int right = floor_pixel(from.x + to.x - smaller(from.x, to.x) + edge) + 1;
+    int run = to.x - from.x;
+    int rise = to.y - from.y;
+    int length = (run * run + rise * rise) / DRAW_PIXEL;
+    for (int y = top; y <= bottom; y++) {
+        for (int x = left; x <= right; x++) {
+            int dx = x * DRAW_PIXEL - from.x;
+            int dy = y * DRAW_PIXEL - from.y;
+            int along = length > 0 ? clamped((dx * run + dy * rise) / length, 0, DRAW_PIXEL) : 0;
+            dx -= along * run / DRAW_PIXEL;
+            dy -= along * rise / DRAW_PIXEL;
+            int square = dx * dx + dy * dy;
+            if (square < edge * edge) {
+                blend(canvas, (Point){x, y}, color, edge - root(square));
+            }
         }
     }
 }

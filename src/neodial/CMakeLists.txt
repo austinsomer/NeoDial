@@ -26,6 +26,7 @@ add_library(neodial_app STATIC
     cover.c
     dac_keys.c
     draw.c
+    icons.c
     fonts.c
     history_facts.c
     glide.c
