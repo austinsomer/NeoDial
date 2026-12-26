@@ -1,7 +1,6 @@
 #include "check.h"
 #include "neodial/motion.h"
 #include "neodial/pointer_list.h"
-#include "neodial/shelf.h"
 
 static void a_list_starts_on_its_selection_inside_the_list(void)
 {
@@ -123,13 +122,6 @@ static void an_empty_list_has_nothing_to_select(void)
     CHECK_EQUAL(0, list.selected);
 }
 
-static void shelf_letters_come_from_the_first_letter(void)
-{
-    CHECK_EQUAL('A', shelf_letter_of("Afterglow"));
-    CHECK_EQUAL('Z', shelf_letter_of("zero gravity"));
-    CHECK_EQUAL('#', shelf_letter_of("1999"));
-}
-
 int main(void)
 {
     CHECK_RUN(a_list_starts_on_its_selection_inside_the_list,
@@ -138,5 +130,5 @@ int main(void)
               turning_back_from_the_first_row_wraps_to_the_last, a_single_row_does_not_wrap,
               a_list_eases_to_its_selection, a_list_gathers_speed_before_it_slows_down,
               a_placed_list_stays_where_it_is_put, moving_a_window_keeps_the_rows_still_in_it,
-              an_empty_list_has_nothing_to_select, shelf_letters_come_from_the_first_letter);
+              an_empty_list_has_nothing_to_select);
 }

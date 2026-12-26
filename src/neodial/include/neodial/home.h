@@ -15,7 +15,6 @@ enum {
 typedef enum HomeSource {
     HOME_LIBRARY,
     HOME_PLAYLISTS,
-    HOME_SHELF,
     HOME_PLAYING,
     HOME_RADIO,
     HOME_BOOKS,

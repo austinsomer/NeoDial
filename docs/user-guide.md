@@ -40,7 +40,7 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 | Power, press | Screen off | Screen on, at the lock screen |
 | Power, hold 2 s | Switch off | Switch off |
 
-Keep spinning the wheel fast and it moves further: two albums at a time on the Shelf, a letter at a time in the Library's A–Z lists. This starts after about 12 quick clicks in one direction, so a short flick still moves one step per click.
+Keep spinning the wheel fast and it moves further: a letter at a time in the Library's A–Z lists. This starts after about 12 quick clicks in one direction, so a short flick still moves one step per click.
 
 Every menu and list loops round: turning on past the last item comes back to the first, and turning back from the first goes to the last. A fast spin stops on the last item first, so you see the end before it wraps.
 
@@ -52,13 +52,9 @@ When a song is loaded, turning the screen on shows the lock screen: the time, th
 
 Home is a dial of sources. Turning moves the scale: one click nudges it, a second click in the same direction moves to the next source. The dial loops, so turning on past Settings comes back to Library. The top half shows what's on the source under the pointer. OK opens it.
 
-The sources are Library, Playlists (when the card has some), Shelf, Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
+The sources are Library, Playlists (when the card has some), Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
 
 The bar along the top of every screen shows the battery, with its percentage beside it, and a play or pause mark while a song is loaded. Home shows the time on the left.
-
-## Shelf
-
-Every album, A–Z, as a rack of CD jewel cases. The album facing you is the selected one, with its title, artist and year under it; the albums either side show their spines. Turning slides the rack one album per click; spinning fast shows the first letter on the cover. OK opens the case: the lid swings open beside the disc, then the album's songs appear. OK on a song plays the album from there. The list starts with "‹ Back" just above the first song: turn up to it and press OK to go back to the Shelf, on the same album.
 
 ## Library
 

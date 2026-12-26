@@ -12,15 +12,14 @@ static Home playing_home(void)
 static void sources_follow_the_spec_order_and_hide_what_is_missing(void)
 {
     HomeSources all = home_sources(true, true, true, true);
-    CHECK_EQUAL(8, all.count);
+    CHECK_EQUAL(7, all.count);
     CHECK_EQUAL(HOME_LIBRARY, all.list[0]);
     CHECK_EQUAL(HOME_PLAYLISTS, all.list[1]);
-    CHECK_EQUAL(HOME_SETTINGS, all.list[7]);
+    CHECK_EQUAL(HOME_SETTINGS, all.list[6]);
     HomeSources bare = home_sources(false, false, false, false);
-    CHECK_EQUAL(4, bare.count);
+    CHECK_EQUAL(3, bare.count);
     CHECK_EQUAL(HOME_LIBRARY, bare.list[0]);
-    CHECK_EQUAL(HOME_SHELF, bare.list[1]);
-    CHECK_EQUAL(HOME_RADIO, bare.list[2]);
+    CHECK_EQUAL(HOME_RADIO, bare.list[1]);
 }
 
 static void one_click_nudges_but_does_not_change_the_source(void)
@@ -48,7 +47,7 @@ static void a_nudge_rests_until_the_next_click(void)
     CHECK_EQUAL(-1, home.nudge);
     CHECK_EQUAL(HOME_PLAYING, home.selected);
     home_turn(&home, -1, 6000);
-    CHECK_EQUAL(HOME_SHELF, home.selected);
+    CHECK_EQUAL(HOME_LIBRARY, home.selected);
 }
 
 static void opposite_clicks_cancel_out(void)
@@ -87,7 +86,7 @@ static void turning_back_from_library_wraps_round_to_settings(void)
 static void a_whole_turn_comes_back_to_the_same_source(void)
 {
     Home home = playing_home();
-    for (uint32_t click = 0; click < 2 * 5; click++) {
+    for (uint32_t click = 0; click < 2 * 4; click++) {
         home_turn(&home, 1, 100 + click * 10);
     }
     CHECK_EQUAL(HOME_PLAYING, home.selected);
@@ -99,7 +98,7 @@ static void the_pointer_takes_the_short_way_round(void)
     home_turn(&home, 1, 100);
     home_turn(&home, 1, 110);
     home_update(&home, 120, MOTION_FRACTION_ONE / 2);
-    CHECK(home_distance(&home, 4 * MOTION_ONE, home.position) > 0);
+    CHECK(home_distance(&home, 3 * MOTION_ONE, home.position) > 0);
     CHECK(home_distance(&home, home.position, 0) > 0);
     home_update(&home, 130, MOTION_FRACTION_ONE);
     CHECK_EQUAL(0, home.position);
@@ -108,9 +107,9 @@ static void the_pointer_takes_the_short_way_round(void)
 static void distances_wrap_round_the_dial(void)
 {
     Home home = playing_home();
-    CHECK_EQUAL(MOTION_ONE, home_distance(&home, 4 * MOTION_ONE, 0));
-    CHECK_EQUAL(-MOTION_ONE, home_distance(&home, 0, 4 * MOTION_ONE));
-    CHECK_EQUAL(2 * MOTION_ONE, home_distance(&home, 0, 2 * MOTION_ONE));
+    CHECK_EQUAL(MOTION_ONE, home_distance(&home, 3 * MOTION_ONE, 0));
+    CHECK_EQUAL(-MOTION_ONE, home_distance(&home, 0, 3 * MOTION_ONE));
+    CHECK_EQUAL(MOTION_ONE, home_distance(&home, 0, MOTION_ONE));
 }
 
 static void the_readout_changes_only_once_the_pointer_settles(void)
@@ -132,7 +131,7 @@ static void the_pointer_rests_a_nudge_past_its_source(void)
     Home home = playing_home();
     home_turn(&home, 1, 100);
     home_update(&home, 110, MOTION_FRACTION_ONE);
-    CHECK_EQUAL(2 * MOTION_ONE + HOME_NUDGE, home.position);
+    CHECK_EQUAL(MOTION_ONE + HOME_NUDGE, home.position);
 }
 
 static void waking_points_at_playing_or_radio(void)
@@ -149,7 +148,7 @@ static void a_source_that_disappears_moves_the_pointer_to_radio(void)
     Home home = playing_home();
     home_set_sources(&home, home_sources(false, false, false, false));
     CHECK_EQUAL(HOME_RADIO, home.selected);
-    CHECK_EQUAL(2 * MOTION_ONE, home.position);
+    CHECK_EQUAL(MOTION_ONE, home.position);
 }
 
 int main(void)

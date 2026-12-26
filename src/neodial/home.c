@@ -14,7 +14,6 @@ HomeSources home_sources(bool playing, bool playlists, bool books, bool podcasts
     HomeSources sources = {.count = 0};
     add(&sources, HOME_LIBRARY, true);
     add(&sources, HOME_PLAYLISTS, playlists);
-    add(&sources, HOME_SHELF, true);
     add(&sources, HOME_PLAYING, playing);
     add(&sources, HOME_RADIO, true);
     add(&sources, HOME_BOOKS, books);
@@ -38,7 +37,7 @@ static HomeSource nearest_shown(const Home *home, HomeSource source)
     if (home_index_of(home, source) >= 0) {
         return source;
     }
-    return source == HOME_PLAYING && home_index_of(home, HOME_RADIO) >= 0 ? HOME_RADIO : HOME_SHELF;
+    return HOME_RADIO;
 }
 
 static int32_t resting_position(const Home *home)

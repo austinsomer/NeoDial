@@ -1,13 +1,12 @@
 # NeoDial
 
-> This is a personal fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial). It adds themes with a live spectrum, a choice of lock screen, playlists on Home with a shuffle row, volume levelling, support for the Neo's clock chip and smoother scrolling. See [Themes](docs/themes.md). It has no releases of its own: the download links below go to the original project.
+> This is a personal fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial). It adds themes with a live spectrum, a choice of lock screen, playlists on Home with a shuffle row, volume levelling, support for the Neo's clock chip and smoother scrolling, and leaves out the Shelf. See [Themes](docs/themes.md). It has no releases of its own: the download links below go to the original project.
 
 Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around its wheel. An orange pointer stays still and the content moves under it, one step per click. Turning only looks; pressing OK acts.
 
 <table>
   <tr>
     <td align="center"><img src="docs/images/home.gif" width="180" alt="Home: turning the dial of sources"><br>Home</td>
-    <td align="center"><img src="docs/images/shelf.gif" width="180" alt="Shelf: turning through a rack of CD cases and opening one"><br>Shelf</td>
     <td align="center"><img src="docs/images/now-playing.gif" width="180" alt="Now Playing: the dial of controls rising"><br>Now Playing</td>
     <td align="center"><img src="docs/images/radio.gif" width="180" alt="Radio: tuning between stations through static"><br>Radio</td>
   </tr>
@@ -19,8 +18,7 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 
 ## What it does
 
-- **Home** is a dial of sources, each with a live readout: Library, Playlists, Shelf, Playing, Radio, Books, Podcasts and Settings.
-- **Shelf** shows every album as a rack of CD cases. OK swings a case open to its songs.
+- **Home** is a dial of sources, each with a live readout: Library, Playlists, Playing, Radio, Books, Podcasts and Settings.
 - **Library** lists songs, artists, album artists, albums, genres, playlists and folders, with fast A–Z jumps.
 - **Now Playing** shows the cover. Turn the wheel and a dial of controls rises: play/pause, position, queue, shuffle/repeat and favourite.
 - **Radio** turns your own music into stations that play on a schedule. You tune between them through static.

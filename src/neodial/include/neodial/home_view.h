@@ -25,13 +25,6 @@ typedef struct HomePlaying {
     CoverArt art;
 } HomePlaying;
 
-typedef struct HomeShelf {
-    uint32_t albums;
-    char title[HOME_TEXT_BYTES];
-    char detail[HOME_TEXT_BYTES];
-    CoverArt art;
-} HomeShelf;
-
 typedef struct HomeRadio {
     TunerBand band;
     int32_t position;
@@ -65,7 +58,6 @@ typedef struct HomeView {
     char clock[12];
     int battery_percent;
     HomePlaying playing;
-    HomeShelf shelf;
     LibraryTotals library;
     HomePlaylist playlists[HOME_PLAYLIST_ROWS];
     HomeRadio radio;

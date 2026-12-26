@@ -275,6 +275,8 @@ Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square 
 
 ### 7.4 Shelf
 
+**Not in this fork.** The Shelf and the track list it opened (section 7.5) were removed to make room for other features; Library, Albums covers the same albums. The other mentions of the Shelf in this document describe the original project.
+
 - All albums, A–Z, as a **CD rack** seen from the front. Status label "SHELF · A–Z · N ALBUMS".
 - **Centre case**: a jewel case, 160 px square, facing the viewer at x 46–206 with its vertical centre at y 120. The cover sits 5 px inside a clear plastic frame (the background lifted toward white, with a darker 1 px outline), and a soft glare streak crosses it diagonally. On its left is the hinge, 12 px of the black tray (`#161618`) with a bright outer edge, a soft shine and a clear knuckle at the top and bottom, flush with the case. Covers are drawn with smooth scaling at rest and while turning.
 - **The rest of the rack**: the albums either side show only their spine, as on a real shelf: 16 px in the album colour (lifted so it never reads as black) with 3 px black tray ends. There is a 6 px gap between the hinge and the first spine and 8 px between spines (each step moves 24 px and shrinks 8 px). About one and a half albums show on each side.
@@ -286,6 +288,8 @@ Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square 
 - Home remembers where you left the Shelf.
 
 ### 7.5 Album track list
+
+**Not in this fork** (see section 7.4).
 
 - **Header**: square cover, title, "artist · year" (or "Playlist · in your order"), and "n TRACKS · m MIN · format".
 - **Rows**: track number, **song title first**, length on the right. An orange dot marks the one playing. Fixed pointer band at y 150.

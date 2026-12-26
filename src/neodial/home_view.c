@@ -5,7 +5,6 @@
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
 #include "neodial/motion.h"
-#include "neodial/shelf.h"
 #include "radio/band.h"
 
 enum {
@@ -29,9 +28,9 @@ enum {
 };
 
 static const char *const SOURCE_NAMES[HOME_SOURCE_COUNT] = {
-    [HOME_LIBRARY] = "Library",   [HOME_PLAYLISTS] = "Playlists", [HOME_SHELF] = "Shelf",
-    [HOME_PLAYING] = "Playing",   [HOME_RADIO] = "Radio",         [HOME_BOOKS] = "Books",
-    [HOME_PODCASTS] = "Podcasts", [HOME_SETTINGS] = "Settings",
+    [HOME_LIBRARY] = "Library",   [HOME_PLAYLISTS] = "Playlists", [HOME_PLAYING] = "Playing",
+    [HOME_RADIO] = "Radio",       [HOME_BOOKS] = "Books",         [HOME_PODCASTS] = "Podcasts",
+    [HOME_SETTINGS] = "Settings",
 };
 
 typedef struct Readout {
@@ -93,31 +92,6 @@ static void playing_readout(const Readout *readout)
     DrawText small = {.font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute};
     text(readout, small, (Point){100, 126}, times);
     text(readout, small, (Point){100, 140}, playing->format);
-}
-
-static void shelf_readout(const Readout *readout)
-{
-    const HomeShelf *shelf = &readout->view->shelf;
-    const Palette *palette = readout->view->palette;
-    char heading[40];
-    StringBuilder builder = string_builder_make(heading, sizeof heading);
-    string_builder_append(&builder, "SHELF \xC2\xB7 ");
-    string_builder_append_unsigned(&builder, shelf->albums);
-    string_builder_append(&builder, shelf->albums == 1 ? " ALBUM" : " ALBUMS");
-    string_builder_append(&builder, " \xC2\xB7 A\xE2\x80\x93Z");
-    label(readout, heading);
-    if (shelf->albums == 0) {
-        DrawText empty = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->mute};
-        text(readout, empty, (Point){16, 90}, "No albums on the card yet");
-        return;
-    }
-    if (readout->alpha >= 128) {
-        shelf_draw_small_case(readout->canvas, shelf->art, (Rect){26, 70, 56, 56}, palette);
-    }
-    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .max_width = 128};
-    text(readout, title, (Point){96, 94}, shelf->title);
-    DrawText detail = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->mute, .max_width = 128};
-    text(readout, detail, (Point){96, 111}, shelf->detail);
 }
 
 static void settings_row(const Readout *readout, int row, const char *key, const char *value)
@@ -287,9 +261,6 @@ static void draw_readout(const Readout *readout, HomeSource source)
     switch (source) {
     case HOME_PLAYING:
         playing_readout(readout);
-        return;
-    case HOME_SHELF:
-        shelf_readout(readout);
         return;
     case HOME_SETTINGS:
         settings_readout(readout);

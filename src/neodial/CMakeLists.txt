@@ -40,12 +40,10 @@ add_library(neodial_app STATIC
     prefs.c
     row_list.c
     setup.c
-    shelf.c
     song_favorites.c
     spoken_lists.c
     station_editor.c
     station_player.c
-    tracklist.c
     tuner.c
     unlock.c
     window.c

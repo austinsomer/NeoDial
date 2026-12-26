@@ -114,7 +114,7 @@ Six stops. The arc loops; turning right (clockwise) goes:
 
 So one click right of Play/Pause is Position, and one click left is Favourite. Every stop is at most three clicks from Play/Pause.
 
-Volume is not a stop: it's on the side buttons (section 9). Album is not a stop: Queue picks songs, and the Shelf and Library open albums.
+Volume is not a stop: it's on the side buttons (section 9). Album is not a stop: Queue picks songs, and the Library opens albums.
 
 | Stop | Icon | Name line | OK |
 |---|---|---|---|
