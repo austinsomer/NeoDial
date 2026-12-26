@@ -68,7 +68,7 @@ Playlists and Songs also have a **Shuffle** row, one step up from the first song
 
 ## Now Playing
 
-The cover, the song, the artist and album, and the time. Turning raises a dial of controls along the bottom:
+The cover, the song, the artist and album, and the time. In the cover view, holding Vol + or Vol − moves the cover toward the song it will skip to, and the skip slides that song's cover in; it stays still within an album. Turning raises a dial of controls along the bottom:
 
 - **Play/Pause**, where it rests.
 - **Position**: OK grabs it, turning moves the marker while the music plays, and OK jumps there.

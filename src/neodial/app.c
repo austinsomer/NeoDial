@@ -152,6 +152,8 @@ typedef struct NeoDialApp {
     StationAhead ahead[DIAL_STATION_AHEAD];
     int around_track;
     int window_centre;
+    int left_offset;
+    uint16_t left_track;
     int queue_earlier;
     int queue_later;
     bool now_favourite;
@@ -1394,6 +1396,45 @@ static void note_skip(const char *what)
     show_toast(app.skip_note);
 }
 
+static bool cover_slides(void)
+{
+    return app.display_on && !app.reduce_motion && top() == SCREEN_NOW_PLAYING && !now_spectrum() &&
+           !single_album() && app.now_playing.dial.grab != DIAL_GRAB_QUEUE;
+}
+
+static void stop_cover_slide(void)
+{
+    app.now_playing.drift = 0;
+    app.left_offset = 0;
+    app.window_centre = WINDOW_STALE;
+}
+
+static void slide_to_skipped(int direction, uint16_t left)
+{
+    if (!cover_slides()) {
+        return;
+    }
+    now_playing_skip(&app.now_playing, direction);
+    app.left_offset = -direction;
+    app.left_track = left;
+}
+
+static void follow_cover_slide(uint32_t fraction)
+{
+    if (!cover_slides()) {
+        if (app.now_playing.drift != 0) {
+            stop_cover_slide();
+        }
+        return;
+    }
+    PlayerStatus status = playback();
+    int direction = app.hold.active && status.has_track ? app.hold.direction : 0;
+    bool goes = direction > 0 ? can_go_next(status) : direction < 0 && can_go_back(status);
+    if (now_playing_drift(&app.now_playing, goes ? direction : 0, fraction)) {
+        stop_cover_slide();
+    }
+}
+
 static void skip_song(int direction)
 {
     PlayerStatus status = playback();
@@ -1404,9 +1445,11 @@ static void skip_song(int direction)
     if (direction > 0) {
         player_skip(&app.player, 1);
         what = "Next";
+        slide_to_skipped(1, status.track);
     } else if (can_go_back(status)) {
         player_skip(&app.player, -1);
         what = "Previous";
+        slide_to_skipped(-1, status.track);
     } else {
         player_seek(&app.player, 0);
     }
@@ -2171,8 +2214,8 @@ static bool animating(void)
         lists_moving = lists_moving || list->position != list->selected * MOTION_ONE;
     }
     return app.intro || app.slide.active || app.home.position != rest || lists_moving ||
-           dial_animating(&app.now_playing.dial, app.now_ms) || app.hold.active ||
-           (top() == SCREEN_LOCK && unlock_moving(&app.unlock)) ||
+           dial_animating(&app.now_playing.dial, app.now_ms) || app.now_playing.drift != 0 ||
+           app.hold.active || (top() == SCREEN_LOCK && unlock_moving(&app.unlock)) ||
            (top() == SCREEN_RADIO &&
             (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
            app.home.selected != app.home.readout || glide_due(&app.glide, app.now_ms) ||
@@ -2267,6 +2310,10 @@ static bool track_at_offset(int offset, int slot, uint16_t *track)
     if (offset == 0) {
         *track = status.track;
         return status.has_track;
+    }
+    if (offset == app.left_offset) {
+        *track = app.left_track;
+        return true;
     }
     if (offset < -app.queue_earlier || offset > app.queue_later) {
         return false;
@@ -2493,6 +2540,7 @@ static void update_screens(uint32_t fraction)
     for (int index = 0; index < MOVING_LISTS; index++) {
         pointer_list_update(moving_list(index), fraction);
     }
+    follow_cover_slide(fraction);
     DialContext context = dial_context();
     act_on_dial(dial_update(&app.now_playing.dial, &context, fraction));
     tuner_update(&app.tuner, app.now_ms, fraction);

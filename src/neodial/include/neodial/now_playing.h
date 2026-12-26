@@ -12,7 +12,8 @@
 
 enum {
     NOW_PLAYING_REACH = 2,
-    NOW_PLAYING_WINDOW = 2 * NOW_PLAYING_REACH + 1
+    NOW_PLAYING_WINDOW = 2 * NOW_PLAYING_REACH + 1,
+    NOW_PLAYING_NUDGE = 250
 };
 
 typedef struct NowPlayingEntry {
@@ -27,6 +28,7 @@ typedef struct NowPlaying {
     NowPlayingEntry now;
     NowPlayingEntry window[NOW_PLAYING_WINDOW];
     int centre;
+    int32_t drift;
 } NowPlaying;
 
 typedef struct NowPlayingState {
@@ -56,5 +58,7 @@ typedef struct NowPlayingLook {
 void now_playing_open(NowPlaying *screen);
 NowPlayingEntry *now_playing_entry(NowPlaying *screen, int offset);
 int now_playing_hidden(const NowPlaying *screen);
+void now_playing_skip(NowPlaying *screen, int direction);
+bool now_playing_drift(NowPlaying *screen, int nudge, uint32_t fraction);
 bool now_playing_sliding(const NowPlaying *screen, bool single_album);
 void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook look);

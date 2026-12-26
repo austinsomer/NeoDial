@@ -394,6 +394,6 @@ Unit tests for the input logic, independent of drawing:
 4. **Seek step:** set `SEEK_TICKS` to the wheel's measured clicks per turn so "one turn = one song" holds.
 5. ~~Song key~~: closed. It's `listen_stats_track_key` (section 10).
 6. **Small-capitals font:** where it goes, given the faces window is full (section 2.2).
-7. **Skip slide:** the cover nudge while holding vol ± and the cover slide on a skip (section 9) aren't built yet.
+7. **Skip slide:** built in this fork in 1.2.8. The cover stays still in an album, in the spectrum view and with Reduce motion. _Measure_ whether it drops frames on the device.
 8. **Play next:** it left this screen (section 4.2). Should the library lists offer it instead?
 9. **Settle and grab idle:** are 500 ms, 3 s and 6 s (Queue) right on the device? (section 12). No published guideline gives these numbers: Apple's crown API has an "idle" event but no duration, so they are a starting point to tune by feel.

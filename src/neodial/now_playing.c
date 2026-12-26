@@ -83,6 +83,19 @@ void now_playing_open(NowPlaying *screen)
     screen->dial.stop_shown = screen->dial.stop * MOTION_ONE;
     screen->dial.queue = 0;
     screen->dial.queue_shown = 0;
+    screen->drift = 0;
+}
+
+void now_playing_skip(NowPlaying *screen, int direction)
+{
+    screen->drift -= direction * MOTION_ONE;
+}
+
+bool now_playing_drift(NowPlaying *screen, int nudge, uint32_t fraction)
+{
+    int32_t before = screen->drift;
+    screen->drift = motion_approach(before, nudge * NOW_PLAYING_NUDGE, fraction);
+    return before != 0 && screen->drift == 0;
 }
 
 NowPlayingEntry *now_playing_entry(NowPlaying *screen, int offset)
@@ -102,7 +115,8 @@ static const NowPlayingEntry *entry_at(const NowPlaying *screen, int offset)
 bool now_playing_sliding(const NowPlaying *screen, bool single_album)
 {
     const Dial *dial = &screen->dial;
-    return !single_album && (dial->grab == DIAL_GRAB_QUEUE || dial->queue_shown != 0);
+    return !single_album &&
+           (dial->grab == DIAL_GRAB_QUEUE || dial->queue_shown != 0 || screen->drift != 0);
 }
 
 static int magnitude(int value)
@@ -554,7 +568,7 @@ static void draw_covers(Canvas *canvas, const NowPlaying *screen, NowPlayingStat
         cover_draw_smooth(canvas, screen->now.art, (Point){CENTRE_X, COVER_Y}, COVER_SIDE);
         return;
     }
-    int32_t shown = screen->dial.queue_shown;
+    int32_t shown = screen->dial.queue_shown + screen->drift;
     for (int pass = 0; pass < 2; pass++) {
         for (int offset = screen->centre - NOW_PLAYING_REACH;
              offset <= screen->centre + NOW_PLAYING_REACH; offset++) {
