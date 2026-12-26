@@ -1,5 +1,7 @@
 # NeoDial
 
+> This is a personal fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial). It adds themes with a live spectrum, a choice of lock screen, support for the Neo's clock chip and smoother scrolling. See [Themes](docs/themes.md). It has no releases of its own: the download links below go to the original project.
+
 Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around its wheel. An orange pointer stays still and the content moves under it, one step per click. Turning only looks; pressing OK acts.
 
 <table>
@@ -24,7 +26,7 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 - **Radio** turns your own music into stations that play on a schedule. You tune between them through static.
 - **Books and Podcasts** come from `Audiobooks` and `Podcasts` folders and remember where you stopped.
 - **USB DAC** makes the Neo a sound card for a computer or phone, with the wheel as its volume knob.
-- It also has Bluetooth headphones, an equalizer, a sleep timer, light and dark palettes and a clock you set on the player.
+- It also has Bluetooth headphones, an equalizer, a sleep timer, a choice of themes and a clock you set on the player.
 - It plays FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV.
 
 ## Installing

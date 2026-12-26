@@ -40,7 +40,7 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 | Power, press | Screen off | Screen on, at the lock screen |
 | Power, hold 2 s | Switch off | Switch off |
 
-Spinning the wheel fast moves further: two albums at a time on the Shelf, a letter at a time in the Library's A–Z lists.
+Keep spinning the wheel fast and it moves further: two albums at a time on the Shelf, a letter at a time in the Library's A–Z lists. This starts after about 12 quick clicks in one direction, so a short flick still moves one step per click.
 
 Every menu and list loops round: turning on past the last item comes back to the first, and turning back from the first goes to the last. A fast spin stops on the last item first, so you see the end before it wraps.
 
@@ -133,10 +133,12 @@ It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers
 | USB mode | Storage or DAC: what plugging into a computer does, or the choice marked when it asks |
 | Ask when connected | On: choose Storage, DAC or Charge only each time you plug in. Off: always use USB mode |
 | Brightness | Screen brightness |
-| Time and date | Opens the hour, minute, day, month and year. Press OK on one, turn to change it, press OK to set it. Syncing from a computer also sets the time |
+| Time and date | Opens the hour, minute, day, month and year. Press OK on one, turn to change it, press OK to set it. The player's clock chip keeps the time while it's off. If the chip doesn't answer, NeoDial says "Set until you turn it off". Syncing from a computer also sets the time |
 | Clock | 24-hour or 12-hour time |
 | Reduce motion | No sliding or easing |
-| Palette | Auto, Paper (light) or Ink (dark) |
+| Theme | Hi-fi, Paper, Ink, Auto and seven more. Turning previews each one, OK keeps it. See [Themes](themes.md) |
+| Playing view | What Now Playing shows: From theme, Cover or Spectrum |
+| Lock screen | Cover, Spectrum or Off |
 | Rescan music | Scans the card again after you change the music |
 | About | The version |
 
@@ -145,7 +147,6 @@ It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers
 FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedded in the files, or a `cover`, `folder`, `front` or `albumart` JPEG or PNG next to the songs.
 
 ## Not there yet
-
 
 - Balance.
 - Hiding or reordering Home's sources.

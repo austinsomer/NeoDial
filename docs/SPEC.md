@@ -169,6 +169,7 @@ Details, timings and the hold pill: `docs/now-playing.md` section 9. There's no 
 ### 5.3 Wheel speed
 
 - A click that arrives when at least 5 clicks have happened in the last 350 ms is **fast**.
+- After 8 fast clicks in a row in one direction, the wheel is **spinning**. The Library's letter jumps and the Shelf's double steps wait for this; a change of direction or a slower click ends it.
 - On Radio and the Shelf, a fast click moves 2 steps. In the Library's A–Z lists a fast click jumps a letter (section 7.6); in its other lists it moves 4 rows.
 - On the Shelf, fast clicks show the letter tab for 700 ms after the last fast click (section 7.4).
 
@@ -521,7 +522,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 ## 15. Open questions
 
 1. Wheel clicks per turn and transitions per click (M0). Home's two clicks per source and Radio's 9 clicks between stations may need tuning after.
-2. Clock chip on the Neo (M0). Late night depends on it.
+2. Clock chip on the Neo (M0): found. It answers like a PCF8563 at address 0x51 on I2C0, the DAC's bus, on pins GPIO2.10 and GPIO2.11. Still to confirm on a player: that the time survives a power-off.
 3. Typeface, and whether to ship a monospace face for labels (6.2).
 4. Mixing station audio under static at high sample rates (8.5).
 5. AIFF support.
