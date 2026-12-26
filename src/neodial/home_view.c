@@ -13,6 +13,11 @@ enum {
     DIAL_Y = 430,
     DIAL_RADIUS = 206,
     LABEL_RADIUS = 176,
+    LIT_UNTIL = 350,
+    DARK_FROM = 750,
+    NAME_SMALL = 136,
+    NAME_DROP = 8 * DRAW_PIXEL,
+    NAME_SINK = 2 * DRAW_PIXEL,
     DEGREES_PER_SOURCE = 3000,
     DEGREES_PER_TICK = 750,
     TICKS_PER_SOURCE = 4,
@@ -305,12 +310,20 @@ static void draw_ticks(Canvas *canvas, const Home *home, const Palette *palette)
     }
 }
 
-static const Font *source_font(int closeness)
+static int between(int value, int low, int high)
 {
-    if (closeness >= MOTION_ONE - HOME_NUDGE) {
-        return &FONT_NEODIAL_MEDIUM_24;
+    int past = value < low ? 0 : (value > high ? high - low : value - low);
+    return past * MOTION_ONE / (high - low);
+}
+
+static Color name_color(const Palette *palette, int distance)
+{
+    if (distance > MOTION_ONE) {
+        int left = MOTION_ONE - between(distance, MOTION_ONE, LABEL_REACH);
+        return draw_fade(palette->bg, palette->mute, (uint8_t)(left * DRAW_OPAQUE / MOTION_ONE));
     }
-    return closeness > 350 ? &FONT_NEODIAL_MEDIUM_15 : &FONT_NEODIAL_REGULAR_12;
+    int lit = MOTION_ONE - between(distance, LIT_UNTIL, DARK_FROM);
+    return draw_fade(palette->mute, palette->ink, (uint8_t)(lit * DRAW_OPAQUE / MOTION_ONE));
 }
 
 static void draw_source_names(Canvas *canvas, const Home *home, const Palette *palette)
@@ -318,24 +331,16 @@ static void draw_source_names(Canvas *canvas, const Home *home, const Palette *p
     DrawPolar ring = {DIAL_X, DIAL_Y, LABEL_RADIUS};
     for (int index = 0; index < home->sources.count; index++) {
         int away = home_distance(home, home->position, index * MOTION_ONE);
-        if (away > LABEL_REACH || away < -LABEL_REACH) {
+        int distance = away < 0 ? -away : away;
+        if (distance > LABEL_REACH) {
             continue;
         }
-        int distance = away < 0 ? -away : away;
-        int closeness = MOTION_ONE - distance;
-        closeness = closeness < 0 ? 0 : closeness;
-        Color quiet = palette->mute;
-        if (distance > MOTION_ONE) {
-            uint8_t left =
-                (uint8_t)((LABEL_REACH - distance) * DRAW_OPAQUE / (LABEL_REACH - MOTION_ONE));
-            quiet = draw_fade(palette->bg, palette->mute, left);
-        }
-        Point spot = draw_polar_point(ring, offset_of(home, index * MOTION_ONE));
-        DrawText style = {.font = source_font(closeness),
-                          .color = closeness > 500 ? palette->ink : quiet,
-                          .align = DRAW_CENTER};
-        spot.y += 8 + closeness * 2 / MOTION_ONE;
-        draw_text(canvas, style, spot, home_source_name(home->sources.list[index]));
+        int size = MOTION_ONE - between(distance, HOME_NUDGE, MOTION_ONE);
+        DrawFine spot = draw_polar_fine(ring, offset_of(home, index * MOTION_ONE));
+        spot.y += NAME_DROP + size * NAME_SINK / MOTION_ONE;
+        DrawLabel name = {&FONT_NEODIAL_MEDIUM_24, name_color(palette, distance),
+                          NAME_SMALL + size * (DRAW_PIXEL - NAME_SMALL) / MOTION_ONE};
+        draw_label(canvas, name, spot, home_source_name(home->sources.list[index]));
     }
 }
 

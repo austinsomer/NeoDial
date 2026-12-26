@@ -2,6 +2,7 @@
 
 #include "gfx/color.h"
 #include "neodial/draw.h"
+#include "neodial/fonts.h"
 
 static int failures;
 
@@ -116,6 +117,48 @@ static void a_ring_is_equally_heavy_all_along(void)
     }
 }
 
+static void a_label_at_full_size_is_plain_text(void)
+{
+    static Color label_pixels[WIDE * STRIP];
+    Canvas plain = canvas_make(strip_pixels, (Rect){0, 0, WIDE, STRIP});
+    Canvas scaled = canvas_make(label_pixels, (Rect){0, 0, WIDE, STRIP});
+    canvas_clear(&plain, 0);
+    canvas_clear(&scaled, 0);
+    DrawText style = {.font = &FONT_NEODIAL_MEDIUM_24, .color = 0xFFFF, .align = DRAW_CENTER};
+    draw_text(&plain, style, (Point){120, 24}, "Playlists");
+    draw_label(&scaled, (DrawLabel){style.font, style.color, DRAW_PIXEL},
+               (DrawFine){120 * DRAW_PIXEL, 24 * DRAW_PIXEL}, "Playlists");
+    int inked = 0;
+    for (int index = 0; index < WIDE * STRIP; index++) {
+        inked += strip_pixels[index] != 0;
+        if (strip_pixels[index] != label_pixels[index]) {
+            printf("FAIL label differs at %d,%d\n", index % WIDE, index / WIDE);
+            failures++;
+            return;
+        }
+    }
+    if (inked == 0) {
+        printf("FAIL label drew nothing\n");
+        failures++;
+    }
+}
+
+static void draw_one_label(Canvas *canvas, int scale)
+{
+    draw_label(canvas, (DrawLabel){&FONT_NEODIAL_MEDIUM_24, 0xFFFF, scale},
+               (DrawFine){120 * DRAW_PIXEL + scale / 2, 104 * DRAW_PIXEL + scale / 3}, "Playing");
+}
+
+static void labels_join_up_between_strips(void)
+{
+    Canvas whole = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    for (int scale = 128; scale <= DRAW_PIXEL; scale += 9) {
+        canvas_clear(&whole, 0);
+        draw_one_label(&whole, scale);
+        compare_strips("label", draw_one_label, scale);
+    }
+}
+
 static const Point LINE_ENDS[] = {{10, 5}, {200, 300}, {200, 30}, {30, 200}, {9, 9}, {120, 9}};
 
 static void draw_one_line(Canvas *canvas, int which)
@@ -157,6 +200,8 @@ int main(void)
     shapes_match_dot_by_dot_drawing_in_every_strip();
     smooth_shapes_join_up_between_strips();
     a_ring_is_equally_heavy_all_along();
+    a_label_at_full_size_is_plain_text();
+    labels_join_up_between_strips();
     check_color("none keeps the background", draw_fade(0x0000, 0xFFFF, 0), 0x0000);
     check_color("opaque takes the colour", draw_fade(0x0000, 0xFFFF, DRAW_OPAQUE), 0xFFFF);
     check_color("half mixes", draw_fade(0x0000, 0xFFFF, 128), color_blend(0x0000, 0xFFFF, 8));

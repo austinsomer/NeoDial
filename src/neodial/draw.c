@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 
+#include "core/utf8.h"
 #include "gfx/text.h"
 #include "ui/label.h"
 
@@ -297,6 +298,81 @@ void draw_tick(Canvas *canvas, DrawPolar outer, DrawTick tick, Color color)
             if (across > 0 && length > 0) {
                 blend(canvas, (Point){x, y}, color, across * length / DRAW_PIXEL);
             }
+        }
+    }
+}
+
+DrawFine draw_polar_fine(DrawPolar polar, int centidegrees)
+{
+    int across = polar.radius * draw_sin(centidegrees) >> TRIG_TO_PIXEL_SHIFT;
+    int up = polar.radius * draw_cos(centidegrees) >> TRIG_TO_PIXEL_SHIFT;
+    return (DrawFine){polar.cx * DRAW_PIXEL + across, polar.cy * DRAW_PIXEL - up};
+}
+
+typedef struct Reach {
+    int first;
+    int last;
+    int start;
+} Reach;
+
+static Reach reach_of(int target, int origin, int scale, int count)
+{
+    int start = (target * DRAW_PIXEL - origin) * DRAW_PIXEL / scale;
+    int end = start + DRAW_PIXEL * DRAW_PIXEL / scale;
+    int first = start < 0 ? 0 : start / DRAW_PIXEL;
+    return (Reach){first, smaller((end - 1) / DRAW_PIXEL, count - 1), start};
+}
+
+static int share(Reach reach, int step, int index)
+{
+    int from = index * DRAW_PIXEL - reach.start;
+    int to = smaller(from + DRAW_PIXEL, step);
+    return to - (from > 0 ? from : 0);
+}
+
+static void draw_scaled_glyph(Canvas *canvas, DrawLabel label, const Glyph *glyph, DrawFine pen)
+{
+    int left = pen.x + glyph->left * label.scale;
+    int top = pen.y - glyph->top * label.scale;
+    int step = DRAW_PIXEL * DRAW_PIXEL / label.scale;
+    Rect area = {left / DRAW_PIXEL, top / DRAW_PIXEL,
+                 (glyph->width * label.scale + DRAW_PIXEL - 1) / DRAW_PIXEL + 1,
+                 (glyph->height * label.scale + DRAW_PIXEL - 1) / DRAW_PIXEL + 1};
+    Rect visible = rect_intersection(area, canvas->clip);
+    const uint8_t *bitmap = font_glyph_bitmap(label.font, glyph);
+    for (int y = visible.y; y < visible.y + visible.height; y++) {
+        Reach rows = reach_of(y, top, label.scale, glyph->height);
+        for (int x = visible.x; x < visible.x + visible.width; x++) {
+            Reach columns = reach_of(x, left, label.scale, glyph->width);
+            int ink = 0;
+            for (int row = rows.first; row <= rows.last; row++) {
+                int line = 0;
+                for (int column = columns.first; column <= columns.last; column++) {
+                    line += font_bitmap_level(bitmap, glyph, column, row) *
+                            share(columns, step, column);
+                }
+                ink += line * share(rows, step, row);
+            }
+            int level = smaller((ink + step * step / 2) / (step * step), COLOR_ALPHA_OPAQUE);
+            if (level > 0) {
+                canvas_blend_pixel(canvas, (Point){x, y}, label.color, (uint8_t)level);
+            }
+        }
+    }
+}
+
+void draw_label(Canvas *canvas, DrawLabel label, DrawFine baseline, const char *text)
+{
+    if (misses(canvas, label.font, baseline.y / DRAW_PIXEL)) {
+        return;
+    }
+    DrawFine pen = {baseline.x - text_width(label.font, text) / 2 * label.scale, baseline.y};
+    const char *cursor = text;
+    for (uint32_t letter = utf8_next(&cursor); letter != 0; letter = utf8_next(&cursor)) {
+        const Glyph *glyph = font_find_glyph(label.font, letter);
+        if (glyph != NULL) {
+            draw_scaled_glyph(canvas, label, glyph, pen);
+            pen.x += glyph->advance * label.scale;
         }
     }
 }

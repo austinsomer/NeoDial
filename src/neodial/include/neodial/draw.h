@@ -25,6 +25,17 @@ typedef struct DrawPolar {
     int radius;
 } DrawPolar;
 
+typedef struct DrawFine {
+    int x;
+    int y;
+} DrawFine;
+
+typedef struct DrawLabel {
+    const Font *font;
+    Color color;
+    int scale;
+} DrawLabel;
+
 typedef struct DrawTick {
     int centidegrees;
     int length;
@@ -39,6 +50,8 @@ enum {
 int draw_sin(int centidegrees);
 int draw_cos(int centidegrees);
 Point draw_polar_point(DrawPolar polar, int centidegrees);
+DrawFine draw_polar_fine(DrawPolar polar, int centidegrees);
+void draw_label(Canvas *canvas, DrawLabel label, DrawFine baseline, const char *text);
 void draw_text(Canvas *canvas, DrawText style, Point baseline, const char *text);
 int draw_text_hidden(DrawText style, const char *text);
 void draw_line(Canvas *canvas, Point from, Point to, Color color);
