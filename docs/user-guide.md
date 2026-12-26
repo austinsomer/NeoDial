@@ -52,7 +52,7 @@ When a song is loaded, turning the screen on shows the lock screen: the time, th
 
 Home is a dial of sources. Turning moves the scale: one click nudges it, a second click in the same direction moves to the next source. The dial loops, so turning on past Settings comes back to Library. The top half shows what's on the source under the pointer. OK opens it.
 
-The sources are Library, Shelf, Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
+The sources are Library, Playlists (when the card has some), Shelf, Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
 
 The bar along the top of every screen shows the battery, with its percentage beside it, and a play or pause mark while a song is loaded. Home shows the time on the left.
 
@@ -62,7 +62,9 @@ Every album, A–Z, as a rack of CD jewel cases. The album facing you is the sel
 
 ## Library
 
-Plain lists of everything: Songs, Artists, Album artists, Albums, Genres, Playlists (`.m3u` and `.m3u8` files) and Folders (the card's own folders). Every list below the menu starts with "‹ Back". OK on a song plays that list from there.
+Plain lists of everything: Songs, Artists, Album artists, Albums, Genres, Playlists (`.m3u` and `.m3u8` files) and Folders (the card's own folders). Every list below the menu starts with "‹ Back". OK on a song plays that list from there, in order.
+
+Playlists and Songs also have a **Shuffle** row, one step up from the first song. It plays the whole list in random order. Playlists on Home opens the list of playlists directly.
 
 ## Now Playing
 
@@ -124,6 +126,7 @@ It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers
 |---|---|
 | Radio stations | Show, hide, move and add stations |
 | Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique. Also through Bluetooth; not in USB DAC mode |
+| Volume levelling | Off, By song or By album. Evens out loudness between songs that carry ReplayGain tags; other songs play as they are. Run Rescan music once if you add tags later |
 | Sleep timer | Off, 15, 30 or 60 minutes, then pause |
 | Bluetooth | Headphones |
 | Battery | Charge level |

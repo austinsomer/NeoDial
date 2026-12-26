@@ -1,6 +1,6 @@
 # NeoDial
 
-> This is a personal fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial). It adds themes with a live spectrum, a choice of lock screen, support for the Neo's clock chip and smoother scrolling. See [Themes](docs/themes.md). It has no releases of its own: the download links below go to the original project.
+> This is a personal fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial). It adds themes with a live spectrum, a choice of lock screen, playlists on Home with a shuffle row, volume levelling, support for the Neo's clock chip and smoother scrolling. See [Themes](docs/themes.md). It has no releases of its own: the download links below go to the original project.
 
 Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around its wheel. An orange pointer stays still and the content moves under it, one step per click. Turning only looks; pressing OK acts.
 
@@ -19,7 +19,7 @@ NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi 
 
 ## What it does
 
-- **Home** is a dial of sources, each with a live readout: Library, Shelf, Playing, Radio, Books, Podcasts and Settings.
+- **Home** is a dial of sources, each with a live readout: Library, Playlists, Shelf, Playing, Radio, Books, Podcasts and Settings.
 - **Shelf** shows every album as a rack of CD cases. OK swings a case open to its songs.
 - **Library** lists songs, artists, album artists, albums, genres, playlists and folders, with fast A–Z jumps.
 - **Now Playing** shows the cover. Turn the wheel and a dial of controls rises: play/pause, position, queue, shuffle/repeat and favourite.
