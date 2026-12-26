@@ -14,6 +14,7 @@ enum {
 
 typedef enum HomeSource {
     HOME_LIBRARY,
+    HOME_PLAYLISTS,
     HOME_SHELF,
     HOME_PLAYING,
     HOME_RADIO,
@@ -39,7 +40,7 @@ typedef struct Home {
     int32_t lead;
 } Home;
 
-HomeSources home_sources(bool playing, bool books, bool podcasts);
+HomeSources home_sources(bool playing, bool playlists, bool books, bool podcasts);
 void home_init(Home *home, HomeSources sources, HomeSource selected, uint32_t now_ms);
 void home_set_sources(Home *home, HomeSources sources);
 void home_point_at(Home *home, HomeSource source, uint32_t now_ms);

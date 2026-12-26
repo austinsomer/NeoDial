@@ -11,7 +11,8 @@
 #include "neodial/tuner.h"
 
 enum {
-    HOME_TEXT_BYTES = 64
+    HOME_TEXT_BYTES = 64,
+    HOME_PLAYLIST_ROWS = 4
 };
 
 typedef struct HomePlaying {
@@ -47,6 +48,11 @@ typedef struct HomeSpoken {
     char detail[HOME_TEXT_BYTES];
 } HomeSpoken;
 
+typedef struct HomePlaylist {
+    char name[HOME_TEXT_BYTES];
+    uint32_t songs;
+} HomePlaylist;
+
 typedef struct HomeSettings {
     const char *bluetooth;
     const char *equalizer;
@@ -61,6 +67,7 @@ typedef struct HomeView {
     HomePlaying playing;
     HomeShelf shelf;
     LibraryTotals library;
+    HomePlaylist playlists[HOME_PLAYLIST_ROWS];
     HomeRadio radio;
     HomeSpoken books;
     HomeSpoken podcasts;

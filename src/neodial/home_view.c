@@ -20,6 +20,7 @@ enum {
     VISIBLE_DEGREES = 5000,
     ARC_HALF = 5400,
     LABEL_X = 16,
+    ROW_NAME_WIDTH = 174,
     LABEL_BASELINE = 49,
     DOTS_Y = 306,
     RADIO_BAND_Y = 140,
@@ -28,9 +29,9 @@ enum {
 };
 
 static const char *const SOURCE_NAMES[HOME_SOURCE_COUNT] = {
-    [HOME_LIBRARY] = "Library",   [HOME_SHELF] = "Shelf", [HOME_PLAYING] = "Playing",
-    [HOME_RADIO] = "Radio",       [HOME_BOOKS] = "Books", [HOME_PODCASTS] = "Podcasts",
-    [HOME_SETTINGS] = "Settings",
+    [HOME_LIBRARY] = "Library",   [HOME_PLAYLISTS] = "Playlists", [HOME_SHELF] = "Shelf",
+    [HOME_PLAYING] = "Playing",   [HOME_RADIO] = "Radio",         [HOME_BOOKS] = "Books",
+    [HOME_PODCASTS] = "Podcasts", [HOME_SETTINGS] = "Settings",
 };
 
 typedef struct Readout {
@@ -123,7 +124,8 @@ static void settings_row(const Readout *readout, int row, const char *key, const
 {
     const Palette *palette = readout->view->palette;
     int baseline = 74 + row * 24;
-    DrawText name = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->key};
+    DrawText name = {
+        .font = &FONT_NEODIAL_REGULAR_12, .color = palette->key, .max_width = ROW_NAME_WIDTH};
     text(readout, name, (Point){16, baseline}, key);
     DrawText shown = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->ink, .align = DRAW_RIGHT};
     text(readout, shown, (Point){224, baseline}, value);
@@ -161,6 +163,28 @@ static void library_readout(const Readout *readout)
     library_row(readout, 3, "Playlists", totals->playlists);
     DrawText note = {.font = &FONT_NEODIAL_REGULAR_11, .color = readout->view->palette->mute};
     text(readout, note, (Point){16, 180}, "PLUS GENRES AND FOLDERS");
+}
+
+static void playlists_readout(const Readout *readout)
+{
+    uint32_t count = readout->view->library.playlists;
+    char line[40];
+    StringBuilder builder = string_builder_make(line, sizeof line);
+    string_builder_append(&builder, "PLAYLISTS \xC2\xB7 ");
+    string_builder_append_unsigned(&builder, count);
+    label(readout, line);
+    for (int row = 0; row < HOME_PLAYLIST_ROWS && (uint32_t)row < count; row++) {
+        const HomePlaylist *playlist = &readout->view->playlists[row];
+        library_row(readout, row, playlist->name, playlist->songs);
+    }
+    if (count > HOME_PLAYLIST_ROWS) {
+        builder = string_builder_make(line, sizeof line);
+        string_builder_append(&builder, "PLUS ");
+        string_builder_append_unsigned(&builder, count - HOME_PLAYLIST_ROWS);
+        string_builder_append(&builder, " MORE");
+        DrawText note = {.font = &FONT_NEODIAL_REGULAR_11, .color = readout->view->palette->mute};
+        text(readout, note, (Point){16, 180}, line);
+    }
 }
 
 static void radio_band(const Readout *readout, const HomeRadio *radio, int nearest)
@@ -272,6 +296,9 @@ static void draw_readout(const Readout *readout, HomeSource source)
         return;
     case HOME_LIBRARY:
         library_readout(readout);
+        return;
+    case HOME_PLAYLISTS:
+        playlists_readout(readout);
         return;
     case HOME_RADIO:
         radio_readout(readout);

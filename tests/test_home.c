@@ -5,17 +5,18 @@
 static Home playing_home(void)
 {
     Home home;
-    home_init(&home, home_sources(true, false, false), HOME_PLAYING, 0);
+    home_init(&home, home_sources(true, false, false, false), HOME_PLAYING, 0);
     return home;
 }
 
 static void sources_follow_the_spec_order_and_hide_what_is_missing(void)
 {
-    HomeSources all = home_sources(true, true, true);
-    CHECK_EQUAL(7, all.count);
+    HomeSources all = home_sources(true, true, true, true);
+    CHECK_EQUAL(8, all.count);
     CHECK_EQUAL(HOME_LIBRARY, all.list[0]);
-    CHECK_EQUAL(HOME_SETTINGS, all.list[6]);
-    HomeSources bare = home_sources(false, false, false);
+    CHECK_EQUAL(HOME_PLAYLISTS, all.list[1]);
+    CHECK_EQUAL(HOME_SETTINGS, all.list[7]);
+    HomeSources bare = home_sources(false, false, false, false);
     CHECK_EQUAL(4, bare.count);
     CHECK_EQUAL(HOME_LIBRARY, bare.list[0]);
     CHECK_EQUAL(HOME_SHELF, bare.list[1]);
@@ -62,7 +63,7 @@ static void opposite_clicks_cancel_out(void)
 static Home home_on(HomeSource source)
 {
     Home home;
-    home_init(&home, home_sources(true, false, false), source, 0);
+    home_init(&home, home_sources(true, false, false, false), source, 0);
     return home;
 }
 
@@ -139,14 +140,14 @@ static void waking_points_at_playing_or_radio(void)
     CHECK_EQUAL(HOME_PLAYING, home_wake_source(true));
     CHECK_EQUAL(HOME_RADIO, home_wake_source(false));
     Home home;
-    home_init(&home, home_sources(false, false, false), HOME_PLAYING, 0);
+    home_init(&home, home_sources(false, false, false, false), HOME_PLAYING, 0);
     CHECK_EQUAL(HOME_RADIO, home.selected);
 }
 
 static void a_source_that_disappears_moves_the_pointer_to_radio(void)
 {
     Home home = playing_home();
-    home_set_sources(&home, home_sources(false, false, false));
+    home_set_sources(&home, home_sources(false, false, false, false));
     CHECK_EQUAL(HOME_RADIO, home.selected);
     CHECK_EQUAL(2 * MOTION_ONE, home.position);
 }

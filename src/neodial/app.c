@@ -320,7 +320,8 @@ static void show_toast(const char *text)
 
 static void refresh_sources(void)
 {
-    home_set_sources(&app.home, home_sources(has_track(), app.books_present, app.podcasts_present));
+    home_set_sources(&app.home, home_sources(has_track(), app.view.library.playlists > 0,
+                                             app.books_present, app.podcasts_present));
 }
 
 static const char *codec_name(HalAudioCodec codec)
@@ -390,6 +391,17 @@ static void refresh_shelf(void)
 static void refresh_library_totals(void)
 {
     app.view.library = library_menu_totals(library());
+    for (int row = 0; row < HOME_PLAYLIST_ROWS; row++) {
+        HomePlaylist *playlist = &app.view.playlists[row];
+        LibraryGroup group;
+        uint16_t index;
+        if (catalog_index_at(library(), browse_root_query(BROWSE_PLAYLISTS), (uint32_t)row,
+                             &index) &&
+            library_read_group(library(), LIBRARY_PLAYLISTS, index, &group)) {
+            catalog_string(library(), group.name, playlist->name, sizeof playlist->name);
+            playlist->songs = group.link_count;
+        }
+    }
 }
 
 static bool time_now(WallCivil *civil)
@@ -460,6 +472,8 @@ static ScreenKind screen_of(HomeSource source)
     switch (source) {
     case HOME_LIBRARY:
         return SCREEN_LIBRARY_EVEN;
+    case HOME_PLAYLISTS:
+        return SCREEN_LIBRARY_ODD;
     case HOME_SHELF:
         return SCREEN_SHELF;
     case HOME_PLAYING:
@@ -1158,6 +1172,10 @@ static void open_source(HomeSource source)
     } else if (screen == SCREEN_LIBRARY_EVEN) {
         library_menu_open(&app.library_menu);
         show_library_level(0);
+    } else if (screen == SCREEN_LIBRARY_ODD) {
+        library_menu_open(&app.library_menu);
+        (void)library_menu_choose(&app.library_menu, library(), LIBRARY_ENTRY_PLAYLISTS);
+        show_library_level(app.library_menu.depth - 1);
     } else if (screen == SCREEN_RADIO) {
         open_radio();
         return;
@@ -2747,11 +2765,13 @@ ECHO_STARTUP_CODE static void start_up(void)
     app.books_present = spoken_shelf_folder(library(), SPOKEN_AUDIOBOOK, &shelf_folder);
     app.podcasts_present = spoken_shelf_folder(library(), SPOKEN_PODCAST, &shelf_folder);
     app.summaries_stale = true;
-    home_init(&app.home, home_sources(has_track(), app.books_present, app.podcasts_present),
+    refresh_library_totals();
+    home_init(&app.home,
+              home_sources(has_track(), app.view.library.playlists > 0, app.books_present,
+                           app.podcasts_present),
               home_wake_source(has_track()), now_ms);
     ensure_colors();
     ensure_stations();
-    refresh_library_totals();
     refresh_view();
 }
 
