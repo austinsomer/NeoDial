@@ -46,7 +46,7 @@ Every menu and list loops round: turning on past the last item comes back to the
 
 Music keeps playing with the screen off, and the wheel does nothing then, so it's safe in a pocket.
 
-When a song is loaded, turning the screen on shows the lock screen: the time, the cover or the live spectrum, and the song. Turn the wheel to go to Home. OK plays and pauses. Settings → Lock screen changes the picture or turns the lock screen off.
+When a song is loaded, turning the screen on shows the lock screen: the time, the cover or the live spectrum, and the song. Turn the wheel about eight clicks either way to unlock it and go to Home. A padlock opens at the bottom as you turn, and closes again if you stop. Holding OK unlocks straight away. OK plays and pauses. Settings → Lock screen changes the picture or turns the lock screen off.
 
 ## Home
 

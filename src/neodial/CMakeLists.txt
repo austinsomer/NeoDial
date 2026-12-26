@@ -47,6 +47,7 @@ add_library(neodial_app STATIC
     station_player.c
     tracklist.c
     tuner.c
+    unlock.c
     window.c
 )
 target_include_directories(neodial_app PUBLIC include)

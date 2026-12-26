@@ -4,6 +4,7 @@
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
+#include "neodial/motion.h"
 
 enum {
     METER_LEFT = 13,
@@ -25,7 +26,19 @@ enum {
     DETAIL_Y = 283,
     HINT_Y = 308,
     TEXT_WIDTH = 222,
-    DASH = 8
+    DASH = 8,
+    SIDE_BLOCKS = 10,
+    BLOCKS_Y = 302,
+    LINE_LEFT = 13,
+    LINE_RIGHT = 227,
+    LINE_LENGTH = 88,
+    LINE_Y = 305,
+    LOCK_LEFT = 113,
+    LOCK_WIDTH = 14,
+    LOCK_BODY_Y = 302,
+    LOCK_BODY_HEIGHT = 10,
+    SHACKLE_HEIGHT = 7,
+    SHACKLE_LIFT = 4
 };
 
 ECHO_NP_FACES_DATA static const uint8_t DIGITS[10] = {0x77, 0x24, 0x5D, 0x6D, 0x2E,
@@ -110,6 +123,59 @@ ECHO_NP_FACES_CODE static void draw_clock(Canvas *canvas, const char *clock, con
     }
 }
 
+ECHO_NP_FACES_CODE static void draw_padlock(Canvas *canvas, int32_t progress,
+                                            const Palette *palette)
+{
+    Color color = progress >= MOTION_ONE ? palette->acc : palette->ink;
+    int lift = (int)(progress * SHACKLE_LIFT / MOTION_ONE);
+    int top = LOCK_BODY_Y - SHACKLE_HEIGHT - lift;
+    canvas_fill_rect(canvas, (Rect){LOCK_LEFT + 3, top, LOCK_WIDTH - 6, 2}, color);
+    canvas_fill_rect(canvas, (Rect){LOCK_LEFT + 2, top + 1, 2, SHACKLE_HEIGHT + lift - 1}, color);
+    canvas_fill_rect(canvas, (Rect){LOCK_LEFT + LOCK_WIDTH - 4, top + 1, 2, SHACKLE_HEIGHT - 1},
+                     color);
+    canvas_fill_rect(canvas, (Rect){LOCK_LEFT, LOCK_BODY_Y, LOCK_WIDTH, LOCK_BODY_HEIGHT}, color);
+    canvas_fill_rect(canvas, (Rect){CENTRE_X - 1, LOCK_BODY_Y + 3, 2, 4}, palette->bg);
+}
+
+ECHO_NP_FACES_CODE static void draw_unlock_blocks(Canvas *canvas, int32_t progress,
+                                                  const Palette *palette)
+{
+    int lit = (int)((progress * SIDE_BLOCKS + MOTION_ONE - 1) / MOTION_ONE);
+    for (int index = 0; index < SIDE_BLOCKS; index++) {
+        Color color = index < lit ? palette->meter : unlit_color(palette);
+        color = index == lit - 1 ? palette->acc : color;
+        int offset = index * PITCH;
+        canvas_fill_rect(canvas, (Rect){METER_LEFT + offset, BLOCKS_Y, SEGMENT, SEGMENT}, color);
+        canvas_fill_rect(
+            canvas,
+            (Rect){METER_LEFT + (METER_BANDS - 1) * PITCH - offset, BLOCKS_Y, SEGMENT, SEGMENT},
+            color);
+    }
+}
+
+ECHO_NP_FACES_CODE static void draw_unlock_lines(Canvas *canvas, int32_t progress,
+                                                 const Palette *palette)
+{
+    int length = (int)(progress * LINE_LENGTH / MOTION_ONE);
+    canvas_fill_rect(canvas, (Rect){LINE_LEFT, LINE_Y, LINE_LENGTH, 2}, palette->faint);
+    canvas_fill_rect(canvas, (Rect){LINE_RIGHT - LINE_LENGTH, LINE_Y, LINE_LENGTH, 2},
+                     palette->faint);
+    canvas_fill_rect(canvas, (Rect){LINE_LEFT, LINE_Y, length, 2}, palette->ink);
+    canvas_fill_rect(canvas, (Rect){LINE_RIGHT - length, LINE_Y, length, 2}, palette->ink);
+    canvas_fill_rect(canvas, (Rect){LINE_LEFT + length - 1, LINE_Y - 3, 2, 8}, palette->acc);
+    canvas_fill_rect(canvas, (Rect){LINE_RIGHT - length - 1, LINE_Y - 3, 2, 8}, palette->acc);
+}
+
+ECHO_NP_FACES_CODE static void draw_unlock(Canvas *canvas, int32_t progress, const Palette *palette)
+{
+    if (palette->meter != 0) {
+        draw_unlock_blocks(canvas, progress, palette);
+    } else {
+        draw_unlock_lines(canvas, progress, palette);
+    }
+    draw_padlock(canvas, progress, palette);
+}
+
 ECHO_NP_FACES_CODE void window_draw_lock(Canvas *canvas, const LockLook *look)
 {
     const Palette *palette = look->palette;
@@ -129,6 +195,10 @@ ECHO_NP_FACES_CODE void window_draw_lock(Canvas *canvas, const LockLook *look)
     text.font = &FONT_NEODIAL_REGULAR_12;
     text.color = palette->mute;
     draw_text(canvas, text, (Point){CENTRE_X, DETAIL_Y}, look->detail);
+    if (look->unlock > 0) {
+        draw_unlock(canvas, look->unlock, palette);
+        return;
+    }
     text.font = &FONT_NEODIAL_REGULAR_11;
     draw_text(canvas, text, (Point){CENTRE_X, HINT_Y}, HINT);
 }

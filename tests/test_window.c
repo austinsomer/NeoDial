@@ -48,13 +48,14 @@ static void the_lock_screen_draws_the_same_in_strips(void)
     meter.level[3] = 100;
     meter.peak[3] = 180;
     window_follow(window_load());
-    for (int index = 0; index < 6; index++) {
-        LockLook look = {.palette = palette_of(index < 3 ? PALETTE_HIFI : PALETTE_PAPER),
+    for (int index = 0; index < 24; index++) {
+        LockLook look = {.palette = palette_of(index % 6 < 3 ? PALETTE_HIFI : PALETTE_PAPER),
                          .meter = &meter,
                          .clock = CLOCKS[index % 3],
                          .title = "Title",
                          .detail = "Artist",
                          .battery_percent = 50,
+                         .unlock = index / 6 * 1000 / 3,
                          .spectrum = index % 2 == 0};
         Canvas canvas = canvas_make(whole, (Rect){0, 0, 240, 320});
         lock_view_draw(&canvas, &look);

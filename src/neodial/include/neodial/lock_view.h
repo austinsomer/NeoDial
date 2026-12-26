@@ -15,6 +15,7 @@ typedef struct LockLook {
     const char *detail;
     CoverArt art;
     int battery_percent;
+    int32_t unlock;
     bool spectrum;
 } LockLook;
 

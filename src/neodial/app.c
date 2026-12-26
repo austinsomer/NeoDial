@@ -56,6 +56,7 @@
 #include "neodial/station_player.h"
 #include "neodial/tracklist.h"
 #include "neodial/tuner.h"
+#include "neodial/unlock.h"
 #include "neodial/window.h"
 #include "radio/band.h"
 #include "radio/station_file.h"
@@ -167,6 +168,7 @@ typedef struct NeoDialApp {
     uint32_t volume_turn_until_ms;
     uint8_t volume_before;
     SideHold hold;
+    Unlock unlock;
     CoverArt shelf_art;
     CoverArt shelf_halves[SHELF_COVERS];
     int shelf_halves_first;
@@ -1614,6 +1616,7 @@ static void set_display(bool on)
         home_point_at(&app.home, home_wake_source(has_track()), app.now_ms);
         if (has_track() && app.prefs.lock_screen != LOCK_SCREEN_OFF) {
             app.around_track = -1;
+            app.unlock = (Unlock){.clicks = 0};
             app.stack[app.depth++] = SCREEN_LOCK;
         }
     } else {
@@ -1687,6 +1690,9 @@ static void unlock(void)
 
 static void turn(InputAction action)
 {
+    if (app.slide.active && app.leaving == SCREEN_LOCK) {
+        return;
+    }
     switch (top()) {
     case SCREEN_HOME:
         home_turn(&app.home, action.direction, action.time_ms);
@@ -1753,7 +1759,7 @@ static void turn(InputAction action)
         preview_theme();
         return;
     case SCREEN_LOCK:
-        unlock();
+        unlock_turn(&app.unlock, action.direction, app.now_ms);
         return;
         return;
     }
@@ -1981,6 +1987,7 @@ static void draw_lock(Canvas *canvas)
                      .detail = detail,
                      .art = now->art,
                      .battery_percent = app.view.battery_percent,
+                     .unlock = app.unlock.shown,
                      .spectrum = app.prefs.lock_screen == LOCK_SCREEN_SPECTRUM};
     lock_view_draw(canvas, &look);
 }
@@ -2187,6 +2194,7 @@ static bool animating(void)
     return app.intro || app.slide.active || app.home.position != rest || lists_moving ||
            shelf_animating(&app.shelf, app.now_ms) ||
            dial_animating(&app.now_playing.dial, app.now_ms) || app.hold.active ||
+           (top() == SCREEN_LOCK && unlock_moving(&app.unlock)) ||
            (top() == SCREEN_RADIO &&
             (tuner_animating(&app.tuner) || tuner_clarity(&app.tuner) < BAND_ONE)) ||
            app.home.selected != app.home.readout ||
@@ -2536,6 +2544,9 @@ static void prepare_screen(ScreenKind screen)
 static void update_screens(uint32_t fraction)
 {
     home_update(&app.home, app.now_ms, fraction);
+    if (top() == SCREEN_LOCK && unlock_update(&app.unlock, app.now_ms, fraction)) {
+        unlock();
+    }
     shelf_update(&app.shelf, fraction);
     if (shelf_opened(&app.shelf, app.now_ms)) {
         if (top() == SCREEN_SHELF) {

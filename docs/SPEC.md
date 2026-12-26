@@ -336,7 +336,7 @@ All four screens are fixed pointer lists whose first row is "‹ Back", with the
 - While the screen is off, screens don't animate and the board sleeps between key and audio checks.
 - While off: OK plays and pauses, tapping vol ± changes volume, holding vol ± skips tracks, and the wheel does nothing except change the volume within 1.2 s of a vol tap.
 - **Never turn the player off while music is playing** (EchoPod's Auto off already behaves this way; keep it).
-- Waking with something loaded shows the lock screen: the clock, the cover or the spectrum, the song and its artist. Turning the wheel or holding OK opens Home with the pointer on Playing. OK plays and pauses, and the side buttons work as usual. Settings → Lock screen chooses Cover (default), Spectrum or Off.
+- Waking with something loaded shows the lock screen: the clock, the cover or the spectrum, the song and its artist. Turning the wheel 8 clicks (`UNLOCK_CLICKS`) in one direction or holding OK opens Home with the pointer on Playing. While turning, the hint gives way to two bars that close in on a padlock as its shackle lifts: spectrum blocks in themes with a meter colour, thin lines in the others. Turning back takes progress away, and 700 ms without a click (`UNLOCK_REST_MS`) springs it back to locked. Clicks during the slide to Home are ignored. OK plays and pauses, and the side buttons work as usual. Settings → Lock screen chooses Cover (default), Spectrum or Off.
 - With nothing loaded, or with Lock screen off, waking shows Home.
 
 ---
