@@ -1048,18 +1048,36 @@ static void prepare_library(int buffer)
                      &app.library_menu.levels[app.library_shown[buffer]]);
 }
 
+static bool playing_from(BrowseQuery source)
+{
+    BrowseQuery current = app.player.queue.plan.source;
+    return playback().state != PLAYER_IDLE && !app.radio.active && current.kind == source.kind &&
+           current.group == source.group && current.subject == source.subject &&
+           current.artist == source.artist;
+}
+
+static bool play_list(PlayerListStart start)
+{
+    ShuffleMode before = app.player.shuffle;
+    leave_radio();
+    start.in_order = !start.shuffled;
+    app.player.shuffle = start.shuffled ? SHUFFLE_SONGS : SHUFFLE_OFF;
+    if (!player_play_from(&app.player, start)) {
+        app.player.shuffle = before;
+        show_toast("Can't play this");
+        return false;
+    }
+    return true;
+}
+
 static void play_from_library(LibraryPick pick)
 {
-    PlayerStatus status = playback();
-    if (status.has_track && status.state != PLAYER_IDLE && status.track == pick.track) {
+    if (has_track() && playback().track == pick.track && playing_from(pick.source)) {
         open_now_playing();
         return;
     }
-    PlayerListStart start = {
-        .source = pick.source, .position = pick.position, .seed = app.now_ms, .in_order = true};
-    leave_radio();
-    if (!player_play_from(&app.player, start)) {
-        show_toast("Can't play this");
+    if (!play_list((PlayerListStart){
+            .source = pick.source, .position = pick.position, .seed = app.now_ms})) {
         return;
     }
     library_menu_context(library_menu_top(&app.library_menu), app.context, sizeof app.context);
@@ -1193,14 +1211,9 @@ static void play_from_tracks(void)
         pop_screen();
         return;
     }
-    PlayerListStart start = {.source = app.tracks.query,
-                             .position = tracklist_track_position(&app.tracks),
-                             .seed = app.now_ms,
-                             .in_order = true,
-                             .shuffled = false};
-    leave_radio();
-    if (app.tracks.tracks == 0 || !player_play_from(&app.player, start)) {
-        show_toast("Can't play this");
+    if (!play_list((PlayerListStart){.source = app.tracks.query,
+                                     .position = tracklist_track_position(&app.tracks),
+                                     .seed = app.now_ms})) {
         return;
     }
     StringBuilder context = string_builder_make(app.context, sizeof app.context);
