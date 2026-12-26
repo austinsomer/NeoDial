@@ -10,7 +10,9 @@ enum {
     TRIG_ONE = 32767,
     TRIG_STEP = 50,
     TRIG_ENTRIES = 9000 / TRIG_STEP + 1,
-    ARC_STEP = 20
+    ARC_STEP = 20,
+    ARC_STEPS_PER_RADIUS = 286,
+    ARC_ROUNDING = 2
 };
 
 static const char ELLIPSIS[] = "\xE2\x80\xA6";
@@ -112,6 +114,15 @@ static int magnitude(int value)
     return value < 0 ? -value : value;
 }
 
+static int rows_away(const Canvas *canvas, int top, int bottom)
+{
+    int last = canvas->clip.y + canvas->clip.height - 1;
+    if (bottom < canvas->clip.y) {
+        return canvas->clip.y - bottom;
+    }
+    return top > last ? top - last : 0;
+}
+
 static void plot(Canvas *canvas, int x, int y, Color color)
 {
     canvas_fill_rect(canvas, (Rect){x, y, 1, 1}, color);
@@ -119,6 +130,10 @@ static void plot(Canvas *canvas, int x, int y, Color color)
 
 void draw_line(Canvas *canvas, Point from, Point to, Color color)
 {
+    bool down = from.y < to.y;
+    if (rows_away(canvas, down ? from.y : to.y, down ? to.y : from.y) > 0) {
+        return;
+    }
     int dx = magnitude(to.x - from.x);
     int dy = -magnitude(to.y - from.y);
     int step_x = from.x < to.x ? 1 : -1;
@@ -152,23 +167,37 @@ void draw_thick_line(Canvas *canvas, Point from, Point to, Color color)
 
 void draw_disc(Canvas *canvas, Point centre, int radius_halves, Color color)
 {
-    int reach = radius_halves / 2 + 1;
+    int reach = radius_halves / 2;
     int limit = radius_halves * radius_halves;
+    if (rows_away(canvas, centre.y - reach, centre.y + reach) > 0) {
+        return;
+    }
+    int across = 0;
     for (int dy = -reach; dy <= reach; dy++) {
-        for (int dx = -reach; dx <= reach; dx++) {
-            if (4 * (dx * dx + dy * dy) <= limit) {
-                plot(canvas, centre.x + dx, centre.y + dy, color);
-            }
+        while (4 * ((across + 1) * (across + 1) + dy * dy) <= limit) {
+            across++;
         }
+        while (across > 0 && 4 * (across * across + dy * dy) > limit) {
+            across--;
+        }
+        canvas_fill_rect(canvas, (Rect){centre.x - across, centre.y + dy, 2 * across + 1, 1},
+                         color);
     }
 }
 
 void draw_arc(Canvas *canvas, DrawPolar polar, int from_centidegrees, int to_centidegrees,
               Color color)
 {
-    for (int angle = from_centidegrees; angle <= to_centidegrees; angle += ARC_STEP) {
+    int angle = from_centidegrees;
+    while (angle <= to_centidegrees) {
         Point point = draw_polar_point(polar, angle);
+        int spare = rows_away(canvas, point.y, point.y) - ARC_ROUNDING;
+        if (spare > 0) {
+            angle += ARC_STEP * (spare * ARC_STEPS_PER_RADIUS / polar.radius + 1);
+            continue;
+        }
         plot(canvas, point.x, point.y, color);
+        angle += ARC_STEP;
     }
 }
 
