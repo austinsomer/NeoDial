@@ -67,6 +67,32 @@ static void the_lock_screen_draws_the_same_in_strips(void)
     }
 }
 
+static int touched_above_clock(PaletteKind kind, const char *clock)
+{
+    static Color pixels[240 * 320];
+    enum {
+        ABOVE = 26
+    };
+    LockLook look = {.palette = palette_of(kind), .clock = clock, .title = "", .detail = ""};
+    window_follow(window_load());
+    Canvas canvas = canvas_make(pixels, (Rect){0, 0, 240, 320});
+    lock_view_draw(&canvas, &look);
+    int touched = 0;
+    for (int x = 0; x < 240; x++) {
+        touched += pixels[ABOVE * 240 + x] != look.palette->bg;
+    }
+    return touched;
+}
+
+static void the_clock_glows_on_dark_themes_only(void)
+{
+    CHECK(touched_above_clock(PALETTE_HIFI, "20:56") > 40);
+    CHECK(touched_above_clock(PALETTE_INK, "20:56") > 40);
+    CHECK_EQUAL(0, touched_above_clock(PALETTE_PAPER, "20:56"));
+    CHECK_EQUAL(0, touched_above_clock(PALETTE_HIFI, ""));
+    CHECK_EQUAL(0, touched_above_clock(PALETTE_HIFI, "88:88:88:88"));
+}
+
 static void a_missing_window_leaves_the_lock_screen_blank(void)
 {
     static Color pixels[240 * 320];
@@ -82,5 +108,5 @@ int main(void)
     CHECK_RUN(loaded_fonts_come_from_the_window, a_wiped_window_falls_back_to_the_title_font,
               following_again_after_a_wipe_brings_the_fonts_back,
               a_window_that_is_not_loaded_is_not_ready, the_lock_screen_draws_the_same_in_strips,
-              a_missing_window_leaves_the_lock_screen_blank);
+              the_clock_glows_on_dark_themes_only, a_missing_window_leaves_the_lock_screen_blank);
 }

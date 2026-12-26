@@ -1,6 +1,7 @@
 #include "window_views.h"
 
 #include "core/resident.h"
+#include "lock_clock.h"
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
@@ -12,12 +13,6 @@ enum {
     SEGMENT = 7,
     UNLIT_ALPHA = 110,
     CENTRE_X = 120,
-    CLOCK_Y = 36,
-    DIGIT_WIDTH = 30,
-    DIGIT_HEIGHT = 54,
-    STROKE = 6,
-    COLON_WIDTH = 6,
-    CHARACTER_GAP = 8,
     COVER_Y = 174,
     COVER_SIDE = 140,
     METER_TOP = 104,
@@ -25,7 +20,6 @@ enum {
     TITLE_Y = 266,
     DETAIL_Y = 283,
     TEXT_WIDTH = 222,
-    DASH = 8,
     SIDE_BLOCKS = 10,
     BLOCKS_Y = 302,
     LINE_LEFT = 13,
@@ -40,17 +34,6 @@ enum {
     SHACKLE_LIFT = 4
 };
 
-ECHO_NP_FACES_DATA static const uint8_t DIGITS[10] = {0x77, 0x24, 0x5D, 0x6D, 0x2E,
-                                                      0x6B, 0x7B, 0x25, 0x7F, 0x6F};
-ECHO_NP_FACES_DATA static const Rect STROKES[7] = {
-    {STROKE, 0, DIGIT_WIDTH - 2 * STROKE, STROKE},
-    {0, STROKE, STROKE, DIGIT_HEIGHT / 2 - STROKE},
-    {DIGIT_WIDTH - STROKE, STROKE, STROKE, DIGIT_HEIGHT / 2 - STROKE},
-    {STROKE, (DIGIT_HEIGHT - STROKE) / 2, DIGIT_WIDTH - 2 * STROKE, STROKE},
-    {0, DIGIT_HEIGHT / 2, STROKE, DIGIT_HEIGHT / 2 - STROKE},
-    {DIGIT_WIDTH - STROKE, DIGIT_HEIGHT / 2, STROKE, DIGIT_HEIGHT / 2 - STROKE},
-    {STROKE, DIGIT_HEIGHT - STROKE, DIGIT_WIDTH - 2 * STROKE, STROKE},
-};
 ECHO_NP_FACES_DATA static const char LOCKED[] = "LOCKED";
 
 ECHO_NP_FACES_CODE static Color unlit_color(const Palette *palette)
@@ -79,45 +62,6 @@ ECHO_NP_FACES_CODE void window_draw_meter(Canvas *canvas, const Meter *meter,
             canvas_fill_rect(canvas, (Rect){METER_LEFT + index * PITCH, y, SEGMENT, SEGMENT},
                              color);
         }
-    }
-}
-
-ECHO_NP_FACES_CODE static int character_width(char character)
-{
-    return character == ':' ? COLON_WIDTH : DIGIT_WIDTH;
-}
-
-ECHO_NP_FACES_CODE static void draw_character(Canvas *canvas, int x, char character,
-                                              const Palette *palette)
-{
-    if (character == ':') {
-        canvas_fill_rect(canvas, (Rect){x, CLOCK_Y + 14, STROKE, STROKE}, palette->ink);
-        canvas_fill_rect(canvas, (Rect){x, CLOCK_Y + 34, STROKE, STROKE}, palette->ink);
-        return;
-    }
-    unsigned strokes = character >= '0' && character <= '9' ? DIGITS[character - '0'] : DASH;
-    for (int index = 0; index < 7; index++) {
-        bool lit = (strokes >> index & 1u) != 0;
-        if (lit || palette->meter != 0) {
-            Rect stroke = STROKES[index];
-            stroke.x += x;
-            stroke.y += CLOCK_Y;
-            canvas_fill_rect(canvas, stroke, lit ? palette->ink : unlit_color(palette));
-        }
-    }
-}
-
-ECHO_NP_FACES_CODE static void draw_clock(Canvas *canvas, const char *clock, const Palette *palette)
-{
-    int width = -CHARACTER_GAP;
-    int count = 0;
-    while (clock[count] != '\0' && clock[count] != ' ') {
-        width += character_width(clock[count++]) + CHARACTER_GAP;
-    }
-    int x = CENTRE_X - width / 2;
-    for (int index = 0; index < count; index++) {
-        draw_character(canvas, x, clock[index], palette);
-        x += character_width(clock[index]) + CHARACTER_GAP;
     }
 }
 
@@ -179,7 +123,7 @@ ECHO_NP_FACES_CODE void window_draw_lock(Canvas *canvas, const LockLook *look)
     const Palette *palette = look->palette;
     canvas_clear(canvas, palette->bg);
     chrome_status(canvas, palette, LOCKED, look->battery_percent);
-    draw_clock(canvas, look->clock, palette);
+    lock_clock_draw(canvas, look->clock, palette);
     if (look->spectrum) {
         window_draw_meter(canvas, look->meter, palette, (MeterPlace){METER_TOP, LOCK_ROWS});
     } else {

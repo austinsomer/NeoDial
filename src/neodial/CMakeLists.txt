@@ -1,6 +1,7 @@
 add_library(neodial_window STATIC
     window_entry.c
     window_fonts.c
+    ../np_faces/lock_clock.c
     ../np_faces/window_views.c
 )
 target_include_directories(neodial_window PUBLIC include PRIVATE ../np_faces)
