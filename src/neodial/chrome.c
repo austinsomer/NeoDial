@@ -30,7 +30,6 @@ enum {
     SPLASH_DOT_HALVES = 10,
     SPLASH_NAME_BASELINE = 212,
     SPLASH_CAPTION_BASELINE = 236,
-    FULL_TURN = 36000
 };
 
 const char CHROME_PRODUCT_NAME[] = "NeoDial";
@@ -147,11 +146,8 @@ void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
 {
     canvas_clear(canvas, palette->bg);
     int radius = SPLASH_RING_RADIUS - press;
-    for (int ring = 0; ring < 2; ring++) {
-        DrawPolar polar = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius + ring};
-        draw_arc(canvas, polar, 0, FULL_TURN, palette->faint);
-    }
     DrawPolar track = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius};
+    draw_ring(canvas, track, 2 * DRAW_PIXEL, palette->faint);
     draw_disc(canvas, draw_polar_point(track, dot_centidegrees), SPLASH_DOT_HALVES + 2 * press,
               palette->acc);
     if (window_ready()) {

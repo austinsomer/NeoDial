@@ -17,11 +17,12 @@ enum {
     DEGREES_PER_TICK = 750,
     TICKS_PER_SOURCE = 4,
     VISIBLE_DEGREES = 5000,
-    ARC_HALF = 5400,
     LABEL_X = 16,
     ROW_NAME_WIDTH = 174,
     LABEL_BASELINE = 49,
     DOTS_Y = 306,
+    DOT_ON = 2 * DRAW_PIXEL + DRAW_PIXEL / 2,
+    DOT_OFF = 2 * DRAW_PIXEL,
     RADIO_BAND_Y = 140,
     RADIO_PIXELS = 8,
     RADIO_REACH = 13
@@ -299,8 +300,7 @@ static void draw_ticks(Canvas *canvas, const Home *home, const Palette *palette)
             continue;
         }
         bool major = tick % TICKS_PER_SOURCE == 0;
-        DrawPolar inner = {DIAL_X, DIAL_Y, DIAL_RADIUS - (major ? 10 : 4)};
-        draw_line(canvas, draw_polar_point(outer, angle), draw_polar_point(inner, angle),
+        draw_tick(canvas, outer, (DrawTick){angle, major ? 10 : 5, DRAW_FINE},
                   major ? palette->ink : palette->mute);
     }
 }
@@ -349,8 +349,8 @@ static void draw_pointer_and_dots(Canvas *canvas, const Home *home, const Palett
     int current = (int)(((home->position + MOTION_ONE / 2) % span + span) % span / MOTION_ONE);
     for (int index = 0; index < count; index++) {
         bool on = index == current;
-        draw_disc(canvas, (Point){first + index * 10, DOTS_Y}, on ? 5 : 4,
-                  on ? palette->acc : palette->faint);
+        draw_dot(canvas, (Point){first + index * 10, DOTS_Y}, on ? DOT_ON : DOT_OFF,
+                 on ? palette->acc : palette->faint);
     }
 }
 
@@ -361,7 +361,7 @@ void home_view_draw(Canvas *canvas, const Home *home, const HomeView *view, uint
     chrome_clock_status(canvas, palette, view->clock, view->battery_percent);
     Readout readout = {canvas, view, home_readout_alpha(home, now_ms)};
     draw_readout(&readout, home->readout);
-    draw_arc(canvas, (DrawPolar){DIAL_X, DIAL_Y, DIAL_RADIUS}, -ARC_HALF, ARC_HALF, palette->ink);
+    draw_ring(canvas, (DrawPolar){DIAL_X, DIAL_Y, DIAL_RADIUS}, DRAW_FINE, palette->ink);
     draw_ticks(canvas, home, palette);
     draw_source_names(canvas, home, palette);
     draw_pointer_and_dots(canvas, home, palette);

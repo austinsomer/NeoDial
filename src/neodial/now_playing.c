@@ -29,6 +29,7 @@ enum {
     ARC_TRAVEL = 92,
     ARC_CY = 672,
     ARC_RADIUS = 400,
+    POSITION_DOT = 2 * DRAW_PIXEL + DRAW_PIXEL / 2,
     ICON_RADIUS = 378,
     LABEL_RADIUS = 376,
     POINTER_Y = 269,
@@ -153,8 +154,8 @@ static int closeness(int angle, int spacing)
 
 static void tick(const Arc *arc, int angle, int length, Color color)
 {
-    draw_line(arc->canvas, at_radius(arc, ARC_RADIUS, angle),
-              at_radius(arc, ARC_RADIUS - length, angle), faded(arc, color, angle));
+    draw_tick(arc->canvas, arc->circle, (DrawTick){angle, length, DRAW_FINE},
+              faded(arc, color, angle));
 }
 
 static void label(const Arc *arc, int angle, Color color, const char *text)
@@ -382,7 +383,7 @@ static void draw_position(const Arc *arc, const Dial *dial, NowPlayingState stat
                       (dial->step_ms > 0 ? dial->step_ms : 1);
     int angle = (int)((playing - dial->marker_shown) * POSITION_SPACING / MOTION_ONE);
     if (magnitude(angle) <= ARC_REACH) {
-        draw_disc(arc->canvas, at_radius(arc, ARC_RADIUS, angle), 5, arc->palette->ink);
+        draw_dot(arc->canvas, at_radius(arc, ARC_RADIUS, angle), POSITION_DOT, arc->palette->ink);
     }
 }
 
@@ -544,7 +545,7 @@ static void draw_dial(Canvas *canvas, const NowPlaying *screen, NowPlayingLook l
                {CENTRE_X, ARC_CY + dy, ARC_RADIUS},
                look.palette,
                dial_release_alpha(dial, look.now_ms)};
-    draw_arc(canvas, arc.circle, -ARC_REACH, ARC_REACH, look.palette->faint);
+    draw_ring(canvas, arc.circle, DRAW_FINE, look.palette->faint);
     if (dial->grab == DIAL_FREE && dial_showing_volume(dial, look.now_ms)) {
         draw_volume(&arc, dial);
     } else if (dial->grab == DIAL_GRAB_POSITION) {

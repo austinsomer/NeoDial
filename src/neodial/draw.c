@@ -12,7 +12,9 @@ enum {
     TRIG_ENTRIES = 9000 / TRIG_STEP + 1,
     ARC_STEP = 20,
     ARC_STEPS_PER_RADIUS = 286,
-    ARC_ROUNDING = 2
+    ARC_ROUNDING = 2,
+    HALF_PIXEL = DRAW_PIXEL / 2,
+    TRIG_TO_PIXEL_SHIFT = 7
 };
 
 static const char ELLIPSIS[] = "\xE2\x80\xA6";
@@ -216,12 +218,111 @@ void draw_arc(Canvas *canvas, DrawPolar polar, int from_centidegrees, int to_cen
     }
 }
 
+static int smaller(int first, int second)
+{
+    return first < second ? first : second;
+}
+
+static void blend(Canvas *canvas, Point point, Color color, int coverage)
+{
+    if (coverage <= 0) {
+        return;
+    }
+    int whole = smaller(coverage, DRAW_PIXEL);
+    canvas_blend_pixel(canvas, point, color,
+                       (uint8_t)((whole * COLOR_ALPHA_OPAQUE + HALF_PIXEL) / DRAW_PIXEL));
+}
+
+static int past_ring(int dx, int dy, int radius)
+{
+    return (dx * dx + dy * dy - radius * radius) * HALF_PIXEL / radius;
+}
+
+void draw_ring(Canvas *canvas, DrawPolar polar, int thickness, Color color)
+{
+    int edge = thickness / 2 + HALF_PIXEL;
+    int margin = edge / DRAW_PIXEL + 1;
+    int outer = polar.radius + margin;
+    int first = canvas->clip.y > polar.cy - outer ? canvas->clip.y : polar.cy - outer;
+    int last = smaller(canvas->clip.y + canvas->clip.height - 1, polar.cy + outer);
+    int reach = outer;
+    for (int y = first; y <= last; y++) {
+        int dy = y - polar.cy;
+        while (reach < outer && (reach + 1) * (reach + 1) + dy * dy <= outer * outer) {
+            reach++;
+        }
+        while (reach > 0 && reach * reach + dy * dy > outer * outer) {
+            reach--;
+        }
+        for (int dx = reach; dx >= 0; dx--) {
+            int past = past_ring(dx, dy, polar.radius);
+            if (past <= -edge) {
+                break;
+            }
+            int coverage = edge - magnitude(past);
+            blend(canvas, (Point){polar.cx + dx, y}, color, coverage);
+            if (dx > 0) {
+                blend(canvas, (Point){polar.cx - dx, y}, color, coverage);
+            }
+        }
+    }
+}
+
+void draw_tick(Canvas *canvas, DrawPolar outer, DrawTick tick, Color color)
+{
+    DrawPolar inner = {outer.cx, outer.cy, outer.radius - tick.length};
+    Point from = draw_polar_point(outer, tick.centidegrees);
+    Point to = draw_polar_point(inner, tick.centidegrees);
+    int edge = tick.thickness / 2 + HALF_PIXEL;
+    int margin = edge / DRAW_PIXEL + 1;
+    int top = smaller(from.y, to.y) - margin;
+    int bottom = from.y + to.y - smaller(from.y, to.y) + margin;
+    if (rows_away(canvas, top, bottom) > 0) {
+        return;
+    }
+    int left = smaller(from.x, to.x) - margin;
+    int right = from.x + to.x - smaller(from.x, to.x) + margin;
+    int sine = draw_sin(tick.centidegrees);
+    int cosine = draw_cos(tick.centidegrees);
+    for (int y = top; y <= bottom; y++) {
+        for (int x = left; x <= right; x++) {
+            int dx = x - outer.cx;
+            int dy = y - outer.cy;
+            int along = (dx * sine - dy * cosine) >> TRIG_TO_PIXEL_SHIFT;
+            int aside = (dx * cosine + dy * sine) >> TRIG_TO_PIXEL_SHIFT;
+            int ends =
+                smaller(along - inner.radius * DRAW_PIXEL, outer.radius * DRAW_PIXEL - along);
+            int across = smaller(edge - magnitude(aside), DRAW_PIXEL);
+            int length = smaller(ends + HALF_PIXEL, DRAW_PIXEL);
+            if (across > 0 && length > 0) {
+                blend(canvas, (Point){x, y}, color, across * length / DRAW_PIXEL);
+            }
+        }
+    }
+}
+
+void draw_dot(Canvas *canvas, Point centre, int radius, Color color)
+{
+    int reach = radius / DRAW_PIXEL + 1;
+    for (int dy = -reach; dy <= reach; dy++) {
+        for (int dx = -reach; dx <= reach; dx++) {
+            int square = (dx * dx + dy * dy) * DRAW_PIXEL * DRAW_PIXEL;
+            int past = (square - radius * radius) / (2 * radius);
+            blend(canvas, (Point){centre.x + dx, centre.y + dy}, color, HALF_PIXEL - past);
+        }
+    }
+}
+
 void draw_pointer_down(Canvas *canvas, Point tip, int half_width, Color color)
 {
     int height = half_width + half_width / 3;
     for (int row = 0; row <= height; row++) {
-        int reach = row * half_width / height;
-        canvas_fill_rect(canvas, (Rect){tip.x - reach, tip.y - row, 2 * reach + 1, 1}, color);
+        int exact = row * half_width * DRAW_PIXEL / height;
+        int reach = exact / DRAW_PIXEL;
+        int y = tip.y - row;
+        canvas_fill_rect(canvas, (Rect){tip.x - reach, y, 2 * reach + 1, 1}, color);
+        blend(canvas, (Point){tip.x - reach - 1, y}, color, exact % DRAW_PIXEL);
+        blend(canvas, (Point){tip.x + reach + 1, y}, color, exact % DRAW_PIXEL);
     }
 }
 

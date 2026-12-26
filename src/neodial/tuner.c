@@ -26,7 +26,6 @@ enum {
     NOISE_FRAME_MS = 50,
     ARC_Y = 452,
     ARC_RADIUS = 168,
-    ARC_HALF = 4500,
     ARC_TICK = 375,
     ARC_TICKS_SHOWN = 4200,
     ARC_MAJOR_EVERY = 4,
@@ -323,7 +322,7 @@ static void draw_card(Canvas *canvas, const Station *station, uint32_t clarity, 
 static void draw_arc_ticks(Canvas *canvas, const Tuner *tuner, const Palette *palette)
 {
     DrawPolar outer = {CENTRE_X, ARC_Y, ARC_RADIUS};
-    draw_arc(canvas, outer, -ARC_HALF, ARC_HALF, palette->faint);
+    draw_ring(canvas, outer, DRAW_FINE, palette->faint);
     int32_t turned = (int32_t)((int64_t)tuner->shown * ARC_TICK / BAND_ONE);
     int32_t first = (-ARC_TICKS_SHOWN + turned) / ARC_TICK - 1;
     for (int32_t tick = first; tick <= first + 2 * ARC_TICKS_SHOWN / ARC_TICK + 2; tick++) {
@@ -332,9 +331,7 @@ static void draw_arc_ticks(Canvas *canvas, const Tuner *tuner, const Palette *pa
             continue;
         }
         int length = tick % ARC_MAJOR_EVERY == 0 ? 8 : 4;
-        DrawPolar inner = {CENTRE_X, ARC_Y, ARC_RADIUS - length};
-        draw_line(canvas, draw_polar_point(outer, angle), draw_polar_point(inner, angle),
-                  palette->mute);
+        draw_tick(canvas, outer, (DrawTick){angle, length, DRAW_FINE}, palette->mute);
     }
     canvas_fill_rect(canvas, (Rect){CENTRE_X - 1, 284, 2, 10}, palette->acc);
 }

@@ -68,6 +68,54 @@ static void draw_one_disc(Canvas *canvas, int halves)
     draw_disc(canvas, (Point){100, 97}, halves, 0xFFFF);
 }
 
+static void draw_one_ring(Canvas *canvas, int which)
+{
+    draw_ring(canvas, ARCS[which], DRAW_FINE, 0xFFFF);
+}
+
+static void draw_one_tick(Canvas *canvas, int angle)
+{
+    draw_tick(canvas, ARCS[0], (DrawTick){angle, 10, DRAW_FINE}, 0xFFFF);
+}
+
+static void smooth_shapes_join_up_between_strips(void)
+{
+    Canvas whole = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    for (int which = 0; which < 4; which++) {
+        canvas_clear(&whole, 0);
+        draw_one_ring(&whole, which);
+        compare_strips("ring", draw_one_ring, which);
+    }
+    for (int angle = -3000; angle <= 3000; angle += 75) {
+        canvas_clear(&whole, 0);
+        draw_one_tick(&whole, angle);
+        compare_strips("tick", draw_one_tick, angle);
+    }
+}
+
+static void a_ring_is_equally_heavy_all_along(void)
+{
+    static const Color GREEN = 0x3F;
+    Canvas whole = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    canvas_clear(&whole, 0);
+    draw_one_ring(&whole, 0);
+    for (int x = 0; x < WIDE; x++) {
+        int weight = 0;
+        for (int y = 0; y < TALL; y++) {
+            weight += (canvas_pixel_at(&whole, x, y) >> 5) & GREEN;
+        }
+        int slant = 63 * 206 / (206 - (x - 120) * (x - 120) / 412);
+        if (weight * 100 < slant * 105 || weight * 100 > slant * 150) {
+            printf("FAIL ring weighs %d of %d at %d\n", weight, slant, x);
+            failures++;
+        }
+        if (canvas_pixel_at(&whole, x, 100) != 0) {
+            printf("FAIL ring strays at %d\n", x);
+            failures++;
+        }
+    }
+}
+
 static const Point LINE_ENDS[] = {{10, 5}, {200, 300}, {200, 30}, {30, 200}, {9, 9}, {120, 9}};
 
 static void draw_one_line(Canvas *canvas, int which)
@@ -107,6 +155,8 @@ static void shapes_match_dot_by_dot_drawing_in_every_strip(void)
 int main(void)
 {
     shapes_match_dot_by_dot_drawing_in_every_strip();
+    smooth_shapes_join_up_between_strips();
+    a_ring_is_equally_heavy_all_along();
     check_color("none keeps the background", draw_fade(0x0000, 0xFFFF, 0), 0x0000);
     check_color("opaque takes the colour", draw_fade(0x0000, 0xFFFF, DRAW_OPAQUE), 0xFFFF);
     check_color("half mixes", draw_fade(0x0000, 0xFFFF, 128), color_blend(0x0000, 0xFFFF, 8));
