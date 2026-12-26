@@ -328,6 +328,13 @@ echo_add_unit_test(NAME test_updater_neo
 )
 target_compile_definitions(test_updater_neo PRIVATE ECHO_BOARD_NEO=1)
 
+echo_add_unit_test(NAME test_dac_volume_neo
+    SOURCES device/test_dac_volume_neo.c
+        ${PROJECT_SOURCE_DIR}/platform/device/logic/dac_sequence.c
+    PRIVATE_INCLUDES ${PROJECT_SOURCE_DIR}/platform/device/logic/include
+)
+target_compile_definitions(test_dac_volume_neo PRIVATE ECHO_BOARD_NEO=1)
+
 echo_add_unit_test(NAME test_emmc_layout
     SOURCES device/test_emmc_layout.c device/fake_disk.c
     LIBRARIES echo_device_logic

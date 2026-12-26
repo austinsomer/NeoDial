@@ -762,7 +762,9 @@ void hal_audio_resume(void)
         return;
     }
     if (transferring) {
+        dac_path_stop_transfer();
         dmac_resume();
+        dac_path_start_transfer();
         set_muted(false);
     }
     audio_engine_resume(&engine);

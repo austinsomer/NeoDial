@@ -63,6 +63,7 @@ enum {
     FRAME_CAPACITY = 8,
     FIFO_LEVEL_MASK = 0x3F,
     FIFO_FULL_LEVEL = 0x1E,
+    FIFO_START_LEVEL = 8,
     TONE_RATE_HZ = 44100,
     TONE_MCLK_HZ = 11288960,
     TONE_PERIOD_SAMPLES = 100,
@@ -72,6 +73,7 @@ enum {
     TONE_GAP_MS = 400,
     I2S_RESET_MS = 1,
     I2S_CLEAR_MS = 2,
+    I2S_LAST_FRAME_US = 150,
     ACODEC_SETTLE_MS = 5,
     FADE_STEP_US = 2000
 };
@@ -232,6 +234,14 @@ static void start_acodec(const uint8_t *row)
     set_bits(ACODEC_MUX_CONTROL, 1u << 2, 1u << 2);
 }
 
+static void clear_fifo(void)
+{
+    register_write(I2S_CLR, 1);
+    uint32_t start = hal_clock_milliseconds();
+    while (register_read(I2S_CLR) != 0 && hal_clock_milliseconds() - start < FIFO_TIMEOUT_MS) {
+    }
+}
+
 static void start_i2s(uint32_t divider, uint32_t format, uint32_t interrupts, bool transfer)
 {
     cru_reset(RESET_I2S1, true);
@@ -246,11 +256,8 @@ static void start_i2s(uint32_t divider, uint32_t format, uint32_t interrupts, bo
     cru_write(0x20, CRU_I2S_OUTPUT);
     cru_write(0x20, CRU_I2S_CLOCK);
     register_write(I2S_XFER, 0);
-    register_write(I2S_CLR, 1);
+    clear_fifo();
     board_delay_ms(I2S_CLEAR_MS);
-    uint32_t start = hal_clock_milliseconds();
-    while (register_read(I2S_CLR) != 0 && hal_clock_milliseconds() - start < I2C_TIMEOUT_MS) {
-    }
     register_write(I2S_TXCR, format);
     register_write(I2S_RXCR, format);
     register_write(I2S_CKR, i2s_clock_register(divider));
@@ -267,9 +274,14 @@ static void set_i2s_divider(uint32_t divider)
     register_write(I2S_XFER, 1);
 }
 
+static uint32_t fifo_level(void)
+{
+    return register_read(I2S_FIFOLR) & FIFO_LEVEL_MASK;
+}
+
 static bool fifo_full(void)
 {
-    return (register_read(I2S_FIFOLR) & FIFO_LEVEL_MASK) >= FIFO_FULL_LEVEL;
+    return fifo_level() >= FIFO_FULL_LEVEL;
 }
 
 static bool feed(int16_t left, int16_t right)
@@ -551,7 +563,12 @@ bool dac_path_take_underrun(void)
 
 void dac_path_start_transfer(void)
 {
+    dac_path_stop_transfer();
+    clear_fifo();
     register_write(I2S_DMACR, I2S_DMA_TX);
+    uint32_t start = hal_clock_milliseconds();
+    while (fifo_level() < FIFO_START_LEVEL && hal_clock_milliseconds() - start < FIFO_TIMEOUT_MS) {
+    }
     register_write(I2S_XFER, 1);
 }
 
@@ -559,4 +576,5 @@ void dac_path_stop_transfer(void)
 {
     register_write(I2S_XFER, 0);
     register_write(I2S_DMACR, 0);
+    board_delay_us(I2S_LAST_FRAME_US);
 }

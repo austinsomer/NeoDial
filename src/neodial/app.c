@@ -2526,14 +2526,9 @@ static void show_scan_progress(uint32_t files, uint32_t tracks)
     hal_system_keep_alive();
 }
 
-static void show_cover_progress(uint32_t done, uint32_t total)
-{
-    (void)done;
-    (void)total;
-    hal_system_keep_alive();
-}
+static const char *album_step;
 
-static void draw_reading_colors(void *context, Canvas *canvas)
+static void draw_album_step(void *context, Canvas *canvas)
 {
     (void)context;
     char count[32];
@@ -2542,15 +2537,26 @@ static void draw_reading_colors(void *context, Canvas *canvas)
     string_builder_append(&builder, " OF ");
     string_builder_append_unsigned(&builder, app.colors_total);
     string_builder_append(&builder, " ALBUMS");
-    chrome_progress(canvas, app.palette, "Reading cover colours", count);
+    chrome_progress(canvas, app.palette, album_step, count);
+}
+
+static void show_album_step(const char *title, uint32_t done, uint32_t total)
+{
+    album_step = title;
+    app.colors_done = done;
+    app.colors_total = total;
+    render_with((FrameDrawer){.draw = draw_album_step, .context = NULL});
+    hal_system_keep_alive();
+}
+
+static void show_cover_progress(uint32_t done, uint32_t total)
+{
+    show_album_step("Finding covers", done, total);
 }
 
 static void show_color_progress(uint32_t done, uint32_t total)
 {
-    app.colors_done = done;
-    app.colors_total = total;
-    render_with((FrameDrawer){.draw = draw_reading_colors, .context = NULL});
-    hal_system_keep_alive();
+    show_album_step("Reading cover colours", done, total);
 }
 
 static void ensure_colors(void)
