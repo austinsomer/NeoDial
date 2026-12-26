@@ -102,7 +102,8 @@ static void shelf_readout(const Readout *readout)
     StringBuilder builder = string_builder_make(heading, sizeof heading);
     string_builder_append(&builder, "SHELF \xC2\xB7 ");
     string_builder_append_unsigned(&builder, shelf->albums);
-    string_builder_append(&builder, " ALBUMS \xC2\xB7 A\xE2\x80\x93Z");
+    string_builder_append(&builder, shelf->albums == 1 ? " ALBUM" : " ALBUMS");
+    string_builder_append(&builder, " \xC2\xB7 A\xE2\x80\x93Z");
     label(readout, heading);
     if (shelf->albums == 0) {
         DrawText empty = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->mute};
@@ -257,16 +258,6 @@ static void podcasts_readout(const Readout *readout)
     spoken_text(readout, podcasts, 76);
 }
 
-static void plain_readout(const Readout *readout, HomeSource source)
-{
-    char heading[24];
-    StringBuilder builder = string_builder_make(heading, sizeof heading);
-    chrome_append_upper(&builder, home_source_name(source));
-    label(readout, heading);
-    DrawText note = {.font = &FONT_NEODIAL_REGULAR_12, .color = readout->view->palette->mute};
-    text(readout, note, (Point){16, 90}, "Coming in a later update");
-}
-
 static void draw_readout(const Readout *readout, HomeSource source)
 {
     switch (source) {
@@ -292,7 +283,6 @@ static void draw_readout(const Readout *readout, HomeSource source)
         podcasts_readout(readout);
         return;
     case HOME_SOURCE_COUNT:
-        plain_readout(readout, source);
         return;
     }
 }

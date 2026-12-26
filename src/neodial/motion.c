@@ -19,6 +19,12 @@ uint32_t motion_ease_fraction(uint32_t elapsed_ms, bool reduced)
     return (uint32_t)(one - remaining);
 }
 
+uint32_t motion_glide_fraction(uint32_t fraction)
+{
+    uint32_t remaining = MOTION_FRACTION_ONE - fraction;
+    return MOTION_FRACTION_ONE - (uint32_t)((uint64_t)remaining * remaining / MOTION_FRACTION_ONE);
+}
+
 int32_t motion_approach(int32_t position, int32_t target, uint32_t fraction)
 {
     int64_t moved = (int64_t)(target - position) * fraction / MOTION_FRACTION_ONE;

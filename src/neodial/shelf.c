@@ -77,7 +77,7 @@ void shelf_open(Shelf *shelf, const Library *library, const AlbumColors *colors,
 {
     shelf->query = browse_root_query(BROWSE_ALBUMS);
     pointer_list_init(&shelf->list, (int)catalog_count(library, shelf->query), selected);
-    shelf->window_first = -SHELF_WINDOW;
+    shelf->window_first = POINTER_LIST_NO_WINDOW;
     shelf->letters_until_ms = 0;
     shelf->opening = false;
     shelf_prepare(shelf, library, colors);
@@ -114,8 +114,10 @@ void shelf_prepare(Shelf *shelf, const Library *library, const AlbumColors *colo
     if (first == shelf->window_first) {
         return;
     }
+    SlotSpan missing = pointer_list_shift(shelf->spines, sizeof shelf->spines[0], SHELF_WINDOW,
+                                          first - shelf->window_first);
     shelf->window_first = first;
-    for (int slot = 0; slot < SHELF_WINDOW; slot++) {
+    for (int slot = missing.first; slot < missing.end; slot++) {
         ShelfSpine *spine = &shelf->spines[slot];
         uint16_t album = 0;
         int position = first + slot;
@@ -155,7 +157,7 @@ bool shelf_settled(const Shelf *shelf)
 
 void shelf_begin_open(Shelf *shelf, uint32_t now_ms)
 {
-    shelf->list.position = shelf->list.selected * MOTION_ONE;
+    pointer_list_place(&shelf->list, shelf->list.selected * MOTION_ONE);
     shelf->letters_until_ms = 0;
     shelf->opening = true;
     shelf->opening_since_ms = now_ms;

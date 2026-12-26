@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "core/wall_clock.h"
 #include "engine/player.h"
 #include "radio/schedule.h"
 #include "radio/stations.h"
@@ -33,7 +34,7 @@ typedef struct StationPlayer {
     RadioClock queued_at;
 } StationPlayer;
 
-RadioClock radio_clock_now(uint32_t uptime_ms);
+RadioClock radio_clock_now(const WallClock *clock, uint32_t now_ms);
 RadioClock radio_clock_after(RadioClock clock, uint32_t ms);
 bool station_cursor_at(StationCursor *cursor, const Library *library, const Stations *stations,
                        int station, RadioClock clock, SchedulePlace *place);

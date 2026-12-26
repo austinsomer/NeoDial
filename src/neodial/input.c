@@ -95,16 +95,29 @@ void input_update(Input *input, uint32_t now_ms)
     }
 }
 
+static InputAction turn_of(Input *input, int direction, uint32_t time_ms)
+{
+    bool fast = wheel_speed_click(&input->wheel, time_ms);
+    if (!fast || direction != input->spin_direction) {
+        input->spin_clicks = 0;
+    } else if (input->spin_clicks < INPUT_SPIN_CLICKS) {
+        input->spin_clicks++;
+    }
+    input->spin_direction = direction;
+    return (InputAction){.kind = INPUT_TURN,
+                         .direction = direction,
+                         .fast = fast,
+                         .spinning = input->spin_clicks >= INPUT_SPIN_CLICKS,
+                         .time_ms = time_ms};
+}
+
 static bool action_of(Input *input, KeyEvent event, uint32_t time_ms, InputAction *action)
 {
     bool held = event.gesture == KEY_GESTURE_LONG_PRESS;
     switch (event.key) {
     case KEY_WHEEL_UP:
     case KEY_WHEEL_DOWN:
-        *action = (InputAction){.kind = INPUT_TURN,
-                                .direction = event.key == KEY_WHEEL_DOWN ? 1 : -1,
-                                .fast = wheel_speed_click(&input->wheel, time_ms),
-                                .time_ms = time_ms};
+        *action = turn_of(input, event.key == KEY_WHEEL_DOWN ? 1 : -1, time_ms);
         return true;
     case KEY_PLAY:
         *action = (InputAction){.kind = held ? INPUT_HOME : INPUT_OK, .time_ms = time_ms};

@@ -27,6 +27,7 @@ void row_list_open(RowList *screen, int count, int selected, bool compact)
 {
     pointer_list_init(&screen->list, count, selected);
     screen->compact = compact;
+    screen->steady = false;
     screen->stale = true;
 }
 
@@ -46,9 +47,14 @@ void row_list_prepare(RowList *screen, ListRowSource source, void *context)
     if (first == screen->window_first && !screen->stale) {
         return;
     }
+    SlotSpan missing = {0, ROW_LIST_WINDOW};
+    if (screen->steady && !screen->stale) {
+        missing = pointer_list_shift(screen->rows, sizeof screen->rows[0], ROW_LIST_WINDOW,
+                                     first - screen->window_first);
+    }
     screen->window_first = first;
     screen->stale = false;
-    for (int slot = 0; slot < ROW_LIST_WINDOW; slot++) {
+    for (int slot = missing.first; slot < missing.end; slot++) {
         ListRow *row = &screen->rows[slot];
         int index = first + slot;
         *row = (ListRow){.valid = false};

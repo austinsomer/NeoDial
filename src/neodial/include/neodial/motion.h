@@ -18,6 +18,7 @@ typedef struct Slide {
 } Slide;
 
 uint32_t motion_ease_fraction(uint32_t elapsed_ms, bool reduced);
+uint32_t motion_glide_fraction(uint32_t fraction);
 int32_t motion_approach(int32_t position, int32_t target, uint32_t fraction);
 void slide_start(Slide *slide, int direction, uint32_t now_ms, bool reduced);
 int slide_offset(Slide *slide, int width, uint32_t now_ms);

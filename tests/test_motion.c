@@ -19,6 +19,13 @@ static void reduced_motion_jumps_straight_there(void)
     CHECK_EQUAL(2000, motion_approach(0, 2000, motion_ease_fraction(1, true)));
 }
 
+static void a_glide_goes_as_far_as_two_eases(void)
+{
+    CHECK_EQUAL(0, motion_glide_fraction(0));
+    CHECK_EQUAL(MOTION_FRACTION_ONE * 3 / 4, motion_glide_fraction(MOTION_FRACTION_ONE / 2));
+    CHECK_EQUAL(MOTION_FRACTION_ONE, motion_glide_fraction(MOTION_FRACTION_ONE));
+}
+
 static void a_position_snaps_when_close(void)
 {
     CHECK_EQUAL(1000, motion_approach(999, 1000, 100));
@@ -56,7 +63,7 @@ static void reduced_motion_has_no_slide(void)
 int main(void)
 {
     CHECK_RUN(a_16_ms_frame_moves_about_a_fifth_of_the_way, a_long_pause_moves_most_of_the_way,
-              reduced_motion_jumps_straight_there, a_position_snaps_when_close,
-              approaching_never_overshoots, a_slide_starts_a_screen_away_and_ends_at_zero,
-              reduced_motion_has_no_slide);
+              reduced_motion_jumps_straight_there, a_glide_goes_as_far_as_two_eases,
+              a_position_snaps_when_close, approaching_never_overshoots,
+              a_slide_starts_a_screen_away_and_ends_at_zero, reduced_motion_has_no_slide);
 }

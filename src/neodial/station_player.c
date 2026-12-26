@@ -1,36 +1,22 @@
 #include "neodial/station_player.h"
 
-#include "hal/time.h"
 #include "library/library_browse.h"
 #include "radio/station_file.h"
 
 enum {
-    MINUTE_SECONDS = 60,
-    HOUR_SECONDS = 3600,
+    DAY_SECONDS = 86400,
     SECOND_MS = 1000
 };
 
-static uint32_t days_since_1970(uint32_t year, uint32_t month, uint32_t day)
+RadioClock radio_clock_now(const WallClock *clock, uint32_t now_ms)
 {
-    uint32_t shifted = month <= 2 ? year - 1 : year;
-    uint32_t era = shifted / 400;
-    uint32_t of_era = shifted - era * 400;
-    uint32_t of_year = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
-    uint32_t of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    return era * 146097 + of_cycle - 719468;
-}
-
-RadioClock radio_clock_now(uint32_t uptime_ms)
-{
-    HalTime time;
-    if (!hal_time_read(&time) || !time.valid || time.year < 1970 || time.month == 0 ||
-        time.day == 0) {
-        return (RadioClock){.day = 0, .ms = uptime_ms % SCHEDULE_DAY_MS};
+    if (!clock->known) {
+        return (RadioClock){.day = 0, .ms = now_ms % SCHEDULE_DAY_MS};
     }
-    uint32_t seconds =
-        (uint32_t)time.hour * HOUR_SECONDS + (uint32_t)time.minute * MINUTE_SECONDS + time.second;
-    return (RadioClock){.day = days_since_1970(time.year, time.month, time.day),
-                        .ms = seconds * SECOND_MS + uptime_ms % SECOND_MS};
+    uint32_t seconds = wall_clock_local(clock, now_ms);
+    return (RadioClock){.day = seconds / DAY_SECONDS,
+                        .ms = seconds % DAY_SECONDS * SECOND_MS +
+                              (now_ms - clock->anchor_ms) % SECOND_MS};
 }
 
 RadioClock radio_clock_after(RadioClock clock, uint32_t ms)

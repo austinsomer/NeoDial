@@ -56,7 +56,7 @@ static void open_query(TrackList *list, const Library *library, BrowseQuery quer
     list->query = query;
     list->tracks = (int)catalog_count(library, query);
     pointer_list_init(&list->list, list->tracks + BACK_ROWS, list->tracks > 0 ? BACK_ROWS : 0);
-    list->window_first = -TRACKLIST_WINDOW;
+    list->window_first = POINTER_LIST_NO_WINDOW;
     summarise(list, library);
     tracklist_prepare(list, library);
 }
@@ -84,8 +84,10 @@ void tracklist_prepare(TrackList *list, const Library *library)
     if (first == list->window_first) {
         return;
     }
+    SlotSpan missing = pointer_list_shift(list->rows, sizeof list->rows[0], TRACKLIST_WINDOW,
+                                          first - list->window_first);
     list->window_first = first;
-    for (int slot = 0; slot < TRACKLIST_WINDOW; slot++) {
+    for (int slot = missing.first; slot < missing.end; slot++) {
         TrackRow *row = &list->rows[slot];
         uint16_t track = 0;
         int position = first + slot - BACK_ROWS;

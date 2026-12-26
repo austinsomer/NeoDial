@@ -84,6 +84,7 @@ enum {
     VOLUME_FAST_STEPS = 3,
     WINDOW_STALE = -1000,
     STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
+    MOVING_LISTS = 14,
     NO_ALBUM = -1
 };
 
@@ -107,8 +108,7 @@ typedef enum ScreenKind {
     SCREEN_BLUETOOTH_DEVICE,
     SCREEN_CLOCK,
     SCREEN_THEMES,
-    SCREEN_LOCK,
-    SCREEN_SOURCE
+    SCREEN_LOCK
 } ScreenKind;
 
 typedef struct ToastNote {
@@ -147,6 +147,7 @@ typedef struct NeoDialApp {
     LibraryMenu library_menu;
     RowList library_rows[2];
     int library_shown[2];
+    int library_track;
     char library_letter;
     uint32_t library_letter_until_ms;
     TrackList tracks;
@@ -391,21 +392,16 @@ static void refresh_library_totals(void)
     app.view.library = library_menu_totals(library());
 }
 
-static bool chip_time(WallCivil *civil)
+static bool time_now(WallCivil *civil)
 {
-    HalTime time;
     *civil = (WallCivil){.year = CLOCK_SETUP_UNSET_YEAR, .month = 1, .day = 1};
-    if (!hal_time_read(&time) || !time.valid) {
-        return false;
-    }
-    *civil = (WallCivil){time.year, time.month, time.day, time.hour, time.minute, time.second};
-    return true;
+    return clock_store_now(&app.clock, hal_clock_milliseconds(), civil);
 }
 
 static void refresh_clock_and_battery(void)
 {
     WallCivil civil;
-    bool set = chip_time(&civil);
+    bool set = time_now(&civil);
     bool twelve_hour = app.prefs.twelve_hour;
     StringBuilder clock = string_builder_make(app.view.clock, sizeof app.view.clock);
     if (set) {
@@ -477,9 +473,9 @@ static ScreenKind screen_of(HomeSource source)
     case HOME_SETTINGS:
         return SCREEN_SETTINGS;
     case HOME_SOURCE_COUNT:
-        return SCREEN_SOURCE;
+        break;
     }
-    return SCREEN_SOURCE;
+    return SCREEN_HOME;
 }
 
 static int band_index_of(int station)
@@ -530,16 +526,28 @@ static void time_shift(void)
     }
 }
 
+static RadioClock radio_time(void)
+{
+    return radio_clock_now(&app.clock.clock, hal_clock_milliseconds());
+}
+
 static void tune_in(int band_index)
 {
     app.tuner.locked = band_index;
     if (!station_player_tune(&app.radio, &app.player, &app.stations, app.band[band_index],
-                             radio_clock_now(app.now_ms))) {
+                             radio_time())) {
         show_toast("Can't play this station");
         return;
     }
     radio_context();
     app.around_track = -1;
+}
+
+static void play_if_paused(void)
+{
+    if (playback().state == PLAYER_PAUSED) {
+        player_toggle_pause(&app.player);
+    }
 }
 
 static void radio_ok(void)
@@ -555,9 +563,7 @@ static void radio_ok(void)
         tune_in(station);
     }
     if (app.radio.active) {
-        if (playback().state == PLAYER_PAUSED) {
-            player_toggle_pause(&app.player);
-        }
+        play_if_paused();
         open_now_playing();
     }
 }
@@ -629,8 +635,8 @@ static Setup setup_context(void)
 
 static int current_hour(void)
 {
-    HalTime time;
-    return hal_time_read(&time) && time.valid ? time.hour : -1;
+    WallCivil civil;
+    return time_now(&civil) ? civil.hour : -1;
 }
 
 static void apply_look(void)
@@ -724,7 +730,7 @@ static void bluetooth_device_ok(void)
 static void load_clock_setup(void)
 {
     WallCivil civil;
-    (void)chip_time(&civil);
+    (void)time_now(&civil);
     clock_setup_load(&app.clock_setup, &civil);
     app.clock_setup.twelve_hour = app.prefs.twelve_hour;
 }
@@ -742,7 +748,7 @@ static void clock_ok(void)
     if (!setup->editing) {
         int value = setup->values[setup->field];
         WallCivil civil;
-        (void)chip_time(&civil);
+        (void)time_now(&civil);
         clock_setup_load(setup, &civil);
         setup->values[setup->field] = value;
         clock_setup_turn(setup, 0);
@@ -753,8 +759,9 @@ static void clock_ok(void)
         Settings *settings = &app.settings.settings;
         if (!clock_store_set(&app.clock, settings, &civil, settings->options[OPTION_TIME_ZONE],
                              app.now_ms)) {
-            show_toast("Can't set the clock");
+            show_toast("Set until you turn it off");
         }
+        app.song.valid = false;
         refresh_clock_and_battery();
         if (app.clock_list.list.selected < CLOCK_SETUP_ROWS - 1) {
             row_list_turn(&app.clock_list, 1);
@@ -1015,6 +1022,7 @@ static void show_library_level(int level)
     int buffer = level % 2;
     const LibraryLevel *shown = &app.library_menu.levels[level];
     row_list_open(&app.library_rows[buffer], shown->count, shown->selected, false);
+    app.library_rows[buffer].steady = true;
     app.library_shown[buffer] = level;
 }
 
@@ -1025,8 +1033,19 @@ static const LibraryLevel *library_level_of(ScreenKind screen)
 
 static bool library_row(void *context, int index, ListRow *row)
 {
+    return library_menu_row(context, library(), index, app.library_track, row);
+}
+
+static void prepare_library(int buffer)
+{
     int playing = has_track() ? (int)playback().track : LIBRARY_MENU_NO_TRACK;
-    return library_menu_row(context, library(), index, playing, row);
+    if (playing != app.library_track) {
+        app.library_track = playing;
+        row_list_refresh(&app.library_rows[0]);
+        row_list_refresh(&app.library_rows[1]);
+    }
+    row_list_prepare(&app.library_rows[buffer], library_row,
+                     &app.library_menu.levels[app.library_shown[buffer]]);
 }
 
 static void play_from_library(LibraryPick pick)
@@ -1078,7 +1097,7 @@ static void library_turn(InputAction action)
 {
     PointerList *list = &app.library_rows[library_buffer(top())].list;
     const LibraryLevel *level = library_level_of(top());
-    if (!action.fast) {
+    if (!action.spinning) {
         pointer_list_turn(list, action.direction);
         return;
     }
@@ -1090,7 +1109,7 @@ static void library_turn(InputAction action)
     int moved = target - list->selected;
     pointer_list_turn(list, moved);
     if (moved > 1 || moved < -1) {
-        list->position = (target - (moved > 0 ? 1 : -1)) * MOTION_ONE;
+        pointer_list_place(list, (target - (moved > 0 ? 1 : -1)) * MOTION_ONE);
     }
     app.library_letter = library_menu_letter(level, library(), target);
     app.library_letter_until_ms = app.now_ms + LIBRARY_LETTER_MS;
@@ -1123,9 +1142,7 @@ static void open_source(HomeSource source)
         }
         row_list_open(&app.shows_list, (int)app.shows.count, 0, false);
     } else if (screen == SCREEN_NOW_PLAYING) {
-        if (playback().state == PLAYER_PAUSED) {
-            player_toggle_pause(&app.player);
-        }
+        play_if_paused();
         open_now_playing();
         return;
     }
@@ -1209,13 +1226,6 @@ static DialContext dial_context(void)
                          .mode = dial_mode_of(status.shuffle, status.repeat),
                          .earlier = app.queue_earlier,
                          .later = app.queue_later};
-}
-
-static void play_if_paused(void)
-{
-    if (playback().state == PLAYER_PAUSED) {
-        player_toggle_pause(&app.player);
-    }
 }
 
 static void play_ahead(int index)
@@ -1600,7 +1610,7 @@ static void turn(InputAction action)
         home_turn(&app.home, action.direction, action.time_ms);
         return;
     case SCREEN_SHELF:
-        shelf_turn(&app.shelf, action.direction, action.fast, app.now_ms);
+        shelf_turn(&app.shelf, action.direction, action.spinning, app.now_ms);
         app.shelf_position = app.shelf.list.selected;
         return;
     case SCREEN_LIBRARY_EVEN:
@@ -1663,7 +1673,6 @@ static void turn(InputAction action)
     case SCREEN_LOCK:
         unlock();
         return;
-    case SCREEN_SOURCE:
         return;
     }
 }
@@ -1729,7 +1738,6 @@ static void press_ok(void)
     case SCREEN_LOCK:
         player_toggle_pause(&app.player);
         return;
-    case SCREEN_SOURCE:
         return;
     }
 }
@@ -1786,14 +1794,6 @@ static void read_input(void)
             act_in_the_dark(action);
         }
     }
-}
-
-static void draw_placeholder(Canvas *canvas)
-{
-    char label[32];
-    StringBuilder builder = string_builder_make(label, sizeof label);
-    chrome_append_upper(&builder, home_source_name(app.opened));
-    chrome_placeholder(canvas, app.palette, label, app.view.battery_percent);
 }
 
 static NowPlayingLook now_playing_look(void)
@@ -1921,7 +1921,6 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
         shelf_draw(canvas, &app.shelf, look);
         return;
     }
-
     case SCREEN_TRACKS:
         tracklist_draw(canvas, &app.tracks,
                        (TrackListLook){app.palette, app.tracks_art, app.view.battery_percent,
@@ -1956,9 +1955,6 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
         return;
     case SCREEN_LOCK:
         draw_lock(canvas);
-        return;
-    case SCREEN_SOURCE:
-        draw_placeholder(canvas);
         return;
     }
 }
@@ -2086,20 +2082,25 @@ static void render(void)
     render_with((FrameDrawer){.draw = draw_frame, .context = NULL});
 }
 
-static bool animating(void)
+static PointerList *moving_list(int index)
 {
-    int32_t rest =
-        home_index_of(&app.home, app.home.selected) * MOTION_ONE + app.home.nudge * HOME_NUDGE;
-    const PointerList *lists[] = {
+    static PointerList *const LISTS[MOVING_LISTS] = {
         &app.library_rows[0].list, &app.library_rows[1].list, &app.tracks.list,
         &app.settings_list.list,   &app.editor.list.list,     &app.editor.menu.list,
         &app.editor.pick.list,     &app.books_list.list,      &app.shows_list.list,
         &app.episodes_list.list,   &app.bt_list.list,         &app.bt_device_list.list,
         &app.clock_list.list,      &app.themes_list.list};
+    return LISTS[index];
+}
+
+static bool animating(void)
+{
+    int32_t rest =
+        home_index_of(&app.home, app.home.selected) * MOTION_ONE + app.home.nudge * HOME_NUDGE;
     bool lists_moving = false;
-    for (size_t index = 0; index < sizeof lists / sizeof lists[0]; index++) {
-        lists_moving =
-            lists_moving || lists[index]->position != lists[index]->selected * MOTION_ONE;
+    for (int index = 0; index < MOVING_LISTS; index++) {
+        const PointerList *list = moving_list(index);
+        lists_moving = lists_moving || list->position != list->selected * MOTION_ONE;
     }
     return app.intro || app.slide.active || app.home.position != rest || lists_moving ||
            shelf_animating(&app.shelf, app.now_ms) ||
@@ -2289,7 +2290,7 @@ static void refresh_song(int band_index)
     CatalogTrack track;
     song->station = band_index;
     song->valid = station_cursor_at(&app.preview, library(), &app.stations, app.band[band_index],
-                                    radio_clock_now(app.now_ms), &place) &&
+                                    radio_time(), &place) &&
                   catalog_track(library(), place.song.track, &track);
     if (!song->valid) {
         return;
@@ -2387,12 +2388,9 @@ static void prepare_screen(ScreenKind screen)
         prepare_shelf();
         return;
     case SCREEN_LIBRARY_EVEN:
-    case SCREEN_LIBRARY_ODD: {
-        int buffer = library_buffer(screen);
-        row_list_prepare(&app.library_rows[buffer], library_row,
-                         &app.library_menu.levels[app.library_shown[buffer]]);
+    case SCREEN_LIBRARY_ODD:
+        prepare_library(library_buffer(screen));
         return;
-    }
     case SCREEN_TRACKS:
         tracklist_prepare(&app.tracks, library());
         app.tracks_art = full_art(app.tracks.cover_album);
@@ -2449,7 +2447,6 @@ static void prepare_screen(ScreenKind screen)
     case SCREEN_THEMES:
         row_list_prepare(&app.themes_list, theme_row, NULL);
         return;
-    case SCREEN_SOURCE:
         return;
     }
 }
@@ -2466,23 +2463,12 @@ static void update_screens(uint32_t fraction)
             shelf_end_open(&app.shelf);
         }
     }
-    pointer_list_update(&app.library_rows[0].list, fraction);
-    pointer_list_update(&app.library_rows[1].list, fraction);
-    pointer_list_update(&app.tracks.list, fraction);
+    for (int index = 0; index < MOVING_LISTS; index++) {
+        pointer_list_update(moving_list(index), fraction);
+    }
     DialContext context = dial_context();
     act_on_dial(dial_update(&app.now_playing.dial, &context, fraction));
     tuner_update(&app.tuner, app.now_ms, fraction);
-    pointer_list_update(&app.settings_list.list, fraction);
-    pointer_list_update(&app.editor.list.list, fraction);
-    pointer_list_update(&app.editor.menu.list, fraction);
-    pointer_list_update(&app.editor.pick.list, fraction);
-    pointer_list_update(&app.books_list.list, fraction);
-    pointer_list_update(&app.shows_list.list, fraction);
-    pointer_list_update(&app.episodes_list.list, fraction);
-    pointer_list_update(&app.bt_list.list, fraction);
-    pointer_list_update(&app.bt_device_list.list, fraction);
-    pointer_list_update(&app.clock_list.list, fraction);
-    pointer_list_update(&app.themes_list.list, fraction);
 }
 
 static void follow_awake(void)
@@ -2594,9 +2580,7 @@ static void show_station_progress(uint32_t done, uint32_t total)
 static uint32_t today(void)
 {
     WallCivil civil;
-    return clock_store_now(&app.clock, hal_clock_milliseconds(), &civil)
-               ? wall_clock_days_from_civil(civil.year, civil.month, civil.day)
-               : 0;
+    return time_now(&civil) ? wall_clock_days_from_civil(civil.year, civil.month, civil.day) : 0;
 }
 
 static void build_stations(void)
@@ -2671,6 +2655,10 @@ static void rescan_library(void)
     }
     if (!run_start_up()) {
         show_toast("Start-up code missing");
+    } else if (outcome.result == SCAN_NO_ROOM) {
+        show_toast("Card is full");
+    } else if (outcome.result != SCAN_OK) {
+        show_toast("Library update failed");
     }
 }
 

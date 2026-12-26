@@ -1,6 +1,7 @@
 #include "radio/station_file.h"
 
 #include "core/hash.h"
+#include "core/resident.h"
 #include "library/library_browse.h"
 
 enum {
@@ -226,7 +227,7 @@ void station_lineup_encode(const Stations *stations, uint8_t *bytes)
     put_le32(bytes + LINEUP_CHECKED_BYTES, hash_update(HASH_START, bytes, LINEUP_CHECKED_BYTES));
 }
 
-bool station_lineup_decode(const uint8_t *bytes, Stations *stations)
+ECHO_STARTUP_CODE bool station_lineup_decode(const uint8_t *bytes, Stations *stations)
 {
     *stations = (Stations){.count = 0};
     uint32_t count = le32(bytes + 8);
@@ -278,8 +279,9 @@ static bool lineup_load(Stations *stations)
     return read && station_lineup_decode(lineup_bytes, stations);
 }
 
-bool station_file_build(const Library *library, Stations *stations, StationTotals *totals,
-                        const StationFactsSource *facts, StationFileProgress progress)
+ECHO_STARTUP_CODE bool station_file_build(const Library *library, Stations *stations,
+                                          StationTotals *totals, const StationFactsSource *facts,
+                                          StationFileProgress progress)
 {
     static Stations saved;
     StationExtras extras = facts != NULL ? facts->extras : (StationExtras){0};
@@ -340,7 +342,7 @@ static bool read_record(HalFile file, int index, uint8_t *record)
                          record, STATION_FILE_RECORD_BYTES);
 }
 
-bool station_file_load(const Library *library, Stations *stations)
+ECHO_STARTUP_CODE bool station_file_load(const Library *library, Stations *stations)
 {
     HalFile file;
     uint32_t count = 0;

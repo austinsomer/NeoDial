@@ -36,6 +36,7 @@ typedef struct Home {
     uint32_t last_click_ms;
     uint32_t readout_since_ms;
     int32_t position;
+    int32_t lead;
 } Home;
 
 HomeSources home_sources(bool playing, bool books, bool podcasts);

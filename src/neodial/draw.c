@@ -6,6 +6,7 @@
 #include "ui/label.h"
 
 enum {
+    OVERHANG = 8,
     TRIG_ONE = 32767,
     TRIG_STEP = 50,
     TRIG_ENTRIES = 9000 / TRIG_STEP + 1,
@@ -82,8 +83,17 @@ static int start_x(const Font *font, DrawText style, Point baseline, const char 
     return style.align == DRAW_RIGHT ? baseline.x - width : baseline.x;
 }
 
+static bool misses(const Canvas *canvas, const Font *font, int baseline)
+{
+    return baseline - font->ascent - OVERHANG >= canvas->clip.y + canvas->clip.height ||
+           baseline + font->descent + OVERHANG <= canvas->clip.y;
+}
+
 void draw_text(Canvas *canvas, DrawText style, Point baseline, const char *text)
 {
+    if (misses(canvas, style.font, baseline.y)) {
+        return;
+    }
     TextStyle text_style = {.font = style.font, .color = style.color};
     Point pen = {start_x(style.font, style, baseline, text), baseline.y};
     if (style.max_width <= 0) {

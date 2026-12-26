@@ -60,12 +60,24 @@ int32_t home_distance(const Home *home, int32_t from, int32_t to)
     return away;
 }
 
+static void place(Home *home, int32_t position)
+{
+    home->position = position;
+    home->lead = position;
+}
+
+static int32_t toward(const Home *home, int32_t from, int32_t to, uint32_t fraction)
+{
+    int32_t moved = motion_approach(from, from + home_distance(home, from, to), fraction);
+    return to - home_distance(home, moved, to);
+}
+
 void home_init(Home *home, HomeSources sources, HomeSource selected, uint32_t now_ms)
 {
     *home = (Home){.sources = sources, .readout_since_ms = now_ms};
     home->selected = nearest_shown(home, selected);
     home->readout = home->selected;
-    home->position = resting_position(home);
+    place(home, resting_position(home));
 }
 
 void home_set_sources(Home *home, HomeSources sources)
@@ -75,7 +87,7 @@ void home_set_sources(Home *home, HomeSources sources)
     home->sources = sources;
     home->selected = nearest_shown(home, home->selected);
     home->readout = nearest_shown(home, home->readout);
-    home->position = home_index_of(home, home->selected) * MOTION_ONE + offset;
+    place(home, home_index_of(home, home->selected) * MOTION_ONE + offset);
 }
 
 void home_point_at(Home *home, HomeSource source, uint32_t now_ms)
@@ -84,7 +96,7 @@ void home_point_at(Home *home, HomeSource source, uint32_t now_ms)
     home->readout = home->selected;
     home->readout_since_ms = now_ms;
     home->nudge = 0;
-    home->position = resting_position(home);
+    place(home, resting_position(home));
 }
 
 static void move_selection(Home *home, int direction)
@@ -112,9 +124,9 @@ void home_update(Home *home, uint32_t now_ms, uint32_t fraction)
         home->readout = home->selected;
         home->readout_since_ms = now_ms;
     }
-    int32_t target = home->position + home_distance(home, home->position, resting_position(home));
-    int32_t moved = motion_approach(home->position, target, fraction);
-    home->position = resting_position(home) - home_distance(home, moved, resting_position(home));
+    uint32_t glide = motion_glide_fraction(fraction);
+    home->lead = toward(home, home->lead, resting_position(home), glide);
+    home->position = toward(home, home->position, home->lead, glide);
 }
 
 uint8_t home_readout_alpha(const Home *home, uint32_t now_ms)

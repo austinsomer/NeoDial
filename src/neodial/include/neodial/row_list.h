@@ -29,6 +29,7 @@ typedef struct RowList {
     PointerList list;
     bool compact;
     bool stale;
+    bool steady;
     int window_first;
     ListRow rows[ROW_LIST_WINDOW];
 } RowList;

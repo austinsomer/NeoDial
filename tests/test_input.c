@@ -63,6 +63,43 @@ static void the_fifth_click_within_350_ms_is_fast(void)
     CHECK(next(&input).fast);
 }
 
+static int clicks_until_spinning(uint32_t gap_ms)
+{
+    Input input = fresh();
+    for (int index = 1; index <= 40; index++) {
+        click(&input, KEY_WHEEL_DOWN, 1000 + (uint32_t)index * gap_ms);
+        if (next(&input).spinning) {
+            return index;
+        }
+    }
+    return 0;
+}
+
+static void a_long_quick_spin_counts_as_spinning(void)
+{
+    CHECK_EQUAL(4 + INPUT_SPIN_CLICKS, clicks_until_spinning(60));
+    CHECK_EQUAL(0, clicks_until_spinning(100));
+}
+
+static void turning_back_or_slowing_down_ends_a_spin(void)
+{
+    Input input = fresh();
+    uint32_t time_ms = 1000;
+    bool spinning = false;
+    for (int index = 0; index < 20; index++) {
+        time_ms += 60;
+        click(&input, KEY_WHEEL_DOWN, time_ms);
+        spinning = next(&input).spinning;
+    }
+    CHECK(spinning);
+    click(&input, KEY_WHEEL_UP, time_ms + 60);
+    InputAction back = next(&input);
+    CHECK(back.fast);
+    CHECK(!back.spinning);
+    click(&input, KEY_WHEEL_UP, time_ms + 1000);
+    CHECK(!next(&input).spinning);
+}
+
 static void ok_released_before_450_ms_is_a_tap(void)
 {
     Input input = fresh();
@@ -140,6 +177,7 @@ static void power_tap_and_hold_are_told_apart(void)
 int main(void)
 {
     CHECK_RUN(a_wheel_click_turns_one_step_its_way, the_fifth_click_within_350_ms_is_fast,
+              a_long_quick_spin_counts_as_spinning, turning_back_or_slowing_down_ends_a_spin,
               ok_released_before_450_ms_is_a_tap, ok_held_450_ms_goes_home_without_a_tap,
               a_side_press_changes_the_volume_at_once,
               a_hold_shows_at_250_ms_and_skips_once_at_700_ms, letting_go_before_700_ms_never_skips,

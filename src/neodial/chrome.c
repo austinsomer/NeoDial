@@ -20,7 +20,6 @@ enum {
     TOAST_HEIGHT = 24,
     TOAST_PADDING = 14,
     VOLUME_TOP = 284,
-    HINT_BASELINE = 300,
     NOTICE_TOP = 150,
     NOTICE_LINE_GAP = 22,
     NOTICE_ROWS = 4,
@@ -35,8 +34,6 @@ enum {
 };
 
 const char CHROME_PRODUCT_NAME[] = "NeoDial";
-static const char HOLD_FOR_HOME[] = "HOLD OK FOR HOME";
-static const char NOT_BUILT[] = "Not built yet";
 
 static struct {
     bool percent;
@@ -131,18 +128,6 @@ void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most)
     canvas_fill_rect(canvas, (Rect){84, VOLUME_TOP + 11, 100, 3}, palette->sel_mute);
     int filled = most > 0 ? level * 100 / most : 0;
     canvas_fill_rect(canvas, (Rect){84, VOLUME_TOP + 11, filled, 3}, palette->acc);
-}
-
-void chrome_placeholder(Canvas *canvas, const Palette *palette, const char *label,
-                        int battery_percent)
-{
-    canvas_clear(canvas, palette->bg);
-    chrome_status(canvas, palette, label, battery_percent);
-    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
-    draw_text(canvas, title, (Point){SCREEN_WIDTH / 2, 160}, NOT_BUILT);
-    DrawText hint = {
-        .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
-    draw_text(canvas, hint, (Point){SCREEN_WIDTH / 2, HINT_BASELINE}, HOLD_FOR_HOME);
 }
 
 void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail)

@@ -1,6 +1,7 @@
 #include "radio/stations.h"
 
 #include "core/hash.h"
+#include "core/resident.h"
 #include "core/string_builder.h"
 #include "library/library_browse.h"
 
@@ -84,7 +85,7 @@ void stations_count_music(const Library *library, StationTotals *totals)
     }
 }
 
-int stations_top(const uint32_t *seconds, int count, int wanted, int *chosen)
+ECHO_STARTUP_CODE int stations_top(const uint32_t *seconds, int count, int wanted, int *chosen)
 {
     int found = 0;
     for (int pick = 0; pick < wanted; pick++) {
@@ -184,7 +185,7 @@ bool station_name(Station *station, const Library *library)
     return station->name[0] != '\0';
 }
 
-bool station_resolve(Station *station, const Library *library)
+ECHO_STARTUP_CODE bool station_resolve(Station *station, const Library *library)
 {
     LibrarySection section = section_of(station->rule);
     if (section == LIBRARY_STRINGS) {
@@ -214,8 +215,8 @@ static Station *add(Stations *stations, StationRule rule, uint16_t subject, uint
     return station;
 }
 
-static void add_named(Stations *stations, const Library *library, StationRule rule,
-                      uint16_t subject, uint32_t seconds)
+ECHO_STARTUP_CODE static void add_named(Stations *stations, const Library *library,
+                                        StationRule rule, uint16_t subject, uint32_t seconds)
 {
     Station *station = add(stations, rule, subject, seconds);
     if (station == NULL) {
@@ -287,8 +288,8 @@ static void add_decades(Stations *stations, const Library *library, const Statio
     }
 }
 
-void stations_defaults(Stations *stations, const Library *library, StationTotals *totals,
-                       StationExtras extras)
+ECHO_STARTUP_CODE void stations_defaults(Stations *stations, const Library *library,
+                                         StationTotals *totals, StationExtras extras)
 {
     *stations = (Stations){.count = 0};
     stations_count_music(library, totals);
@@ -329,7 +330,8 @@ int stations_find(const Stations *stations, StationRule rule, uint16_t subject)
     return -1;
 }
 
-void stations_merge(Stations *saved, const Stations *defaults, const Library *library)
+ECHO_STARTUP_CODE void stations_merge(Stations *saved, const Stations *defaults,
+                                      const Library *library)
 {
     int total = saved->count;
     int visible = 0;

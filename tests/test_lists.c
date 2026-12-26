@@ -61,6 +61,60 @@ static void a_list_eases_to_its_selection(void)
     CHECK_EQUAL(0, pointer_list_offset(&list, 2));
 }
 
+static void a_list_gathers_speed_before_it_slows_down(void)
+{
+    PointerList list;
+    pointer_list_init(&list, 10, 0);
+    pointer_list_turn(&list, 1);
+    int32_t last = 0;
+    int32_t steps[3];
+    for (int frame = 0; frame < 3; frame++) {
+        pointer_list_update(&list, motion_ease_fraction(10, false));
+        steps[frame] = list.position - last;
+        last = list.position;
+    }
+    CHECK(steps[1] > steps[0]);
+    for (int frame = 0; frame < 25; frame++) {
+        pointer_list_update(&list, motion_ease_fraction(10, false));
+        CHECK(list.position >= last && list.position <= MOTION_ONE);
+        last = list.position;
+    }
+    CHECK(last > MOTION_ONE - 20);
+}
+
+static void a_placed_list_stays_where_it_is_put(void)
+{
+    PointerList list;
+    pointer_list_init(&list, 50, 2);
+    list.selected = 30;
+    pointer_list_place(&list, 30 * MOTION_ONE);
+    pointer_list_update(&list, motion_ease_fraction(16, false));
+    CHECK_EQUAL(30 * MOTION_ONE, list.position);
+}
+
+static void check_shift(int moved, int first, int end)
+{
+    int slots[6] = {10, 11, 12, 13, 14, 15};
+    SlotSpan missing = pointer_list_shift(slots, sizeof slots[0], 6, moved);
+    CHECK_EQUAL(first, missing.first);
+    CHECK_EQUAL(end, missing.end);
+    for (int slot = 0; slot < 6; slot++) {
+        if (slot < first || slot >= end) {
+            CHECK_EQUAL(10 + slot + moved, slots[slot]);
+        }
+    }
+}
+
+static void moving_a_window_keeps_the_rows_still_in_it(void)
+{
+    check_shift(1, 5, 6);
+    check_shift(-2, 0, 2);
+    check_shift(5, 1, 6);
+    check_shift(6, 0, 6);
+    check_shift(-900, 0, 6);
+    check_shift(0, 6, 6);
+}
+
 static void an_empty_list_has_nothing_to_select(void)
 {
     PointerList list;
@@ -82,6 +136,7 @@ int main(void)
               a_big_step_stops_at_the_end_before_wrapping,
               turning_on_from_the_last_row_wraps_to_the_first,
               turning_back_from_the_first_row_wraps_to_the_last, a_single_row_does_not_wrap,
-              a_list_eases_to_its_selection, an_empty_list_has_nothing_to_select,
-              shelf_letters_come_from_the_first_letter);
+              a_list_eases_to_its_selection, a_list_gathers_speed_before_it_slows_down,
+              a_placed_list_stays_where_it_is_put, moving_a_window_keeps_the_rows_still_in_it,
+              an_empty_list_has_nothing_to_select, shelf_letters_come_from_the_first_letter);
 }

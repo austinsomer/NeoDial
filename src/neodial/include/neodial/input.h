@@ -14,6 +14,7 @@ enum {
     INPUT_POWER_HOLD_MS = 2000,
     INPUT_FAST_CLICKS = 5,
     INPUT_FAST_WINDOW_MS = 350,
+    INPUT_SPIN_CLICKS = 8,
     INPUT_PENDING = 4
 };
 
@@ -33,6 +34,7 @@ typedef struct InputAction {
     InputKind kind;
     int direction;
     bool fast;
+    bool spinning;
     uint32_t time_ms;
 } InputAction;
 
@@ -47,6 +49,8 @@ typedef struct SideKey {
 typedef struct Input {
     KeyTracker keys;
     WheelSpeed wheel;
+    int spin_clicks;
+    int spin_direction;
     SideKey side;
     InputAction pending[INPUT_PENDING];
     int pending_count;
