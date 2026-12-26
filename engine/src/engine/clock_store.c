@@ -1,6 +1,7 @@
 #include "engine/clock_store.h"
 
 #include "core/hash.h"
+#include "core/resident.h"
 #include "hal/storage.h"
 #include "hal/system.h"
 #include "hal/time.h"
@@ -45,7 +46,8 @@ static uint32_t latest_unix_time(void)
     return wall_clock_days_from_civil(WALL_CLOCK_LAST_YEAR, 12, 31) * SECONDS_PER_DAY;
 }
 
-bool clock_store_record_decode(const uint8_t *bytes, uint32_t *unix_time, int32_t *offset_minutes)
+ECHO_RESIDENT_CODE bool clock_store_record_decode(const uint8_t *bytes, uint32_t *unix_time,
+                                                  int32_t *offset_minutes)
 {
     for (int index = 0; index < RECORD_MAGIC_BYTES; index++) {
         if (bytes[index] != RECORD_MAGIC[index]) {
@@ -72,7 +74,7 @@ static bool read_record(uint32_t *unix_time, int32_t *offset_minutes)
     return read && clock_store_record_decode(bytes, unix_time, offset_minutes);
 }
 
-static void read_chip(ClockStore *store, uint32_t now_ms)
+ECHO_RESIDENT_CODE static void read_chip(ClockStore *store, uint32_t now_ms)
 {
     HalTime time;
     store->chip_answered = hal_time_read(&time);
@@ -116,7 +118,7 @@ void clock_store_wake(ClockStore *store, uint32_t now_ms)
     store->next_read_ms = now_ms;
 }
 
-static bool write_chip(ClockStore *store, uint32_t local_seconds)
+ECHO_RESIDENT_CODE static bool write_chip(ClockStore *store, uint32_t local_seconds)
 {
     WallCivil civil;
     wall_clock_civil_of(local_seconds, &civil);
@@ -145,7 +147,8 @@ static bool adopt(ClockStore *store, Settings *settings, uint32_t local_seconds,
     return write_chip(store, local_seconds);
 }
 
-bool clock_store_after_usb(ClockStore *store, Settings *settings, uint32_t now_ms)
+ECHO_RESIDENT_CODE bool clock_store_after_usb(ClockStore *store, Settings *settings,
+                                              uint32_t now_ms)
 {
     uint32_t unix_time;
     int32_t offset_minutes;

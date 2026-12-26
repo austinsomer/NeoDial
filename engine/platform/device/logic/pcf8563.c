@@ -1,5 +1,7 @@
 #include "device/pcf8563.h"
 
+#include "core/resident.h"
+
 enum {
     REGISTER_CONTROL1 = 0x00,
     REGISTER_SECONDS = 0x02,
@@ -65,7 +67,7 @@ static uint8_t take(const uint8_t *registers, uint32_t index, uint8_t mask, bool
     return bcd_decode(value);
 }
 
-void pcf8563_decode(const uint8_t *registers, HalTime *time)
+ECHO_RESIDENT_CODE void pcf8563_decode(const uint8_t *registers, HalTime *time)
 {
     bool digits = true;
     *time = (HalTime){
@@ -87,7 +89,7 @@ void pcf8563_decode(const uint8_t *registers, HalTime *time)
                   civil_date_valid(time->year, time->month, time->day);
 }
 
-void pcf8563_encode(const HalTime *time, uint8_t *registers)
+ECHO_RESIDENT_CODE void pcf8563_encode(const HalTime *time, uint8_t *registers)
 {
     registers[0] = bcd_encode(time->second);
     registers[1] = bcd_encode(time->minute);

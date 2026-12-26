@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "board.h"
+#include "core/resident.h"
 #include "cru.h"
 #include "device/pcf8563.h"
 #include "gpio.h"
@@ -9,59 +10,84 @@
 #include "i2c.h"
 #include "registers.h"
 
-#define I2C1_BASE 0x40050000u
 #define GRF_PIN_GROUPS (GRF_BASE + 0xBCu)
-#define GRF_I2C1_GROUP_C 0x000C0008u
+#define I2C_CLOCK_DIVIDER 0x04u
+
+#ifdef ECHO_BOARD_NEO
+#define RTC_BUS_BASE 0x40040000u
+#define RTC_PIN_GROUP 0x00030000u
+#else
+#define RTC_BUS_BASE 0x40050000u
+#define RTC_PIN_GROUP 0x000C0008u
+#endif
 
 enum {
-    GATE_I2C1 = 0x84,
-    RESET_I2C1 = 0x1B,
-    I2C1_PIN_FUNCTION = 3,
+#ifdef ECHO_BOARD_NEO
+    RTC_GATE = 0x83,
+    RTC_RESET = 0x1A,
+    RTC_PIN_FUNCTION = 1,
+    RTC_BUS_KHZ = 200,
+    RTC_TIMEOUT_MS = 10,
+#else
+    RTC_GATE = 0x84,
+    RTC_RESET = 0x1B,
+    RTC_PIN_FUNCTION = 3,
     RTC_BUS_KHZ = 100,
     RTC_TIMEOUT_MS = 2,
+#endif
     RESET_SETTLE_US = 200
 };
 
+#ifdef ECHO_BOARD_NEO
+static const GpioPin RTC_PINS[] = {{2, 10}, {2, 11}};
+#else
 static const GpioPin RTC_PINS[] = {{2, 12}, {2, 13}};
+#endif
 static const uint8_t READ_HEADER[] = {PCF8563_WRITE_ADDRESS, PCF8563_FIRST_REGISTER};
 
-static void start_bus(I2cPort *port)
+ECHO_RESIDENT_CODE static uint32_t start_bus(I2cPort *port)
 {
-    cru_gate(GATE_I2C1, true);
-    gpio_mux(RTC_PINS[0], I2C1_PIN_FUNCTION);
-    gpio_mux(RTC_PINS[1], I2C1_PIN_FUNCTION);
-    register_write(GRF_PIN_GROUPS, GRF_I2C1_GROUP_C);
-    cru_reset(RESET_I2C1, true);
+    cru_gate(RTC_GATE, true);
+    uint32_t previous_divider = register_read(RTC_BUS_BASE + I2C_CLOCK_DIVIDER);
+    gpio_mux(RTC_PINS[0], RTC_PIN_FUNCTION);
+    gpio_mux(RTC_PINS[1], RTC_PIN_FUNCTION);
+    register_write(GRF_PIN_GROUPS, RTC_PIN_GROUP);
+    cru_reset(RTC_RESET, true);
     board_delay_us(RESET_SETTLE_US);
-    cru_reset(RESET_I2C1, false);
-    i2c_port_start(port, I2C1_BASE, RTC_TIMEOUT_MS, RTC_BUS_KHZ);
+    cru_reset(RTC_RESET, false);
+    i2c_port_start(port, RTC_BUS_BASE, RTC_TIMEOUT_MS, RTC_BUS_KHZ);
+    return previous_divider;
 }
 
-bool hal_time_read(HalTime *time)
+static void release_bus(uint32_t previous_divider)
+{
+    register_write(RTC_BUS_BASE + I2C_CLOCK_DIVIDER, previous_divider);
+}
+
+ECHO_RESIDENT_CODE bool hal_time_read(HalTime *time)
 {
     I2cPort port;
     uint8_t registers[PCF8563_REGISTER_COUNT];
     *time = (HalTime){.present = false};
-#ifdef ECHO_BOARD_NEO
-    return false;
-#endif
-    start_bus(&port);
-    if (!i2c_receive(&port, READ_HEADER, sizeof READ_HEADER, registers, sizeof registers)) {
-        return false;
+    uint32_t previous_divider = start_bus(&port);
+    bool answered =
+        i2c_receive(&port, READ_HEADER, sizeof READ_HEADER, registers, sizeof registers);
+    release_bus(previous_divider);
+    if (answered) {
+        pcf8563_decode(registers, time);
     }
-    pcf8563_decode(registers, time);
-    return true;
+    return answered;
 }
 
-bool hal_time_write(const HalTime *time)
+ECHO_RESIDENT_CODE bool hal_time_write(const HalTime *time)
 {
     I2cPort port;
     uint8_t run[] = {PCF8563_WRITE_ADDRESS, PCF8563_CONTROL_REGISTER, 0};
     uint8_t frame[2 + PCF8563_TIME_REGISTER_COUNT] = {PCF8563_WRITE_ADDRESS, PCF8563_TIME_REGISTER};
     pcf8563_encode(time, frame + 2);
-#ifdef ECHO_BOARD_NEO
-    return false;
-#endif
-    start_bus(&port);
-    return i2c_send(&port, run, sizeof run) && i2c_send(&port, frame, sizeof frame);
+    uint32_t previous_divider = start_bus(&port);
+    bool written = i2c_send(&port, run, sizeof run) &&
+                   (i2c_send(&port, frame, sizeof frame) || i2c_send(&port, frame, sizeof frame));
+    release_bus(previous_divider);
+    return written;
 }

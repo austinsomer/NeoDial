@@ -304,6 +304,7 @@ if(CMAKE_CROSSCOMPILING)
         PROPERTIES COMPILE_OPTIONS -Os
     )
 endif()
+set_property(SOURCE board/rtc.c APPEND PROPERTY COMPILE_DEFINITIONS ECHO_RESIDENT_TABLES)
 target_link_libraries(echo_device PRIVATE ${ECHO_INTERFACE} ${ECHO_FACES_LIBRARY} echo_device_logic echo_options echo_lto)
 list(TRANSFORM ECHO_OVERLAY_IMPORTS PREPEND "-Wl,--require-defined=" OUTPUT_VARIABLE
     ECHO_OVERLAY_IMPORT_OPTIONS)
