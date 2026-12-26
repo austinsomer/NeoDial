@@ -313,6 +313,8 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 
 ### 7.7 Settings
 
+- In this fork Settings opens on Bluetooth and four groups: Display (theme name), Sound (equalizer), Power (battery) and System (time and date). OK opens a group as its own list under a "‹ Back" row.
+- Lists of more than ten rows show a thin marker at the right edge while they move, which fades out 0.9 s after they stop. Text too long for its place fades out at the edge instead of ending in "…".
 - A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), Battery % (the number in the status bar), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about). **Time and date** opens a list of Hour, Minute, Day, Month and Year under a Back row: OK takes hold of a field, the wheel changes it (wrapping, with the day kept inside the month), OK sets the clock chip and moves to the next field. **Clock** switches between 24-hour and 12-hour.
 - **OK** changes the value under the pointer, or opens its screen.
 - **Sleep timer** cycles Off → 15 → 30 → 60 min. When it ends, playback pauses and a toast says so.

@@ -36,6 +36,7 @@
 #include "neodial/clock_setup.h"
 #include "neodial/cover.h"
 #include "neodial/dac_keys.h"
+#include "neodial/draw.h"
 #include "neodial/glide.h"
 #include "neodial/history_facts.h"
 #include "neodial/home.h"
@@ -82,7 +83,9 @@ enum {
     VOLUME_FAST_STEPS = 3,
     WINDOW_STALE = -1000,
     STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
-    MOVING_LISTS = 13,
+    MOVING_LISTS = 14,
+    MARKER_MS = 900,
+    MARKER_FADE_MS = 300,
     NO_ALBUM = -1
 };
 
@@ -93,6 +96,7 @@ typedef enum ScreenKind {
     SCREEN_NOW_PLAYING,
     SCREEN_RADIO,
     SCREEN_SETTINGS,
+    SCREEN_SETTINGS_GROUP,
     SCREEN_STATIONS,
     SCREEN_STATION_ACTIONS,
     SCREEN_ADD_STATION,
@@ -186,6 +190,9 @@ typedef struct NeoDialApp {
     bool books_present;
     bool podcasts_present;
     RowList settings_list;
+    RowList group_list;
+    SetupGroup settings_group;
+    uint32_t marker_until_ms;
     RowList clock_list;
     RowList themes_list;
     Meter meter;
@@ -402,6 +409,12 @@ static void refresh_clock_and_battery(void)
     }
 }
 
+static void refresh_settings(void)
+{
+    row_list_refresh(&app.settings_list);
+    row_list_refresh(&app.group_list);
+}
+
 static void refresh_view(void)
 {
     app.info_refreshed_ms = app.now_ms;
@@ -413,7 +426,7 @@ static void refresh_view(void)
     refresh_playing();
     refresh_clock_and_battery();
     refresh_sources();
-    row_list_refresh(&app.settings_list);
+    refresh_settings();
 }
 
 static void push(ScreenKind screen)
@@ -422,6 +435,7 @@ static void push(ScreenKind screen)
         return;
     }
     app.leaving = top();
+    app.marker_until_ms = app.now_ms;
     app.stack[app.depth++] = screen;
     slide_start(&app.slide, 1, app.now_ms, app.reduce_motion);
 }
@@ -593,6 +607,7 @@ static void pop_screen(void)
         return;
     }
     app.leaving = top();
+    app.marker_until_ms = app.now_ms;
     app.depth--;
     slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
 }
@@ -613,7 +628,8 @@ static Setup setup_context(void)
                    .bluetooth = bluetooth_link_summary(&app.bluetooth),
                    .clock = app.clock_text,
                    .battery_percent = app.view.battery_percent,
-                   .now_ms = app.now_ms};
+                   .now_ms = app.now_ms,
+                   .group = app.settings_group};
 }
 
 static int current_hour(void)
@@ -766,7 +782,7 @@ static void themes_ok(void)
     (void)prefs_save(&app.prefs);
     apply_look();
     pop_screen();
-    row_list_refresh(&app.settings_list);
+    refresh_settings();
 }
 
 static bool theme_row(void *context, int index, ListRow *row)
@@ -777,10 +793,10 @@ static bool theme_row(void *context, int index, ListRow *row)
     return true;
 }
 
-static void settings_ok(void)
+static void press_setting(int item)
 {
     Setup setup = setup_context();
-    switch (setup_press(&setup, app.settings_list.list.selected)) {
+    switch (setup_press(&setup, item)) {
     case SETUP_OPEN_STATIONS:
         open_stations();
         break;
@@ -807,7 +823,29 @@ static void settings_ok(void)
         break;
     }
     refresh_clock_and_battery();
-    row_list_refresh(&app.settings_list);
+    refresh_settings();
+}
+
+static void settings_ok(void)
+{
+    int row = app.settings_list.list.selected;
+    if (row == SETUP_MENU_BLUETOOTH) {
+        press_setting(SETUP_BLUETOOTH);
+        return;
+    }
+    app.settings_group = (SetupGroup)(row - SETUP_MENU_FIRST_GROUP);
+    row_list_open(&app.group_list, setup_group_rows(app.settings_group), 1, true);
+    push(SCREEN_SETTINGS_GROUP);
+}
+
+static void settings_group_ok(void)
+{
+    int item = setup_group_item(app.settings_group, app.group_list.list.selected);
+    if (item == SETUP_ROW_COUNT) {
+        pop_screen();
+        return;
+    }
+    press_setting(item);
 }
 
 static bool editor_screen(ScreenKind screen, EditorPage *page)
@@ -1147,7 +1185,7 @@ static void open_source(HomeSource source)
         open_radio();
         return;
     } else if (screen == SCREEN_SETTINGS) {
-        row_list_open(&app.settings_list, SETUP_ROW_COUNT, 0, true);
+        row_list_open(&app.settings_list, SETUP_MENU_ROWS, 0, true);
     } else if (screen == SCREEN_BOOKS) {
         if (!spoken_list_shelf(&app.books, library(), SPOKEN_AUDIOBOOK)) {
             show_toast("No books on the card");
@@ -1210,7 +1248,7 @@ static void go_back(void)
     if (top() == SCREEN_RADIO) {
         settle_radio();
     }
-    row_list_refresh(&app.settings_list);
+    refresh_settings();
     row_list_refresh(station_editor_rows(&app.editor, EDITOR_LIST));
 }
 
@@ -1726,6 +1764,9 @@ static void turn(InputAction action)
     case SCREEN_SETTINGS:
         row_list_turn(&app.settings_list, action.direction);
         return;
+    case SCREEN_SETTINGS_GROUP:
+        row_list_turn(&app.group_list, action.direction);
+        return;
     case SCREEN_STATIONS:
         editor_turn(EDITOR_LIST, action.direction);
         return;
@@ -1789,6 +1830,9 @@ static void press_ok(void)
         return;
     case SCREEN_SETTINGS:
         settings_ok();
+        return;
+    case SCREEN_SETTINGS_GROUP:
+        settings_group_ok();
         return;
     case SCREEN_STATIONS:
         editor_ok(EDITOR_LIST);
@@ -1928,6 +1972,8 @@ static const RowList *rows_of(ScreenKind screen)
         return &app.library_rows[library_buffer(screen)];
     case SCREEN_SETTINGS:
         return &app.settings_list;
+    case SCREEN_SETTINGS_GROUP:
+        return &app.group_list;
     case SCREEN_BLUETOOTH:
         return &app.bt_list;
     case SCREEN_BLUETOOTH_DEVICE:
@@ -1962,16 +2008,38 @@ static void follow_glide(void)
     glide_follow(&app.glide, key, app.reduce_motion ? 0 : travel, app.now_ms);
 }
 
+static uint8_t marker_alpha(void)
+{
+    int32_t left = (int32_t)(app.marker_until_ms - app.now_ms);
+    if (left <= 0) {
+        return 0;
+    }
+    return left >= MARKER_FADE_MS ? DRAW_OPAQUE : (uint8_t)(left * DRAW_OPAQUE / MARKER_FADE_MS);
+}
+
+static void follow_marker(void)
+{
+    const RowList *rows = rows_of(top());
+    if (rows != NULL && rows->list.position != rows->list.selected * MOTION_ONE) {
+        app.marker_until_ms = app.now_ms + MARKER_MS;
+    }
+}
+
 static void draw_list_screen(Canvas *canvas, ScreenKind screen)
 {
     char label[CATALOG_TEXT_BYTES + 16];
     RowListLook look = {.palette = app.palette,
                         .battery_percent = app.view.battery_percent,
                         .label = label,
-                        .glide = screen == top() ? app.glide.shown : 0};
+                        .glide = screen == top() ? app.glide.shown : 0,
+                        .marker = screen == top() ? marker_alpha() : 0};
     EditorPage page;
     if (screen == SCREEN_SETTINGS) {
         copy_text(label, sizeof label, "SETTINGS");
+    } else if (screen == SCREEN_SETTINGS_GROUP) {
+        StringBuilder name = string_builder_make(label, sizeof label);
+        string_builder_append(&name, "SETTINGS \xC2\xB7 ");
+        chrome_append_upper(&name, setup_group_name(app.settings_group));
     } else if (editor_screen(screen, &page)) {
         station_editor_label(&app.editor, page, label, sizeof label);
         look.hint = station_editor_hint(&app.editor, page);
@@ -2040,6 +2108,7 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_LIBRARY_EVEN:
     case SCREEN_LIBRARY_ODD:
     case SCREEN_SETTINGS:
+    case SCREEN_SETTINGS_GROUP:
     case SCREEN_STATIONS:
     case SCREEN_STATION_ACTIONS:
     case SCREEN_ADD_STATION:
@@ -2189,7 +2258,7 @@ static PointerList *moving_list(int index)
         &app.editor.list.list,     &app.editor.menu.list,     &app.editor.pick.list,
         &app.books_list.list,      &app.shows_list.list,      &app.episodes_list.list,
         &app.bt_list.list,         &app.bt_device_list.list,  &app.clock_list.list,
-        &app.themes_list.list};
+        &app.themes_list.list,     &app.group_list.list};
     return LISTS[index];
 }
 
@@ -2210,7 +2279,7 @@ static bool animating(void)
            app.home.selected != app.home.readout || glide_due(&app.glide, app.now_ms) ||
            home_readout_alpha(&app.home, app.now_ms) < 255 ||
            app.now_ms < app.volume_until_ms + 50 || app.now_ms < app.toast.until_ms + 50 ||
-           app.now_ms < app.library_letter_until_ms + 50;
+           app.now_ms < app.library_letter_until_ms + 50 || app.now_ms < app.marker_until_ms + 50;
 }
 
 static CoverArt full_art(int album)
@@ -2477,7 +2546,12 @@ static void prepare_screen(ScreenKind screen)
         return;
     case SCREEN_SETTINGS: {
         Setup setup = setup_context();
-        row_list_prepare(&app.settings_list, setup_row, &setup);
+        row_list_prepare(&app.settings_list, setup_menu_row, &setup);
+        return;
+    }
+    case SCREEN_SETTINGS_GROUP: {
+        Setup setup = setup_context();
+        row_list_prepare(&app.group_list, setup_group_row, &setup);
         return;
     }
     case SCREEN_STATIONS:
@@ -2529,6 +2603,7 @@ static void update_screens(uint32_t fraction)
     for (int index = 0; index < MOVING_LISTS; index++) {
         pointer_list_update(moving_list(index), fraction);
     }
+    follow_marker();
     follow_cover_slide(fraction);
     DialContext context = dial_context();
     act_on_dial(dial_update(&app.now_playing.dial, &context, fraction));

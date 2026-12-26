@@ -27,6 +27,39 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_ABOUT] = "About",
 };
 
+enum {
+    GROUP_MOST = 6,
+    GROUP_BACK_ROW = 0
+};
+
+typedef struct GroupInfo {
+    const char *name;
+    uint8_t shown;
+    uint8_t count;
+    uint8_t items[GROUP_MOST];
+} GroupInfo;
+
+static const GroupInfo GROUPS[SETUP_GROUP_COUNT] = {
+    [SETUP_GROUP_DISPLAY] = {"Display",
+                             SETUP_THEME,
+                             6,
+                             {SETUP_THEME, SETUP_NOW_VIEW, SETUP_LOCK_SCREEN, SETUP_BRIGHTNESS,
+                              SETUP_SCREEN_TIMEOUT, SETUP_REDUCE_MOTION}},
+    [SETUP_GROUP_SOUND] = {"Sound",
+                           SETUP_EQUALIZER,
+                           3,
+                           {SETUP_EQUALIZER, SETUP_LEVELLING, SETUP_STATIONS}},
+    [SETUP_GROUP_POWER] = {"Power",
+                           SETUP_BATTERY,
+                           4,
+                           {SETUP_SLEEP, SETUP_AUTO_OFF, SETUP_BATTERY_PERCENT, SETUP_BATTERY}},
+    [SETUP_GROUP_SYSTEM] = {"System",
+                            SETUP_CLOCK,
+                            6,
+                            {SETUP_CLOCK, SETUP_HOUR_FORMAT, SETUP_USB_MODE, SETUP_USB_PROMPT,
+                             SETUP_RESCAN, SETUP_ABOUT}},
+};
+
 static const char *const NOW_VIEWS[NOW_VIEW_COUNT] = {"From theme", "Cover", "Spectrum"};
 static const char *const LOCK_SCREENS[LOCK_SCREEN_COUNT] = {"Cover", "Spectrum", "Off"};
 
@@ -198,6 +231,52 @@ bool setup_row(void *context, int index, ListRow *row)
     string_builder_append(&title, ROW_NAMES[index]);
     StringBuilder value = string_builder_make(row->value, sizeof row->value);
     value_text(setup, index, &value);
+    return true;
+}
+
+const char *setup_group_name(SetupGroup group)
+{
+    return GROUPS[group].name;
+}
+
+int setup_group_rows(SetupGroup group)
+{
+    return GROUPS[group].count + 1;
+}
+
+int setup_group_item(SetupGroup group, int index)
+{
+    return index > GROUP_BACK_ROW && index <= GROUPS[group].count ? GROUPS[group].items[index - 1]
+                                                                  : SETUP_ROW_COUNT;
+}
+
+bool setup_group_row(void *context, int index, ListRow *row)
+{
+    const Setup *setup = context;
+    if (index == GROUP_BACK_ROW) {
+        StringBuilder title = string_builder_make(row->title, sizeof row->title);
+        string_builder_append(&title, "\xE2\x80\xB9 Back");
+        return true;
+    }
+    return setup_row(context, setup_group_item(setup->group, index), row);
+}
+
+bool setup_menu_row(void *context, int index, ListRow *row)
+{
+    if (index == SETUP_MENU_BLUETOOTH) {
+        return setup_row(context, SETUP_BLUETOOTH, row);
+    }
+    int group = index - SETUP_MENU_FIRST_GROUP;
+    if (group < 0 || group >= SETUP_GROUP_COUNT || !setup_row(context, GROUPS[group].shown, row)) {
+        return false;
+    }
+    StringBuilder title = string_builder_make(row->title, sizeof row->title);
+    string_builder_append(&title, GROUPS[group].name);
+    if (group == SETUP_GROUP_SOUND) {
+        StringBuilder value = string_builder_make(row->value, sizeof row->value);
+        string_builder_append(&value, "EQ ");
+        value_text(context, SETUP_EQUALIZER, &value);
+    }
     return true;
 }
 

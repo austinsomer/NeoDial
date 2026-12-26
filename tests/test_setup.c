@@ -135,6 +135,41 @@ static void pressing_the_view_rows_goes_round(void)
     }
 }
 
+static void every_setting_is_in_one_group_or_the_menu(void)
+{
+    int seen[SETUP_ROW_COUNT] = {[SETUP_BLUETOOTH] = 1};
+    for (int group = 0; group < SETUP_GROUP_COUNT; group++) {
+        CHECK_EQUAL(SETUP_ROW_COUNT, setup_group_item((SetupGroup)group, 0));
+        CHECK_EQUAL(SETUP_ROW_COUNT,
+                    setup_group_item((SetupGroup)group, setup_group_rows((SetupGroup)group)));
+        for (int index = 1; index < setup_group_rows((SetupGroup)group); index++) {
+            int item = setup_group_item((SetupGroup)group, index);
+            CHECK(item >= 0 && item < SETUP_ROW_COUNT);
+            seen[item]++;
+        }
+    }
+    for (int item = 0; item < SETUP_ROW_COUNT; item++) {
+        CHECK_EQUAL(1, seen[item]);
+    }
+}
+
+static void groups_open_with_a_way_back(void)
+{
+    Prefs prefs = prefs_defaults();
+    Setup setup = {.prefs = &prefs, .group = SETUP_GROUP_DISPLAY};
+    ListRow row = {.valid = false};
+    CHECK(setup_group_row(&setup, 0, &row));
+    CHECK(strcmp(row.title, "\xE2\x80\xB9 Back") == 0);
+    CHECK(setup_group_row(&setup, 1, &row));
+    CHECK(strcmp(row.title, "Theme") == 0);
+    CHECK(!setup_group_row(&setup, setup_group_rows(SETUP_GROUP_DISPLAY), &row));
+    row = (ListRow){.valid = false};
+    CHECK(setup_menu_row(&setup, SETUP_MENU_FIRST_GROUP, &row));
+    CHECK(strcmp(row.title, "Display") == 0);
+    CHECK(strcmp(row.value, "Hi-fi") == 0);
+    CHECK(!setup_menu_row(&setup, SETUP_MENU_ROWS, &row));
+}
+
 static void the_theme_row_names_the_theme(void)
 {
     Prefs prefs = prefs_defaults();
@@ -414,6 +449,8 @@ int main(void)
         damaged_preferences_are_refused,
         the_defaults_have_the_hifi_theme_and_no_station,
         every_theme_survives_saving,
+        every_setting_is_in_one_group_or_the_menu,
+        groups_open_with_a_way_back,
         the_theme_row_names_the_theme,
         the_views_survive_saving_and_reject_nonsense,
         the_playing_view_follows_the_theme_until_chosen,

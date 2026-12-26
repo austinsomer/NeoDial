@@ -4,7 +4,7 @@ This build of NeoDial adds a theme list, a Hi-fi theme with a live spectrum, and
 
 ## Choosing a theme
 
-Open Settings and press OK on **Theme**. Turning the wheel shows each theme straight away. OK keeps it. Holding OK goes back and keeps the old one.
+Open Settings, then Display, and press OK on **Theme**. Turning the wheel shows each theme straight away. OK keeps it. Holding OK goes back and keeps the old one.
 
 Themes: Paper, Ink, Auto, Hi-fi, Omarchy, Smoke, Click wheel, Dusk, Pocket radio, Mixtape and One bit. Hi-fi is the default. A preference file saved by an earlier NeoDial keeps its theme.
 
@@ -16,8 +16,8 @@ Add an entry to `PaletteKind` just before `PALETTE_COUNT` (never in the middle: 
 
 The two screens have separate settings, and both work with every theme.
 
-- **Now Playing**: turn the wheel to the three bars and press OK to switch. The same choice is in Settings, **Playing view**: From theme (default), Cover or Spectrum.
-- **Lock screen**: Settings, **Lock screen**: Cover (default), Spectrum or Off. It appears when the screen is turned on while a song is loaded. Turning the wheel leaves it.
+- **Now Playing**: turn the wheel to the three bars and press OK to switch. The same choice is in Settings, Display, **Playing view**: From theme (default), Cover or Spectrum.
+- **Lock screen**: Settings, Display, **Lock screen**: Cover (default), Spectrum or Off. It appears when the screen is turned on while a song is loaded. Turning the wheel leaves it.
 
 ## The spectrum
 

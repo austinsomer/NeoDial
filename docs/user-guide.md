@@ -48,7 +48,7 @@ Every menu and list loops round: turning on past the last item comes back to the
 
 Music keeps playing with the screen off, and the wheel does nothing then, so it's safe in a pocket.
 
-When a song is loaded, turning the screen on shows the lock screen: the time, the cover or the live spectrum, and the song. Turn the wheel about eight clicks either way to unlock it and go to Home. A padlock opens at the bottom as you turn, and closes again if you stop. Holding OK unlocks straight away. OK plays and pauses. Settings → Lock screen changes the picture or turns the lock screen off.
+When a song is loaded, turning the screen on shows the lock screen: the time, the cover or the live spectrum, and the song. Turn the wheel about eight clicks either way to unlock it and go to Home. A padlock opens at the bottom as you turn, and closes again if you stop. Holding OK unlocks straight away. OK plays and pauses. Settings → Display → Lock screen changes the picture or turns the lock screen off.
 
 ## Home
 
@@ -83,7 +83,7 @@ The dial sinks again after 2 seconds without a turn. OK on Play/Pause pauses or 
 
 Your library as radio stations: Everything, each playlist, Favorites, your biggest genres and decades, Forgotten (albums you haven't played in six months), Unplayed and Late night (what you play after 22:00). Each appears once there's enough music for it; the ones that need listening history come with time. Turn the wheel to tune; between stations you hear static. Each station plays on a schedule, so tuning in joins a song partway through, like real radio. OK on a station opens Now Playing with it.
 
-Settings → Radio stations shows, hides, moves and adds stations (by genre, decade or artist).
+Settings → Sound → Radio stations shows, hides, moves and adds stations (by genre, decade or artist).
 
 ## Books and Podcasts
 
@@ -101,7 +101,7 @@ When you plug the Neo into a computer or phone, it asks what to be:
 - **DAC**: a USB sound card, playing through the Neo's headphone output (see below).
 - **Charge only**: it just charges and keeps playing.
 
-Turn to one and press OK. Holding OK, or waiting 5 seconds, picks the one marked in orange: Settings → USB mode (Storage or DAC). Turn Settings → Ask when connected off to always use USB mode without asking. A charger that isn't a computer doesn't ask.
+Turn to one and press OK. Holding OK, or waiting 5 seconds, picks the one marked in orange: Settings → System → USB mode (Storage or DAC). Turn Settings → System → Ask when connected off to always use USB mode without asking. A charger that isn't a computer doesn't ask.
 
 ## Using the Neo as a USB DAC
 
@@ -122,26 +122,48 @@ It plays 16 or 24-bit at 44.1 or 48 kHz; set the computer to 48 kHz if it offers
 
 ## Settings
 
+Settings opens on Bluetooth and four groups, each showing its most useful value. OK opens a group; "‹ Back" or holding OK returns.
+
 | Setting | What it does |
 |---|---|
-| Radio stations | Show, hide, move and add stations |
-| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique. Also through Bluetooth; not in USB DAC mode |
-| Volume levelling | Off, By song or By album. Evens out loudness between songs that carry ReplayGain tags; other songs play as they are. Run Rescan music once if you add tags later |
-| Sleep timer | Off, 15, 30 or 60 minutes, then pause |
 | Bluetooth | Headphones |
-| Battery | Charge level |
-| Battery % | On: the percentage shows beside the battery at the top of every screen |
-| Screen timeout | How long before the screen goes off; it dims 5 seconds before |
-| Auto off | Switches off after a while with nothing playing (never while playing or charging) |
-| USB mode | Storage or DAC: what plugging into a computer does, or the choice marked when it asks |
-| Ask when connected | On: choose Storage, DAC or Charge only each time you plug in. Off: always use USB mode |
-| Brightness | Screen brightness |
-| Time and date | Opens the hour, minute, day, month and year. Press OK on one, turn to change it, press OK to set it. The player's clock chip keeps the time while it's off. If the chip doesn't answer, NeoDial says "Set until you turn it off". Syncing from a computer also sets the time |
-| Clock | 24-hour or 12-hour time |
-| Reduce motion | No sliding or easing |
+
+### Display
+
+| Setting | What it does |
+|---|---|
 | Theme | Hi-fi, Paper, Ink, Auto and seven more. Turning previews each one, OK keeps it. See [Themes](themes.md) |
 | Playing view | What Now Playing shows: From theme, Cover or Spectrum |
 | Lock screen | Cover, Spectrum or Off |
+| Brightness | Screen brightness |
+| Screen timeout | How long before the screen goes off; it dims 5 seconds before |
+| Reduce motion | No sliding or easing |
+
+### Sound
+
+| Setting | What it does |
+|---|---|
+| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique. Also through Bluetooth; not in USB DAC mode |
+| Volume levelling | Off, By song or By album. Evens out loudness between songs that carry ReplayGain tags; other songs play as they are. Run Rescan music once if you add tags later |
+| Radio stations | Show, hide, move and add stations |
+
+### Power
+
+| Setting | What it does |
+|---|---|
+| Sleep timer | Off, 15, 30 or 60 minutes, then pause |
+| Auto off | Switches off after a while with nothing playing (never while playing or charging) |
+| Battery % | On: the percentage shows beside the battery at the top of every screen |
+| Battery | Charge level |
+
+### System
+
+| Setting | What it does |
+|---|---|
+| Time and date | Opens the hour, minute, day, month and year. Press OK on one, turn to change it, press OK to set it. The player's clock chip keeps the time while it's off. If the chip doesn't answer, NeoDial says "Set until you turn it off". Syncing from a computer also sets the time |
+| Clock | 24-hour or 12-hour time |
+| USB mode | Storage or DAC: what plugging into a computer does, or the choice marked when it asks |
+| Ask when connected | On: choose Storage, DAC or Charge only each time you plug in. Off: always use USB mode |
 | Rescan music | Scans the card again after you change the music |
 | About | The version |
 

@@ -33,6 +33,20 @@ typedef enum SetupRow {
     SETUP_ROW_COUNT
 } SetupRow;
 
+typedef enum SetupGroup {
+    SETUP_GROUP_DISPLAY,
+    SETUP_GROUP_SOUND,
+    SETUP_GROUP_POWER,
+    SETUP_GROUP_SYSTEM,
+    SETUP_GROUP_COUNT
+} SetupGroup;
+
+enum {
+    SETUP_MENU_BLUETOOTH = 0,
+    SETUP_MENU_FIRST_GROUP = 1,
+    SETUP_MENU_ROWS = SETUP_MENU_FIRST_GROUP + SETUP_GROUP_COUNT
+};
+
 typedef enum SetupResult {
     SETUP_NOTHING,
     SETUP_CHANGED,
@@ -64,7 +78,14 @@ typedef struct Setup {
     const char *clock;
     int battery_percent;
     uint32_t now_ms;
+    SetupGroup group;
 } Setup;
+
+bool setup_menu_row(void *context, int index, ListRow *row);
+bool setup_group_row(void *context, int index, ListRow *row);
+const char *setup_group_name(SetupGroup group);
+int setup_group_rows(SetupGroup group);
+int setup_group_item(SetupGroup group, int index);
 
 bool setup_row(void *context, int index, ListRow *row);
 SetupResult setup_press(Setup *setup, int index);
