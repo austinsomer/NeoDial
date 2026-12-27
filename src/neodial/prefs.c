@@ -56,6 +56,7 @@ void prefs_encode(const Prefs *prefs, uint8_t *bytes)
     bytes[17] = prefs->twelve_hour;
     bytes[18] = (uint8_t)prefs->now_view;
     bytes[19] = (uint8_t)prefs->lock_screen;
+    bytes[20] = prefs->hide_books;
     put_le32(bytes + CHECKED_BYTES, hash_update(HASH_START, bytes, CHECKED_BYTES));
 }
 
@@ -73,6 +74,7 @@ bool prefs_decode(const uint8_t *bytes, uint32_t length, Prefs *prefs)
                      .twelve_hour = bytes[17] != 0,
                      .now_view = (NowView)bytes[18],
                      .lock_screen = (LockScreen)bytes[19],
+                     .hide_books = bytes[20] != 0,
                      .station_id = le32(bytes + 8),
                      .needle = (int32_t)le32(bytes + 12)};
     return true;

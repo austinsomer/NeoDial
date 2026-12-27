@@ -314,10 +314,15 @@ static void show_toast(const char *text)
     app.toast = (ToastNote){.text = text, .until_ms = app.now_ms + CHROME_TOAST_MS};
 }
 
+static bool books_shown(void)
+{
+    return app.books_present && !app.prefs.hide_books;
+}
+
 static void refresh_sources(void)
 {
     home_set_sources(&app.home, home_sources(has_track(), app.view.library.playlists > 0,
-                                             app.books_present, app.podcasts_present));
+                                             books_shown(), app.podcasts_present));
 }
 
 static const char *codec_name(HalAudioCodec codec)
@@ -1118,6 +1123,16 @@ static void shuffle_from_library(LibraryPick pick)
     open_now_playing();
 }
 
+static void open_books(void)
+{
+    if (!spoken_list_shelf(&app.books, library(), SPOKEN_AUDIOBOOK)) {
+        show_toast("No books on the card");
+        return;
+    }
+    row_list_open(&app.books_list, (int)app.books.count, 0, false);
+    push(SCREEN_BOOKS);
+}
+
 static void library_ok(void)
 {
     const RowList *rows = &app.library_rows[library_buffer(top())];
@@ -1142,6 +1157,9 @@ static void library_ok(void)
         return;
     case LIBRARY_CHOICE_SHUFFLE:
         shuffle_from_library(pick);
+        return;
+    case LIBRARY_CHOICE_BOOKS:
+        open_books();
         return;
     case LIBRARY_CHOICE_NONE:
         return;
@@ -1175,10 +1193,10 @@ static void open_source(HomeSource source)
     app.opened = source;
     ScreenKind screen = screen_of(source);
     if (screen == SCREEN_LIBRARY_EVEN) {
-        library_menu_open(&app.library_menu);
+        library_menu_open(&app.library_menu, !app.prefs.hide_books);
         show_library_level(0);
     } else if (screen == SCREEN_LIBRARY_ODD) {
-        library_menu_open(&app.library_menu);
+        library_menu_open(&app.library_menu, !app.prefs.hide_books);
         (void)library_menu_choose(&app.library_menu, library(), LIBRARY_ENTRY_PLAYLISTS);
         show_library_level(app.library_menu.depth - 1);
     } else if (screen == SCREEN_RADIO) {
@@ -1187,11 +1205,8 @@ static void open_source(HomeSource source)
     } else if (screen == SCREEN_SETTINGS) {
         row_list_open(&app.settings_list, SETUP_MENU_ROWS, 0, true);
     } else if (screen == SCREEN_BOOKS) {
-        if (!spoken_list_shelf(&app.books, library(), SPOKEN_AUDIOBOOK)) {
-            show_toast("No books on the card");
-            return;
-        }
-        row_list_open(&app.books_list, (int)app.books.count, 0, false);
+        open_books();
+        return;
     } else if (screen == SCREEN_PODCASTS) {
         if (!spoken_list_shelf(&app.shows, library(), SPOKEN_PODCAST)) {
             show_toast("No podcasts on the card");
@@ -2842,7 +2857,7 @@ ECHO_STARTUP_CODE static void start_up(void)
     app.summaries_stale = true;
     refresh_library_totals();
     home_init(&app.home,
-              home_sources(has_track(), app.view.library.playlists > 0, app.books_present,
+              home_sources(has_track(), app.view.library.playlists > 0, books_shown(),
                            app.podcasts_present),
               home_wake_source(has_track()), now_ms);
     ensure_stations();

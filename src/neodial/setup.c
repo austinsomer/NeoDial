@@ -23,12 +23,13 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_CLOCK] = "Time and date",
     [SETUP_HOUR_FORMAT] = "Clock",
     [SETUP_REDUCE_MOTION] = "Reduce motion",
+    [SETUP_BOOKS] = "Audiobooks",
     [SETUP_RESCAN] = "Rescan music",
     [SETUP_ABOUT] = "About",
 };
 
 enum {
-    GROUP_MOST = 6,
+    GROUP_MOST = 7,
     GROUP_BACK_ROW = 0
 };
 
@@ -42,9 +43,9 @@ typedef struct GroupInfo {
 static const GroupInfo GROUPS[SETUP_GROUP_COUNT] = {
     [SETUP_GROUP_DISPLAY] = {"Display",
                              SETUP_THEME,
-                             6,
+                             7,
                              {SETUP_THEME, SETUP_NOW_VIEW, SETUP_LOCK_SCREEN, SETUP_BRIGHTNESS,
-                              SETUP_SCREEN_TIMEOUT, SETUP_REDUCE_MOTION}},
+                              SETUP_SCREEN_TIMEOUT, SETUP_REDUCE_MOTION, SETUP_BOOKS}},
     [SETUP_GROUP_SOUND] = {"Sound",
                            SETUP_EQUALIZER,
                            3,
@@ -199,6 +200,9 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
         return;
     case SETUP_REDUCE_MOTION:
         string_builder_append(builder, setup->prefs->reduce_motion ? "On" : "Off");
+        return;
+    case SETUP_BOOKS:
+        string_builder_append(builder, setup->prefs->hide_books ? "Hidden" : "Shown");
         return;
     case SETUP_THEME:
         string_builder_append(builder, palette_name(setup->prefs->palette));
@@ -401,6 +405,10 @@ SetupResult setup_press(Setup *setup, int index)
         setup->prefs->reduce_motion = !setup->prefs->reduce_motion;
         (void)prefs_save(setup->prefs);
         return SETUP_LOOK_CHANGED;
+    case SETUP_BOOKS:
+        setup->prefs->hide_books = !setup->prefs->hide_books;
+        (void)prefs_save(setup->prefs);
+        return SETUP_CHANGED;
     case SETUP_THEME:
         return SETUP_OPEN_THEMES;
     case SETUP_NOW_VIEW:

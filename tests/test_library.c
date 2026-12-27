@@ -110,7 +110,7 @@ static LibraryMenu opened(void)
 {
     build_library();
     LibraryMenu menu;
-    library_menu_open(&menu);
+    library_menu_open(&menu, true);
     return menu;
 }
 
@@ -128,6 +128,21 @@ static void the_menu_lists_every_way_in_with_counts(void)
     CHECK_EQUAL(2, totals.artists);
     CHECK_EQUAL(2, totals.albums);
     CHECK_EQUAL(2, totals.playlists);
+}
+
+static void audiobooks_show_in_the_menu_until_hidden(void)
+{
+    LibraryMenu menu = opened();
+    ListRow row = row_of(&menu, LIBRARY_ENTRY_BOOKS);
+    CHECK(strcmp(row.title, "Audiobooks") == 0);
+    CHECK(strcmp(row.value, "0") == 0);
+    CHECK_EQUAL(LIBRARY_CHOICE_BOOKS,
+                library_menu_choose(&menu, &library, LIBRARY_ENTRY_BOOKS).choice);
+    CHECK_EQUAL(1, menu.depth);
+    library_menu_open(&menu, false);
+    CHECK_EQUAL(LIBRARY_ENTRY_BOOKS, menu.levels[0].count);
+    CHECK_EQUAL(LIBRARY_CHOICE_NONE,
+                library_menu_choose(&menu, &library, LIBRARY_ENTRY_BOOKS).choice);
 }
 
 static void a_list_opens_on_its_first_item_under_a_back_row(void)
@@ -292,7 +307,7 @@ static void lists_in_their_own_order_have_no_letters(void)
 
 int main(void)
 {
-    CHECK_RUN(the_menu_lists_every_way_in_with_counts,
+    CHECK_RUN(the_menu_lists_every_way_in_with_counts, audiobooks_show_in_the_menu_until_hidden,
               a_list_opens_on_its_first_item_under_a_back_row, back_returns_to_where_you_were,
               an_artist_leads_to_albums_then_songs_that_play, songs_play_from_the_one_picked,
               the_playing_song_is_marked, folders_skip_a_lone_top_folder_and_reach_files,

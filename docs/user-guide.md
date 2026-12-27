@@ -60,7 +60,7 @@ The bar along the top of every screen shows the battery, with its percentage bes
 
 ## Library
 
-Plain lists of everything: Playlists (`.m3u` and `.m3u8` files), Songs, Artists, Album artists, Albums, Genres and Folders (the card's own folders). Every list below the menu starts with "‹ Back". OK on a song plays that list from there, in order.
+Plain lists of everything: Playlists (`.m3u` and `.m3u8` files), Songs, Artists, Album artists, Albums, Genres, Folders (the card's own folders) and Audiobooks. Every list below the menu starts with "‹ Back". OK on a song plays that list from there, in order.
 
 **Play next**: while a song is playing, hold Vol + on another song to line it up. The first one plays when the current song ends, and more follow in the order you add them; then the list you were playing carries on. Letting go before the bar fills cancels it. The songs waiting show in the Queue on Now Playing. It does not work with a radio station, a book or a podcast playing, where holding Vol + skips as usual.
 
@@ -87,7 +87,7 @@ Settings → Sound → Radio stations shows, hides, moves and adds stations (by 
 
 ## Books and Podcasts
 
-Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one called `Podcasts`. They then get their own sources on Home, and they remember where you stopped.
+Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one called `Podcasts`. They then get their own sources on Home, and they remember where you stopped. Audiobooks are in the Library menu too. To take them off both, set Settings, Display, Audiobooks to Hidden; the files stay on the card.
 
 ## Bluetooth
 
@@ -138,6 +138,7 @@ Settings opens on Bluetooth and four groups, each showing its most useful value.
 | Brightness | Screen brightness |
 | Screen timeout | How long before the screen goes off; it dims 5 seconds before |
 | Reduce motion | No sliding or easing |
+| Audiobooks | Shown or Hidden, in the Library menu and on Home |
 
 ### Sound
 

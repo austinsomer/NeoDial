@@ -36,6 +36,7 @@ typedef struct Prefs {
     bool reduce_motion;
     bool hide_battery_percent;
     bool twelve_hour;
+    bool hide_books;
     uint32_t station_id;
     int32_t needle;
 } Prefs;

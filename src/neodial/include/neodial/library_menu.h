@@ -22,6 +22,7 @@ typedef enum LibraryEntry {
     LIBRARY_ENTRY_ALBUMS,
     LIBRARY_ENTRY_GENRES,
     LIBRARY_ENTRY_FOLDERS,
+    LIBRARY_ENTRY_BOOKS,
     LIBRARY_ENTRY_COUNT
 } LibraryEntry;
 
@@ -46,7 +47,8 @@ typedef enum LibraryChoice {
     LIBRARY_CHOICE_OPENED,
     LIBRARY_CHOICE_BACK,
     LIBRARY_CHOICE_PLAY,
-    LIBRARY_CHOICE_SHUFFLE
+    LIBRARY_CHOICE_SHUFFLE,
+    LIBRARY_CHOICE_BOOKS
 } LibraryChoice;
 
 typedef struct LibraryPick {
@@ -64,7 +66,7 @@ typedef struct LibraryTotals {
     uint32_t playlists;
 } LibraryTotals;
 
-void library_menu_open(LibraryMenu *menu);
+void library_menu_open(LibraryMenu *menu, bool books);
 LibraryLevel *library_menu_top(LibraryMenu *menu);
 LibraryTotals library_menu_totals(const Library *library);
 bool library_menu_row(const LibraryLevel *level, const Library *library, int index,

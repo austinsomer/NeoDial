@@ -4,6 +4,7 @@
 #include "library/sort_key.h"
 #include "neodial/catalog.h"
 #include "neodial/chrome.h"
+#include "neodial/spoken_lists.h"
 
 enum {
     ROOT_FOLDER = 0,
@@ -26,6 +27,7 @@ static const EntryInfo ENTRIES[LIBRARY_ENTRY_COUNT] = {
     [LIBRARY_ENTRY_ALBUMS] = {"Albums", BROWSE_ALBUMS},
     [LIBRARY_ENTRY_GENRES] = {"Genres", BROWSE_GENRES},
     [LIBRARY_ENTRY_FOLDERS] = {"Folders", BROWSE_FOLDER},
+    [LIBRARY_ENTRY_BOOKS] = {"Audiobooks", BROWSE_FOLDER},
 };
 
 static int first_item(const LibraryLevel *level)
@@ -66,10 +68,11 @@ static void counted(char *buffer, size_t capacity, uint32_t value, const char *o
     string_builder_append(&builder, value == 1 ? one : many);
 }
 
-void library_menu_open(LibraryMenu *menu)
+void library_menu_open(LibraryMenu *menu, bool books)
 {
     menu->depth = 1;
-    menu->levels[0] = (LibraryLevel){.menu = true, .count = LIBRARY_ENTRY_COUNT, .selected = 0};
+    menu->levels[0] =
+        (LibraryLevel){.menu = true, .count = books ? LIBRARY_ENTRY_COUNT : LIBRARY_ENTRY_BOOKS};
     copy_text(menu->levels[0].title, sizeof menu->levels[0].title, "Library");
 }
 
@@ -92,11 +95,15 @@ static void entry_row(const Library *library, int index, ListRow *row)
 {
     const EntryInfo *entry = &ENTRIES[index];
     copy_text(row->title, sizeof row->title, entry->name);
-    if (entry->kind == BROWSE_FOLDER) {
+    if (index == LIBRARY_ENTRY_FOLDERS) {
         return;
     }
+    SpokenList books;
     StringBuilder value = string_builder_make(row->value, sizeof row->value);
-    append_count(&value, browse_count(library, browse_root_query(entry->kind)));
+    append_count(&value, index != LIBRARY_ENTRY_BOOKS
+                             ? browse_count(library, browse_root_query(entry->kind))
+                         : spoken_list_shelf(&books, library, SPOKEN_AUDIOBOOK) ? books.count
+                                                                                : 0);
 }
 
 static void group_row(const Library *library, BrowseItem item, ListRow *row)
@@ -297,8 +304,11 @@ LibraryPick library_menu_choose(LibraryMenu *menu, const Library *library, int i
     LibraryLevel *level = library_menu_top(menu);
     level->selected = index;
     if (level->menu) {
-        if (index < 0 || index >= LIBRARY_ENTRY_COUNT) {
+        if (index < 0 || index >= level->count) {
             return pick(LIBRARY_CHOICE_NONE);
+        }
+        if (index == LIBRARY_ENTRY_BOOKS) {
+            return pick(LIBRARY_CHOICE_BOOKS);
         }
         BrowseQuery query = browse_root_query(ENTRIES[index].kind);
         if (query.kind == BROWSE_FOLDER) {

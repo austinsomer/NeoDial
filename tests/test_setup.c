@@ -135,6 +135,21 @@ static void pressing_the_view_rows_goes_round(void)
     }
 }
 
+static void audiobooks_can_be_hidden(void)
+{
+    Prefs prefs = prefs_defaults();
+    Setup setup = {.prefs = &prefs};
+    ListRow row = {.valid = false};
+    CHECK(setup_row(&setup, SETUP_BOOKS, &row));
+    CHECK(strcmp(row.value, "Shown") == 0);
+    CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_BOOKS));
+    uint8_t bytes[PREFS_BYTES];
+    prefs_encode(&prefs, bytes);
+    Prefs back;
+    CHECK(prefs_decode(bytes, sizeof bytes, &back));
+    CHECK(back.hide_books);
+}
+
 static void every_setting_is_in_one_group_or_the_menu(void)
 {
     int seen[SETUP_ROW_COUNT] = {[SETUP_BLUETOOTH] = 1};
@@ -449,6 +464,7 @@ int main(void)
         damaged_preferences_are_refused,
         the_defaults_have_the_hifi_theme_and_no_station,
         every_theme_survives_saving,
+        audiobooks_can_be_hidden,
         every_setting_is_in_one_group_or_the_menu,
         groups_open_with_a_way_back,
         the_theme_row_names_the_theme,
