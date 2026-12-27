@@ -2718,14 +2718,12 @@ static PointerList *moving_list(int index)
 
 static bool animating(void)
 {
-    int32_t rest =
-        home_index_of(&app.home, app.home.selected) * MOTION_ONE + app.home.nudge * HOME_NUDGE;
     bool lists_moving = false;
     for (int index = 0; index < MOVING_LISTS; index++) {
         const PointerList *list = moving_list(index);
         lists_moving = lists_moving || list->position != list->selected * MOTION_ONE;
     }
-    return app.intro || app.slide.active || app.home.position != rest || lists_moving ||
+    return app.intro || app.slide.active || home_moving(&app.home) || lists_moving ||
            dial_animating(&app.now_playing.dial, app.now_ms) || app.now_playing.drift != 0 ||
            app.hold.active || (top() == SCREEN_LOCK && unlock_moving(&app.unlock)) ||
            (top() == SCREEN_RADIO &&
@@ -3065,9 +3063,10 @@ static void prepare_screen(ScreenKind screen)
     }
 }
 
-static void update_screens(uint32_t fraction)
+static void update_screens(uint32_t elapsed_ms)
 {
-    home_update(&app.home, app.now_ms, fraction);
+    uint32_t fraction = motion_ease_fraction(elapsed_ms, app.reduce_motion);
+    home_update(&app.home, app.now_ms, elapsed_ms, app.reduce_motion);
     if (top() == SCREEN_LOCK && unlock_update(&app.unlock, app.now_ms, fraction)) {
         leave_lock();
     }
@@ -3383,7 +3382,7 @@ void app_step(void)
     step_bluetooth();
     read_input();
     if (app.display_on) {
-        update_screens(motion_ease_fraction(elapsed, app.reduce_motion));
+        update_screens(elapsed);
     }
     follow_radio();
     follow_static();

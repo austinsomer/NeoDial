@@ -148,7 +148,7 @@ Write the results to `docs/neo-hardware.md`.
 1. **Turning looks; OK acts.** The one exception is the Radio screen, where tuning is the action.
 2. **One click, one step**, with a fixed orange pointer and content moving under it, on every screen.
 3. **No press counting.** No double or triple presses anywhere. Each control is a single press or a single hold.
-4. **Accidental turns never act.** With the screen off, the wheel does nothing, except change the volume within 1.2 s of a side-button tap (`docs/now-playing.md` section 9). On Home a single click springs back.
+4. **Accidental turns never act.** With the screen off, the wheel does nothing, except change the volume within 1.2 s of a side-button tap (`docs/now-playing.md` section 9).
 5. **Hold OK always goes back one level**, from any screen. From a source's first screen that is Home, with its pointer on where you came from. On Now Playing it also lets go of a grabbed control: changes already made stay, a change still waiting is dropped.
 
 ### 5.2 Controls
@@ -232,12 +232,12 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 
 ### 7.1 Home
 
-- **Selector**: a circle centred at (120, 430), radius 206, of which the top arc shows. Sources sit 30° apart. Labels at radius 176: the one under the pointer at 24 px in `ink`, its neighbours at 12 px in `mute`. Minor ticks every 7.5°, a major tick at each source. The scale is a loop: after Settings comes Library again, with no end-stop. Orange pointer fixed at the top. A row of dots near the bottom shows position.
+- **Selector** (`src/extras/home_dial.c`): a lit glass dial centred at (120, 430), radius 214, of which the top arc shows. Sources sit 30° apart, with ten marks each that brighten as they near the pointer. Names lie on the glass at radius 168 and lean with it: the one under the pointer at 24 px in `ink` with a glow in `mute`, its neighbours at 12 px in `mute`. Light pools under the pointer, a glowing line in `acc` fixed at the top. Every colour comes from the palette; light palettes get a white pool and no glow. The scale is a loop: after Settings comes Library again, with no end-stop.
 - **Sources, in order**: Library · Shelf · Playing · Radio · Books · Podcasts · Settings.
   - Playing appears only when a track is loaded.
   - Books and Podcasts appear only when the card has some. Library is always there.
   - _Decide (phase 2):_ let people hide and reorder sources from Settings.
-- **Two clicks per source.** A single click nudges the scale 30% of the way and rests there, still on its source (OK opens it); a click back returns it. The second click in the same direction moves to the next source. The selector wraps round in both directions, taking the short way.
+- **One click per source.** Every click turns the dial the same 30°. The dial has weight: a spring (`PULL` and `DRAG` in `home.c`) carries it over, about 3% past, and back. Quick clicks add up, always in the direction you turn, also past the ends. Reduce motion makes it jump instead.
 - **Readout** (top half, y 28–160) for the source under the pointer:
 
   | Source | Readout |
@@ -250,7 +250,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   | Utilities | Alarm (its time, or Off), Sleep sounds (the one playing) and Sleep timer. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |
 
-- **The readout only changes once the pointer settles** (220 ms after the last click), fading in over 180 ms. While the pointer is away from the readout's source, the readout dims to 30%.
+- **The readout only changes once the pointer settles** (160 ms after the last click), fading in over 180 ms while it slides 14 px from the side you turn toward. While the pointer is away from the readout's source, the readout dims to 30% over 90 ms.
 - **OK** opens the source: Library → Library; Shelf → Shelf; Playing → Now Playing (and resumes if paused); Radio → Radio; Settings → Settings; Books / Podcasts → a toast until their screens are built.
 - **On wake** the pointer rests on Playing, or Radio when nothing is loaded.
 
@@ -544,7 +544,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 
 ## 15. Open questions
 
-1. Wheel clicks per turn and transitions per click (M0). Home's two clicks per source and Radio's 9 clicks between stations may need tuning after.
+1. Wheel clicks per turn and transitions per click (M0). Home's one click per source and Radio's 9 clicks between stations may need tuning after.
 2. Clock chip on the Neo (M0): found. It answers like a PCF8563 at address 0x51 on I2C0, the DAC's bus, on pins GPIO2.10 and GPIO2.11. Still to confirm on a player: that the time survives a power-off.
 3. Typeface, and whether to ship a monospace face for labels (6.2).
 4. Mixing station audio under static at high sample rates (8.5).
@@ -565,9 +565,8 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 | Vol hold → skip | 700 ms (pill and volume back at 250 ms) |
 | Fast spin | ≥ 5 clicks within 350 ms |
 | Alphabet scale stays | 700 ms after the last fast click |
-| Home: clicks per source | 2 |
-| Home: nudge springs back after | 400 ms |
-| Home: readout settles after / fades in over | 220 ms / 180 ms |
+| Home: clicks per source | 1 (prototype: 2) |
+| Home: readout settles after / fades in over | 160 ms / 180 ms (prototype: 220 ms / 180 ms) |
 | Screen slide | 240 ms, cubic ease-out |
 | Easing | `1 − e^(−16·dt)` per frame |
 | Radio: clicks between stations | 9 |

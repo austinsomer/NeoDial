@@ -52,7 +52,7 @@ When a song is loaded, turning the screen on shows the lock screen: the time, th
 
 ## Home
 
-Home is a dial of sources. Turning moves the scale: one click nudges it, a second click in the same direction moves to the next source. The dial loops, so turning on past Settings comes back to Library. The top half shows what's on the source under the pointer. OK opens it.
+Home is a dial of sources. Each click of the wheel moves to the next source. The dial loops, so turning on past Settings comes back to Library. The top half shows what's on the source under the pointer. OK opens it.
 
 The sources are Library, Playlists (when the card has some), Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
 

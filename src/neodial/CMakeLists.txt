@@ -25,6 +25,7 @@ add_library(neodial_extras STATIC
     station_editor.c
     ../extras/alarm.c
     ../extras/alarm_panel.c
+    ../extras/home_dial.c
     ../extras/panels.c
     ../extras/playlist_file.c
     ../extras/playlist_index.c
@@ -35,6 +36,7 @@ add_library(neodial_extras STATIC
 target_link_libraries(neodial_extras PRIVATE neodial_app echo_options echo_compact)
 if(CMAKE_CROSSCOMPILING)
     target_compile_options(neodial_extras PRIVATE -fno-lto -g)
+    set_source_files_properties(../extras/home_dial.c PROPERTIES COMPILE_OPTIONS -O2)
 endif()
 
 add_library(neodial_app STATIC
