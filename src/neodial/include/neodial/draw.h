@@ -70,4 +70,5 @@ enum {
 };
 
 uint8_t draw_alpha(uint8_t alpha);
+void draw_veil(Canvas *canvas, Color color, uint8_t alpha);
 Color draw_fade(Color background, Color color, uint8_t alpha);

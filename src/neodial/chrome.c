@@ -25,11 +25,6 @@ enum {
     NOTICE_ROWS = 4,
     NOTICE_MARGIN = 16,
     NOTICE_LINE_BYTES = 96,
-    SPLASH_RING_Y = 130,
-    SPLASH_RING_RADIUS = 38,
-    SPLASH_DOT_HALVES = 10,
-    SPLASH_NAME_BASELINE = 212,
-    SPLASH_CAPTION_BASELINE = 236,
 };
 
 const char CHROME_PRODUCT_NAME[] = "NeoDial";
@@ -141,34 +136,10 @@ void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, 
     draw_text(canvas, count, (Point){SCREEN_WIDTH / 2, 182}, detail);
 }
 
-void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
-                   int dot_centidegrees, int press)
+void chrome_paragraph(Canvas *canvas, DrawText style, int baseline, int gap, const char *text)
 {
-    canvas_clear(canvas, palette->bg);
-    int radius = SPLASH_RING_RADIUS - press;
-    DrawPolar track = {SCREEN_WIDTH / 2, SPLASH_RING_Y, radius};
-    draw_ring(canvas, track, 2 * DRAW_PIXEL, palette->faint);
-    draw_disc(canvas, draw_polar_point(track, dot_centidegrees), SPLASH_DOT_HALVES + 2 * press,
-              palette->acc);
-    if (window_ready()) {
-        DrawText name = {
-            .font = &FONT_NEODIAL_MEDIUM_24, .color = palette->ink, .align = DRAW_CENTER};
-        draw_text(canvas, name, (Point){SCREEN_WIDTH / 2, SPLASH_NAME_BASELINE},
-                  CHROME_PRODUCT_NAME);
-    }
-    DrawText note = {
-        .font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute, .align = DRAW_CENTER};
-    draw_text(canvas, note, (Point){SCREEN_WIDTH / 2, SPLASH_CAPTION_BASELINE}, caption);
-}
-
-void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message)
-{
-    canvas_clear(canvas, palette->bg);
-    chrome_status(canvas, palette, title, -1);
-    DrawText style = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
     char line[NOTICE_LINE_BYTES];
-    const char *rest = message;
-    int baseline = NOTICE_TOP;
+    const char *rest = text;
     for (int row = 0; row < NOTICE_ROWS && *rest != '\0'; row++) {
         LabelRow fit = label_wrap(style.font, rest, SCREEN_WIDTH - 2 * NOTICE_MARGIN);
         size_t bytes = fit.byte_count < sizeof line - 1 ? fit.byte_count : sizeof line - 1;
@@ -181,8 +152,16 @@ void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, co
         while (*rest == ' ') {
             rest++;
         }
-        baseline += NOTICE_LINE_GAP;
+        baseline += gap;
     }
+}
+
+void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message)
+{
+    canvas_clear(canvas, palette->bg);
+    chrome_status(canvas, palette, title, -1);
+    DrawText style = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
+    chrome_paragraph(canvas, style, NOTICE_TOP, NOTICE_LINE_GAP, message);
 }
 
 void chrome_minutes_seconds(char *text, uint32_t milliseconds)

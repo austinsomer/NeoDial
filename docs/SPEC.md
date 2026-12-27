@@ -230,6 +230,14 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 
 Home is the root. Every other screen is pushed from Home or from a screen above it. Hold OK pops one screen.
 
+### 7.0 Starting, updating and turning off
+
+These screens (`src/neodial/block_view.c`) use the spectrum's grid of 24 x 18 blocks and its colours: bars in `meter` (or `acc` where a palette has none), peaks in `acc` (or `ink`), letters in `ink`.
+
+- **Starting:** the bars rise in five steps while the settings, library and covers load. Then they dance for half a second and drop from left to right, leaving NEO DIAL standing in blocks, which fades into Home. This takes 1.8 s after loading. Turning the wheel or pressing OK skips it, and Reduce motion leaves it out. The movement is made up; it doesn't follow any sound.
+- **Updating:** the percentage stands in blocks, and the bars below fill from left to right, moving while the update runs. The screen is drawn at most every 150 ms, so the update stays quick. If the bars stop, the update has stopped.
+- **Turning off:** NEO DIAL in blocks.
+
 ### 7.1 Home
 
 - **Selector** (`src/extras/home_dial.c`): a circle centred at (120, 430), radius 206, of which the top arc shows. Sources sit 30° apart. Names at radius 176: the one under the pointer at 24 px in `ink`, its neighbours at 12 px in `mute`, growing and shrinking evenly as the dial turns. Minor ticks every 7.5°, a major tick at each source. The scale is a loop: after Settings comes Library again, with no end-stop. Orange pointer fixed at the top. A row of dots near the bottom shows position. A lit glass dial (version 1.2.18) was tried and dropped as too rich.

@@ -32,6 +32,7 @@
 #include "neodial/alarm.h"
 #include "neodial/alarm_panel.h"
 #include "neodial/awake.h"
+#include "neodial/block_view.h"
 #include "neodial/bt_menu.h"
 #include "neodial/catalog.h"
 #include "neodial/chrome.h"
@@ -68,11 +69,9 @@ enum {
     SCREEN_WIDTH = HAL_DISPLAY_SHORT_SIDE,
     SCREEN_HEIGHT = HAL_DISPLAY_LONG_SIDE,
     EASE_ONE = 1024,
-    FULL_TURN_CENTIDEGREES = 36000,
-    INTRO_SPIN_MS = 720,
-    INTRO_PRESS_MS = 160,
-    INTRO_PRESS_PIXELS = 4,
-    INTRO_DROP_MS = 340,
+    INTRO_HOLD_MS = BLOCK_INTRO_MS,
+    INTRO_OUT_MS = INTRO_HOLD_MS + 140,
+    INTRO_MS = INTRO_OUT_MS + 220,
     STRIP_HEIGHT = 32,
     SEND_ROWS = 4,
     SCREEN_ON_CLOCK_MHZ = 200,
@@ -275,7 +274,8 @@ static uint32_t row_hashes[SCREEN_HEIGHT];
 static FrameDiff frame_diff;
 
 static void start_up(void);
-static void show_splash(const char *caption);
+static void show_loading(int loaded);
+static void show_farewell(void);
 static void go_back(void);
 
 ECHO_STARTUP_ENTRY const AppStartup APP_STARTUP = {
@@ -1972,7 +1972,8 @@ static void save_place(void)
 
 static void power_off(void)
 {
-    show_splash("Turning off");
+    frame_diff_forget(&frame_diff);
+    show_farewell();
     listen_history_close(&app.history, app.now_ms);
     save_place();
     hal_display_set_power(false);
@@ -2598,40 +2599,23 @@ static void draw_overlays(Canvas *canvas)
     }
 }
 
-static int ease_out(uint32_t elapsed_ms, uint32_t span_ms)
+static uint8_t intro_part(uint32_t elapsed, uint32_t from, uint32_t until)
 {
-    int64_t left = EASE_ONE - (int64_t)elapsed_ms * EASE_ONE / span_ms;
-    return (int)(EASE_ONE - left * left * left / ((int64_t)EASE_ONE * EASE_ONE));
-}
-
-static int ease_in_out(uint32_t elapsed_ms, uint32_t span_ms)
-{
-    int64_t done = (int64_t)elapsed_ms * EASE_ONE / span_ms;
-    return (int)(done * done * (3 * EASE_ONE - 2 * done) / ((int64_t)EASE_ONE * EASE_ONE));
+    uint32_t passed = elapsed > from ? elapsed - from : 0;
+    uint32_t span = until - from;
+    return (uint8_t)((passed < span ? passed : span) * DRAW_OPAQUE / span);
 }
 
 static void draw_intro(Canvas *canvas, uint32_t elapsed)
 {
-    int angle = 0;
-    int press = 0;
-    int drop = 0;
-    if (elapsed < INTRO_SPIN_MS) {
-        angle = ease_out(elapsed, INTRO_SPIN_MS) * FULL_TURN_CENTIDEGREES / EASE_ONE;
-    } else if (elapsed < INTRO_SPIN_MS + INTRO_PRESS_MS) {
-        uint32_t pressed = elapsed - INTRO_SPIN_MS;
-        uint32_t half = INTRO_PRESS_MS / 2;
-        uint32_t depth = pressed < half ? pressed : INTRO_PRESS_MS - pressed;
-        press = (int)(depth * INTRO_PRESS_PIXELS / half);
+    if (elapsed < INTRO_OUT_MS) {
+        block_intro_draw(canvas, app.palette, elapsed);
+        uint8_t gone = intro_part(elapsed, INTRO_HOLD_MS, INTRO_OUT_MS);
+        draw_veil(canvas, app.palette->bg, gone);
     } else {
-        uint32_t falling = elapsed - INTRO_SPIN_MS - INTRO_PRESS_MS;
-        drop = ease_in_out(falling, INTRO_DROP_MS) * SCREEN_HEIGHT / EASE_ONE;
-    }
-    Canvas lowered = *canvas;
-    lowered.bounds.y -= drop;
-    lowered.clip.y -= drop;
-    lowered.clip = rect_intersection(lowered.clip, (Rect){0, 0, SCREEN_WIDTH, SCREEN_HEIGHT});
-    if (lowered.clip.width > 0 && lowered.clip.height > 0) {
-        chrome_splash(&lowered, app.palette, "", angle, press);
+        draw_screen(canvas, SCREEN_HOME);
+        uint8_t shown = intro_part(elapsed, INTRO_OUT_MS, INTRO_MS);
+        draw_veil(canvas, app.palette->bg, (uint8_t)(DRAW_OPAQUE - shown));
     }
 }
 
@@ -2639,8 +2623,9 @@ static void draw_frame(void *context, Canvas *canvas)
 {
     (void)context;
     uint32_t intro_elapsed = app.now_ms - app.intro_started_ms;
-    if (app.intro && intro_elapsed < INTRO_SPIN_MS + INTRO_PRESS_MS) {
+    if (app.intro && top() == SCREEN_HOME && !app.slide.active) {
         draw_intro(canvas, intro_elapsed);
+        draw_overlays(canvas);
         return;
     }
     int offset = slide_offset(&app.slide, SCREEN_WIDTH, app.now_ms);
@@ -2652,9 +2637,6 @@ static void draw_frame(void *context, Canvas *canvas)
         draw_shifted(canvas, top(), offset * direction);
     }
     draw_overlays(canvas);
-    if (app.intro) {
-        draw_intro(canvas, intro_elapsed);
-    }
 }
 
 static void write_strip(void *context, Rect area, const Color *pixels)
@@ -3276,20 +3258,24 @@ ECHO_STARTUP_CODE static void start_engine(void)
     app.history.clock = &app.clock.clock;
     app.prefs = prefs_load();
     apply_look();
-    show_splash("");
+    frame_diff_forget(&frame_diff);
+    show_loading(0);
     equalizer_store_load(&app.equalizer);
     library_store_open(&app.library);
+    show_loading(MOTION_ONE / 4);
     player_init(&app.player, &app.library.library);
     settings_store_restore_playback(&app.settings, &app.player, hal_clock_microseconds());
     player_restore(&app.player);
     up_next_clear(&app.player.up_next);
     setup_apply_hardware(&app.settings.settings);
     equalizer_store_apply(&app.equalizer);
+    show_loading(MOTION_ONE / 2);
     cover_cache_open(&app.covers, &app.library.library);
     spoken_store_load(&app.spoken, &app.library.library);
     song_favorites_load(&app.songs, &app.library.library);
     player_set_resume(&app.player, spoken_store_resume(&app.spoken));
     bluetooth_link_start(&app.bluetooth, NULL, hal_clock_milliseconds());
+    show_loading(3 * MOTION_ONE / 4);
 }
 
 ECHO_STARTUP_CODE static void start_up(void)
@@ -3323,6 +3309,7 @@ ECHO_STARTUP_CODE static void start_up(void)
               home_wake_source(has_track()), now_ms);
     ensure_stations();
     refresh_view();
+    show_loading(MOTION_ONE);
 }
 
 void app_start(void)
@@ -3402,8 +3389,8 @@ void app_step(void)
     }
     follow_status();
     follow_awake();
-    if (app.intro && (!app.display_on || app.now_ms - app.intro_started_ms >=
-                                             INTRO_SPIN_MS + INTRO_PRESS_MS + INTRO_DROP_MS)) {
+    if (app.intro && (!app.display_on || top() != SCREEN_HOME || home_moving(&app.home) ||
+                      app.now_ms - app.intro_started_ms >= INTRO_MS)) {
         app.intro = false;
         app.dirty = true;
     }
@@ -3446,17 +3433,40 @@ typedef struct Notice {
     const char *message;
 } Notice;
 
-static void draw_splash(void *context, Canvas *canvas)
+static void draw_loading(void *context, Canvas *canvas)
 {
-    const Notice *notice = context;
-    chrome_splash(canvas, app.palette, notice->message, 0, 0);
+    const int *loaded = context;
+    block_loading_draw(canvas, app.palette, *loaded);
 }
 
-static void show_splash(const char *caption)
+static void show_loading(int loaded)
 {
-    Notice notice = {.title = "", .message = caption};
-    frame_diff_forget(&frame_diff);
-    render_with((FrameDrawer){.draw = draw_splash, .context = &notice});
+    render_with((FrameDrawer){.draw = draw_loading, .context = &loaded});
+}
+
+static void draw_farewell(void *context, Canvas *canvas)
+{
+    (void)context;
+    block_name_draw(canvas, app.palette, "Turning off");
+}
+
+static void show_farewell(void)
+{
+    render_with((FrameDrawer){.draw = draw_farewell, .context = NULL});
+}
+
+static void draw_update(void *context, Canvas *canvas)
+{
+    const Palette *palette = app.palette != NULL ? app.palette : palette_of(PALETTE_PAPER);
+    block_update_draw(canvas, palette, context);
+}
+
+void app_show_update(const char *title, const char *note, int permille)
+{
+    UpdateLook look = {
+        .title = title, .note = note, .permille = permille, .now_ms = hal_clock_milliseconds()};
+    render_with((FrameDrawer){.draw = draw_update, .context = &look});
+    app.dirty = true;
 }
 
 static void draw_notice(void *context, Canvas *canvas)

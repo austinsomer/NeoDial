@@ -20,6 +20,9 @@ enum {
     PERCENT_CAPACITY = 8,
     PERCENT_STEP = 5,
     PERCENT = 100,
+    PERMILLE = 1000,
+    NO_NUMBER = -1,
+    FRAME_MS = 150,
     HIGHEST_NUMBER = 97,
     SMALL_MODEL_HIGHEST_NUMBER = 999,
     HUNDREDS_AT = 6,
@@ -50,6 +53,25 @@ static bool read_update(void *context, uint32_t offset, void *buffer, uint32_t l
     return fat_read(&volume, &file, offset, buffer, length);
 }
 
+#ifdef ECHO_BOARD_NEO
+static uint32_t shown_ms;
+
+static void show_installing(uint32_t permille)
+{
+    shown_ms = hal_clock_milliseconds();
+    app_show_update(install_title, "Don't turn the player off", (int)permille);
+    board_display_service();
+}
+
+static void report(void *context, uint32_t done, uint32_t total)
+{
+    (void)context;
+    last_percent = done * PERCENT / total;
+    if (done == total || hal_clock_milliseconds() - shown_ms >= FRAME_MS) {
+        show_installing(done * PERMILLE / total);
+    }
+}
+#else
 static void show_percent(uint32_t percent)
 {
     char text[MESSAGE_CAPACITY];
@@ -72,6 +94,7 @@ static void report(void *context, uint32_t done, uint32_t total)
         show_percent(percent);
     }
 }
+#endif
 
 static bool open_highest_small_model(void)
 {
@@ -127,12 +150,12 @@ static void switch_off_after_install(void)
 {
     const char *title = i18n_text(STR_UPDATE_INSTALLED);
     if (usb_vbus_present()) {
-        app_show_notice(title, "Unplug the cable to finish.");
+        app_show_update(title, "Unplug the cable to finish", PERMILLE);
         while (usb_vbus_present()) {
             board_display_service();
         }
     }
-    app_show_notice(title, "Switching off. Switch it on to start the new version.");
+    app_show_update(title, "Switching off. Turn it on to start the new version", PERMILLE);
     uint32_t start = hal_clock_milliseconds();
     while (hal_clock_milliseconds() - start < SWITCH_OFF_NOTICE_MS) {
         board_display_service();
@@ -216,7 +239,11 @@ static void install(const UpdateFile *update, const UpdateStorage *storage, bool
 {
     install_title = i18n_text(stock ? STR_UPDATE_INSTALLING_FIIO : STR_UPDATE_INSTALLING);
     last_percent = 0;
+#ifdef ECHO_BOARD_NEO
+    show_installing(0);
+#else
     show_percent(0);
+#endif
     shared->flash_rewritten = true;
     bool installed = updater_install(update, storage, (UpdateProgress){report, NULL});
 #ifdef ECHO_BOARD_NEO
@@ -254,7 +281,11 @@ void update_after_usb(UsbShared *state)
     StringBuilder builder = string_builder_make(text, sizeof text);
     const char *arguments[] = {name};
     i18n_format(&builder, STR_UPDATE_CHECKING, arguments, 1);
+#ifdef ECHO_BOARD_NEO
+    app_show_update("Checking update", name, NO_NUMBER);
+#else
     app_show_notice(i18n_text(STR_UPDATE_TITLE), text);
+#endif
     UpdateCheck check = updater_check(&update, &storage);
     if (check == UPDATE_VALID || check == UPDATE_STOCK) {
         install(&update, &storage, check == UPDATE_STOCK);

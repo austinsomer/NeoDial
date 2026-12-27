@@ -5,6 +5,7 @@
 
 #include "core/string_builder.h"
 #include "gfx/canvas.h"
+#include "neodial/draw.h"
 #include "neodial/palette.h"
 
 enum {
@@ -28,8 +29,7 @@ void chrome_hold(Canvas *canvas, const Palette *palette, const char *text, int d
 void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most);
 void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail);
 void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message);
-void chrome_splash(Canvas *canvas, const Palette *palette, const char *caption,
-                   int dot_centidegrees, int press);
+void chrome_paragraph(Canvas *canvas, DrawText style, int baseline, int gap, const char *text);
 
 extern const char CHROME_PRODUCT_NAME[];
 void chrome_minutes_seconds(char *text, uint32_t milliseconds);

@@ -41,6 +41,7 @@ endif()
 add_library(neodial_app STATIC
     app.c
     awake.c
+    block_view.c
     catalog.c
     dial.c
     chrome.c

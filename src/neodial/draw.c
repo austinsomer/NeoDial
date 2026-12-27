@@ -503,3 +503,18 @@ Color draw_fade(Color background, Color color, uint8_t alpha)
 {
     return color_blend(background, color, draw_alpha(alpha));
 }
+
+void draw_veil(Canvas *canvas, Color color, uint8_t alpha)
+{
+    Rect area = rect_intersection(canvas->clip, canvas->bounds);
+    uint8_t cover = draw_alpha(alpha);
+    if (cover == 0) {
+        return;
+    }
+    for (int y = area.y; y < area.y + area.height; y++) {
+        Color *row = canvas->pixels + (y - canvas->bounds.y) * canvas->bounds.width;
+        for (int x = area.x - canvas->bounds.x; x < area.x - canvas->bounds.x + area.width; x++) {
+            row[x] = color_blend(row[x], color, cover);
+        }
+    }
+}
