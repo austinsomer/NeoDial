@@ -247,6 +247,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   | Shelf | The album where you left the Shelf: its cover in a small jewel case, with its title, artist and year beside it. |
   | Library | LIBRARY, the number of songs, artists, albums and playlists. |
   | Books / Podcasts | What's in progress and how far, or new episodes. |
+  | Utilities | Sleep sounds (the one playing) and Sleep timer. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |
 
 - **The readout only changes once the pointer settles** (220 ms after the last click), fading in over 180 ms. While the pointer is away from the readout's source, the readout dims to 30%.
@@ -319,7 +320,7 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 - Lists of more than ten rows show a thin marker at the right edge while they move, which fades out 0.9 s after they stop. Text too long for its place fades out at the edge instead of ending in "…".
 - A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), Battery % (the number in the status bar), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about). **Time and date** opens a list of Hour, Minute, Day, Month and Year under a Back row: OK takes hold of a field, the wheel changes it (wrapping, with the day kept inside the month), OK sets the clock chip and moves to the next field. **Clock** switches between 24-hour and 12-hour.
 - **OK** changes the value under the pointer, or opens its screen.
-- **Sleep timer** cycles Off → 15 → 30 → 60 min. When it ends, playback pauses and a toast says so.
+- **Sleep timer** cycles Off → 15 → 30 → 45 → 60 → 90 → 120 min. The volume falls over its last 60 s (`SETUP_SLEEP_FADE_MS`) without changing the volume setting. When it ends, playback pauses and a toast says so.
 
 ### 7.8 Radio stations editor
 
@@ -348,6 +349,13 @@ All four screens are fixed pointer lists whose first row is "‹ Back", with the
 - With nothing loaded, or with Lock screen off, waking shows Home.
 
 ---
+
+### 7.10 Utilities and sleep sounds
+
+- Utilities is a source on Home, between Podcasts and Settings. It opens a list: Sleep sounds and Sleep timer.
+- **Sleep sounds**: six loops, then Timer. The sounds are `/.echo/sounds/<name>.flac`, made by `tools/make_sounds.py` so that the end runs into the start. The player (`src/extras/sounder.c`) drives the audio itself: it releases the music, plays the file and always queues the same file again, so the loop is gapless. A missing file shows a toast.
+- Starting the first sound sets the shared sleep timer to the page's own Timer value (default 45 min, saved in the preferences). Changing sound keeps the time left.
+- With the screen off or on the lock screen, OK stops and restarts the sound. Holding a volume button changes sound. Unplugging the jack, losing Bluetooth or pressing pause on the headphones stops it.
 
 ## 8. Radio engine
 
@@ -562,7 +570,7 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 | Minimum music per station | 3600 s (prototype: 1500 s) |
 | Volume steps | 0–50 |
 | Now Playing constants | `docs/now-playing.md` section 12 |
-| Sleep timer | Off, 15, 30, 60 min |
+| Sleep timer | Off, 15, 30, 45, 60, 90, 120 min; fades over the last 60 s |
 
 ## Appendix B: strings
 

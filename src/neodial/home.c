@@ -18,6 +18,7 @@ HomeSources home_sources(bool playing, bool playlists, bool books, bool podcasts
     add(&sources, HOME_RADIO, true);
     add(&sources, HOME_BOOKS, books);
     add(&sources, HOME_PODCASTS, podcasts);
+    add(&sources, HOME_UTILITIES, true);
     add(&sources, HOME_SETTINGS, true);
     return sources;
 }

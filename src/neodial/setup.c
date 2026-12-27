@@ -66,7 +66,7 @@ static const char *const LOCK_SCREENS[LOCK_SCREEN_COUNT] = {"Cover", "Spectrum",
 
 static const char *const LEVELLINGS[REPLAY_GAIN_COUNT] = {"Off", "By song", "By album"};
 
-static const uint8_t SLEEP_MINUTES[SETUP_SLEEP_CHOICES] = {0, 15, 30, 60};
+static const uint8_t SLEEP_MINUTES[SETUP_SLEEP_CHOICES] = {0, 15, 30, 45, 60, 90, 120};
 
 static const char *const PRESET_NAMES[] = {"Off",  "Retro",  "Bass",   "Heavy", "Pop",
                                            "Jazz", "Unique", "Custom", "File"};
@@ -91,6 +91,37 @@ void setup_sleep_text(const SleepTimer *sleep, uint32_t now_ms, char *buffer, ui
     uint32_t left = (int32_t)(sleep->ends_ms - now_ms) > 0 ? sleep->ends_ms - now_ms : 0;
     string_builder_append_unsigned(&builder, (left + SETUP_MINUTE_MS - 1) / SETUP_MINUTE_MS);
     string_builder_append(&builder, " min left");
+}
+
+void setup_sleep_choice_text(uint8_t choice, char *buffer, uint32_t capacity)
+{
+    StringBuilder builder = string_builder_make(buffer, capacity);
+    if (choice == 0) {
+        string_builder_append(&builder, "Off");
+        return;
+    }
+    string_builder_append_unsigned(&builder, SLEEP_MINUTES[choice]);
+    string_builder_append(&builder, " min");
+}
+
+void setup_sleep_set(SleepTimer *sleep, uint8_t choice, uint32_t now_ms)
+{
+    *sleep = (SleepTimer){.choice = choice,
+                          .ends_ms = now_ms + SLEEP_MINUTES[choice] * (uint32_t)SETUP_MINUTE_MS};
+}
+
+void setup_sleep_next(SleepTimer *sleep, uint32_t now_ms)
+{
+    setup_sleep_set(sleep, (uint8_t)((sleep->choice + 1) % SETUP_SLEEP_CHOICES), now_ms);
+}
+
+uint32_t setup_sleep_portion(const SleepTimer *sleep, uint32_t now_ms, uint32_t whole)
+{
+    int32_t left = (int32_t)(sleep->ends_ms - now_ms);
+    if (sleep->choice == 0 || left >= SETUP_SLEEP_FADE_MS) {
+        return whole;
+    }
+    return left <= 0 ? 1 : (uint32_t)left * whole / SETUP_SLEEP_FADE_MS;
 }
 
 bool setup_sleep_ended(SleepTimer *sleep, uint32_t now_ms)
@@ -293,13 +324,6 @@ static void next_equalizer(EqualizerStore *equalizer)
     (void)equalizer_store_save(equalizer);
 }
 
-static void next_sleep(Setup *setup)
-{
-    SleepTimer *sleep = setup->sleep;
-    sleep->choice = (sleep->choice + 1) % SETUP_SLEEP_CHOICES;
-    sleep->ends_ms = setup->now_ms + SLEEP_MINUTES[sleep->choice] * (uint32_t)SETUP_MINUTE_MS;
-}
-
 void setup_apply_hardware(const Settings *settings)
 {
     settings_store_apply_hardware(settings);
@@ -368,7 +392,7 @@ SetupResult setup_press(Setup *setup, int index)
         next_levelling(setup);
         return SETUP_CHANGED;
     case SETUP_SLEEP:
-        next_sleep(setup);
+        setup_sleep_next(setup->sleep, setup->now_ms);
         return SETUP_CHANGED;
     case SETUP_BLUETOOTH:
         return SETUP_OPEN_BLUETOOTH;

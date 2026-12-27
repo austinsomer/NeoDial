@@ -27,6 +27,8 @@ add_library(neodial_extras STATIC
     ../extras/playlist_file.c
     ../extras/playlist_index.c
     ../extras/playlist_panel.c
+    ../extras/sounder.c
+    ../extras/utility_panel.c
 )
 target_link_libraries(neodial_extras PRIVATE neodial_app echo_options echo_compact)
 if(CMAKE_CROSSCOMPILING)

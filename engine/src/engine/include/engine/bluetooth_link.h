@@ -47,6 +47,8 @@ typedef struct BluetoothLink {
     bool fresh;
     bool restarting;
     bool holding;
+    bool sounding;
+    bool sound_stopped;
     HalBluetoothDevice target;
     HalBluetoothDevice linked;
     uint32_t retried_ms;

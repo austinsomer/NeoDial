@@ -52,6 +52,7 @@
 #include "neodial/row_list.h"
 #include "neodial/setup.h"
 #include "neodial/song_favorites.h"
+#include "neodial/sounder.h"
 #include "neodial/spoken_lists.h"
 #include "neodial/station_editor.h"
 #include "neodial/station_player.h"
@@ -88,6 +89,7 @@ enum {
     MARKER_MS = 900,
     MARKER_FADE_MS = 300,
     NO_ALBUM = -1,
+    HUSH_MS = 1000,
     TOAST_BYTES = 96,
     PAGE_LISTS = 2,
     CLOCK_PAGE = 0,
@@ -199,6 +201,9 @@ typedef struct NeoDialApp {
     char sleep_text[24];
     Prefs prefs;
     SleepTimer sleep;
+    Sounder sounder;
+    SounderLevel level;
+    uint32_t hush_until_ms;
     SpokenStore spoken;
     bool books_present;
     bool podcasts_present;
@@ -323,6 +328,11 @@ static ScreenKind top(void)
     return app.stack[app.depth - 1];
 }
 
+static bool sounding(void)
+{
+    return app.sounder.sound != SOUNDER_NONE;
+}
+
 static bool in_library(void)
 {
     return top() == SCREEN_LIBRARY_EVEN || top() == SCREEN_LIBRARY_ODD;
@@ -440,10 +450,23 @@ static void refresh_clock_and_battery(void)
     }
 }
 
+static bool on_panel(ScreenKind screen)
+{
+    return screen == SCREEN_PANEL_EVEN || screen == SCREEN_PANEL_ODD;
+}
+
+static RowList *panel_list(ScreenKind screen)
+{
+    return &app.page_lists[screen == SCREEN_PANEL_ODD ? 1 : 0];
+}
+
 static void refresh_settings(void)
 {
     row_list_refresh(&app.settings_list);
     row_list_refresh(&app.group_list);
+    if (on_panel(top())) {
+        row_list_refresh(panel_list(top()));
+    }
 }
 
 static void refresh_view(void)
@@ -454,6 +477,7 @@ static void refresh_view(void)
     app.view.settings.equalizer = setup_equalizer_name(&app.equalizer);
     setup_sleep_text(&app.sleep, app.now_ms, app.sleep_text, sizeof app.sleep_text);
     app.view.settings.sleep_timer = app.sleep_text;
+    app.view.settings.sounds = sounder_name(app.sounder.sound);
     refresh_playing();
     refresh_clock_and_battery();
     refresh_sources();
@@ -493,6 +517,8 @@ static ScreenKind screen_of(HomeSource source)
         return SCREEN_BOOKS;
     case HOME_PODCASTS:
         return SCREEN_PODCASTS;
+    case HOME_UTILITIES:
+        return SCREEN_PANEL_EVEN;
     case HOME_SETTINGS:
         return SCREEN_SETTINGS;
     case HOME_SOURCE_COUNT:
@@ -705,7 +731,12 @@ static void open_bluetooth(void)
 static void step_bluetooth(void)
 {
     app.bluetooth.toast_text[0] = '\0';
+    app.bluetooth.sounding = sounding();
+    app.bluetooth.sound_stopped = false;
     bluetooth_link_step(&app.bluetooth, &app.player, app.now_ms);
+    if (app.bluetooth.sound_stopped) {
+        (void)sounder_toggle(&app.sounder, &app.player);
+    }
     if (app.bluetooth.toast_text[0] != '\0') {
         show_toast(app.bluetooth.toast_text);
         app.dirty = true;
@@ -1154,22 +1185,18 @@ static void open_books(void)
 
 static PanelHost panel_host(void)
 {
-    return (PanelHost){.panels = &app.panels, .store = &app.library, .player = &app.player};
+    return (PanelHost){.panels = &app.panels,
+                       .store = &app.library,
+                       .player = &app.player,
+                       .sounder = &app.sounder,
+                       .sleep = &app.sleep,
+                       .prefs = &app.prefs,
+                       .now_ms = app.now_ms};
 }
 
 static ScreenKind panel_screen(int depth)
 {
     return depth % 2 == 0 ? SCREEN_PANEL_EVEN : SCREEN_PANEL_ODD;
-}
-
-static bool on_panel(ScreenKind screen)
-{
-    return screen == SCREEN_PANEL_EVEN || screen == SCREEN_PANEL_ODD;
-}
-
-static RowList *panel_list(ScreenKind screen)
-{
-    return &app.page_lists[screen == SCREEN_PANEL_ODD ? 1 : 0];
 }
 
 static void open_panel(PanelKind kind)
@@ -1330,6 +1357,9 @@ static void open_source(HomeSource source)
         show_library_level(app.library_menu.depth - 1);
     } else if (screen == SCREEN_RADIO) {
         open_radio();
+        return;
+    } else if (screen == SCREEN_PANEL_EVEN) {
+        open_panel(PANEL_UTILITIES);
         return;
     } else if (screen == SCREEN_SETTINGS) {
         row_list_open(&app.settings_list, SETUP_MENU_ROWS, 0, true);
@@ -1558,6 +1588,9 @@ static bool can_go_back(PlayerStatus status)
 static const char *skip_text(int direction)
 {
     PlayerStatus status = playback();
+    if (sounding()) {
+        return direction > 0 ? "Next sound \xE2\x80\xBA" : "\xE2\x80\xB9 Previous sound";
+    }
     if (!status.has_track) {
         return "Nothing is playing";
     }
@@ -1621,6 +1654,10 @@ static void follow_cover_slide(uint32_t fraction)
 
 static void skip_song(int direction)
 {
+    if (sounder_skip(&app.sounder, &app.player, direction)) {
+        show_toast(sounder_name(app.sounder.sound));
+        return;
+    }
     PlayerStatus status = playback();
     if (!status.has_track || (direction > 0 && !can_go_next(status))) {
         return;
@@ -1882,11 +1919,18 @@ static void power_off(void)
     hal_power_off();
 }
 
+static void play_or_pause(void)
+{
+    if (!hal_system_load_extras() || !sounder_toggle(&app.sounder, &app.player)) {
+        player_toggle_pause(&app.player);
+    }
+}
+
 static void act_in_the_dark(InputAction action)
 {
     switch (action.kind) {
     case INPUT_OK:
-        player_toggle_pause(&app.player);
+        play_or_pause();
         return;
     case INPUT_POWER:
         set_display(true);
@@ -2047,7 +2091,7 @@ static void press_ok(void)
         panel_press();
         return;
     case SCREEN_LOCK:
-        player_toggle_pause(&app.player);
+        play_or_pause();
         return;
     }
 }
@@ -2826,7 +2870,7 @@ static void update_screens(uint32_t fraction)
 
 static void follow_awake(void)
 {
-    if (app.usb_power || playback().state == PLAYER_PLAYING) {
+    if (app.usb_power || sounding() || playback().state == PLAYER_PLAYING) {
         awake_busy(&app.awake, app.now_ms);
     }
     AwakeTimes times = {.screen_ms = settings_screen_timeout_ms(&app.settings.settings),
@@ -2976,6 +3020,7 @@ static void rescan_library(void)
 {
     listen_history_close(&app.history, app.now_ms);
     spoken_store_flush(&app.spoken, playback(), app.now_ms);
+    sounder_stop(&app.sounder);
     player_release_output(&app.player);
     cover_cache_close(&app.covers);
     library_store_close(&app.library);
@@ -3048,6 +3093,8 @@ ECHO_STARTUP_CODE static void start_up(void)
     hal_power_confirm_start(false);
     hal_display_set_rotation(HAL_DISPLAY_PORTRAIT);
     input_init(&app.input);
+    sounder_init(&app.sounder);
+    app.hush_until_ms = now_ms;
     start_engine();
     uint16_t shelf_folder = 0;
     app.books_present = spoken_shelf_folder(library(), SPOKEN_AUDIOBOOK, &shelf_folder);
@@ -3085,6 +3132,13 @@ static void follow_meter(void)
     }
 }
 
+static void follow_level(void)
+{
+    bool hushed = (int32_t)(app.hush_until_ms - app.now_ms) > 0;
+    uint32_t portion = hushed ? 1 : setup_sleep_portion(&app.sleep, app.now_ms, SOUNDER_WHOLE);
+    sounder_level(&app.level, app.player.volume, portion);
+}
+
 void app_step(void)
 {
     hal_audio_service();
@@ -3107,9 +3161,13 @@ void app_step(void)
         if (playback().state == PLAYER_PLAYING) {
             player_toggle_pause(&app.player);
         }
+        sounder_stop(&app.sounder);
+        app.hush_until_ms = app.now_ms + HUSH_MS;
         show_toast("Sleep timer ended");
         app.dirty = true;
     }
+    sounder_step(&app.sounder, &app.player);
+    follow_level();
     step_bluetooth();
     read_input();
     if (app.display_on) {
@@ -3222,6 +3280,9 @@ void app_release_audio(void)
     }
     app.now_ms = hal_clock_milliseconds();
     save_place();
+    if (hal_system_load_extras()) {
+        sounder_stop(&app.sounder);
+    }
     player_release_output(&app.player);
     bluetooth_link_sleep(&app.bluetooth);
 }

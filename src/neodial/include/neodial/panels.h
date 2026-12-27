@@ -6,7 +6,10 @@
 #include "engine/library_store.h"
 #include "engine/player.h"
 #include "library/library_browse.h"
+#include "neodial/prefs.h"
 #include "neodial/row_list.h"
+#include "neodial/setup.h"
+#include "neodial/sounder.h"
 
 enum {
     PANEL_DEPTH = 6,
@@ -21,7 +24,9 @@ typedef enum PanelKind {
     PANEL_PLAYLIST_PICK,
     PANEL_PLAYLIST_NAME,
     PANEL_PLAYLIST_MENU,
-    PANEL_PLAYLIST_DELETE
+    PANEL_PLAYLIST_DELETE,
+    PANEL_UTILITIES,
+    PANEL_SOUNDS
 } PanelKind;
 
 typedef enum PanelAct {
@@ -63,7 +68,11 @@ typedef struct Panels {
 typedef struct PanelHost {
     Panels *panels;
     LibraryStore *store;
-    const Player *player;
+    Player *player;
+    Sounder *sounder;
+    SleepTimer *sleep;
+    Prefs *prefs;
+    uint32_t now_ms;
 } PanelHost;
 
 typedef struct PanelView {

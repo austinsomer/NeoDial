@@ -143,10 +143,9 @@ int playlist_panel_rows(const PanelHost *host, PanelKind kind)
         return NEW_ROW + 1 + presets_left(host);
     case PANEL_PLAYLIST_MENU:
         return MENU_ROWS;
-    case PANEL_PLAYLIST_DELETE:
+    default:
         return DELETE_ROWS;
     }
-    return 1;
 }
 
 int playlist_panel_first(const PanelHost *host, PanelKind kind)
@@ -453,10 +452,9 @@ PanelAnswer playlist_panel_ok(const PanelHost *host, PanelKind kind, int index)
         return index == MENU_ADD_ROW
                    ? add_playing(host)
                    : (PanelAnswer){.act = PANEL_OPEN, .kind = PANEL_PLAYLIST_DELETE};
-    case PANEL_PLAYLIST_DELETE:
+    default:
         return index == DELETE_ROW ? delete_playlist(host) : answer(PANEL_LEAVE);
     }
-    return answer(PANEL_STAY);
 }
 
 bool panel_subject(PlaylistSubject *subject, const Library *library, BrowseQuery query,

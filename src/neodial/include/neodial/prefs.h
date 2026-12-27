@@ -7,7 +7,9 @@
 
 enum {
     PREFS_VERSION = 1,
-    PREFS_BYTES = 32
+    PREFS_BYTES = 32,
+    PREFS_SOUNDS_TIMER = 3,
+    PREFS_SOUNDS_TIMERS = 7
 };
 
 #define PREFS_NO_STATION UINT32_C(0xFFFFFFFF)
@@ -37,6 +39,7 @@ typedef struct Prefs {
     bool hide_battery_percent;
     bool twelve_hour;
     bool hide_books;
+    uint8_t sounds_timer;
     uint32_t station_id;
     int32_t needle;
 } Prefs;

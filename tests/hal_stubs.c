@@ -1,5 +1,7 @@
 #include "hal_stubs.h"
 
+#include <string.h>
+
 #include <stddef.h>
 
 #include "hal/audio.h"
@@ -84,23 +86,28 @@ uint32_t hal_clock_milliseconds(void)
     return 0;
 }
 
+StubAudio stub_audio;
+
 bool hal_audio_play(const char *path, uint32_t start_ms, uint32_t token)
 {
-    (void)path;
     (void)start_ms;
-    (void)token;
-    return false;
+    if (!stub_audio.works) {
+        return false;
+    }
+    strncpy(stub_audio.path, path, sizeof stub_audio.path - 1);
+    stub_audio.status = (HalAudioStatus){.state = HAL_AUDIO_PLAYING, .token = token};
+    return true;
 }
 
 bool hal_audio_queue_next(const char *path, uint32_t token)
 {
-    (void)path;
-    (void)token;
-    return false;
+    stub_audio.next_token = path != NULL ? token : 0;
+    return stub_audio.works;
 }
 
 void hal_audio_pause(void)
 {
+    stub_audio.status.state = HAL_AUDIO_PAUSED;
 }
 
 void hal_audio_resume(void)
@@ -114,7 +121,8 @@ void hal_audio_seek(uint32_t position_ms)
 
 void hal_audio_set_volume(uint8_t level)
 {
-    (void)level;
+    stub_audio.volume = level;
+    stub_audio.volume_changes++;
 }
 
 void hal_audio_set_replay_gain(int8_t track_half_db, int8_t album_half_db, bool album_known)
@@ -126,12 +134,12 @@ void hal_audio_set_replay_gain(int8_t track_half_db, int8_t album_half_db, bool 
 
 HalAudioStatus hal_audio_status(void)
 {
-    return (HalAudioStatus){0};
+    return stub_audio.status;
 }
 
 HalAudioJack hal_audio_jack(void)
 {
-    return (HalAudioJack)0;
+    return stub_audio.jack;
 }
 
 HalAudioRefusal hal_audio_refusal(void)

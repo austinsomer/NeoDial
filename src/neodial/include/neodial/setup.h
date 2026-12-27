@@ -60,7 +60,8 @@ typedef enum SetupResult {
 } SetupResult;
 
 enum {
-    SETUP_SLEEP_CHOICES = 4,
+    SETUP_SLEEP_CHOICES = 7,
+    SETUP_SLEEP_FADE_MS = 60000,
     SETUP_MINUTE_MS = 60000
 };
 
@@ -91,6 +92,10 @@ int setup_group_item(SetupGroup group, int index);
 bool setup_row(void *context, int index, ListRow *row);
 SetupResult setup_press(Setup *setup, int index);
 void setup_sleep_text(const SleepTimer *sleep, uint32_t now_ms, char *buffer, uint32_t capacity);
+void setup_sleep_choice_text(uint8_t choice, char *buffer, uint32_t capacity);
+void setup_sleep_set(SleepTimer *sleep, uint8_t choice, uint32_t now_ms);
+void setup_sleep_next(SleepTimer *sleep, uint32_t now_ms);
+uint32_t setup_sleep_portion(const SleepTimer *sleep, uint32_t now_ms, uint32_t whole);
 bool setup_sleep_ended(SleepTimer *sleep, uint32_t now_ms);
 const char *setup_equalizer_name(const EqualizerStore *equalizer);
 void setup_apply_hardware(const Settings *settings);

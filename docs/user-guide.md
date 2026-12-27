@@ -97,6 +97,16 @@ Settings → Sound → Radio stations shows, hides, moves and adds stations (by 
 
 Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one called `Podcasts`. They then get their own sources on Home, and they remember where you stopped. Audiobooks are in the Library menu too. To take them off both, set Settings, Display, Audiobooks to Hidden; the files stay on the card.
 
+## Sleep sounds
+
+Utilities on Home opens Sleep sounds: Rain, Thunderstorm, Waves, Crickets, Fire and Brown noise. OK on a sound plays it over and over without a gap, and OK again stops it. Music stops when a sound starts, and starting a song stops the sound.
+
+**Timer**, below the sounds, is how long a sound plays: Off, 15, 30, 45, 60, 90 or 120 minutes. It starts by itself with the first sound, and the volume goes down slowly in the last minute. Utilities also has the **Sleep timer** for music, the same one as in Settings.
+
+With the screen off, OK stops the sound and starts it again, and holding a volume button changes to the next or previous sound. Unplugging the headphones or losing the Bluetooth connection stops it.
+
+The sounds are files on the card, in `/.echo/sounds`. `python3 tools/make_sounds.py <folder>` makes them (it needs numpy and ffmpeg); copy the `.flac` files it writes into that folder. Leave the folder alone when you tidy the card.
+
 ## Bluetooth
 
 Settings → Bluetooth → On, then Pair new device, and pick your headphones from the list. NeoDial reconnects to remembered headphones; a remembered device can also be connected, disconnected or forgotten from its own page. Headphone buttons for play, pause, next and previous work.
@@ -160,7 +170,7 @@ Settings opens on Bluetooth and four groups, each showing its most useful value.
 
 | Setting | What it does |
 |---|---|
-| Sleep timer | Off, 15, 30 or 60 minutes, then pause |
+| Sleep timer | Off, 15, 30, 45, 60, 90 or 120 minutes, then pause. The volume goes down in the last minute |
 | Auto off | Switches off after a while with nothing playing (never while playing or charging) |
 | Battery % | On: the percentage shows beside the battery at the top of every screen |
 | Battery | Charge level |

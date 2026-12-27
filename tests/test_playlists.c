@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "app/startup.h"
 #include "check.h"
 #include "library/library_builder.h"
 #include "library/playlist_reader.h"
@@ -23,6 +24,15 @@ enum {
 
 static const char DRIVE[] = "/Playlists/Drive.m3u8";
 static const char EVENING[] = "/Playlists/Evening.m3u";
+
+const AppStartup *app_startup_borrow(void)
+{
+    return NULL;
+}
+
+void app_startup_return(void)
+{
+}
 
 typedef struct Bytes {
     uint8_t *data;

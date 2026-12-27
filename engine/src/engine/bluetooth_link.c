@@ -6,6 +6,22 @@
 #include "core/string_builder.h"
 #include "hal/audio.h"
 
+static PlayerState state_of(const BluetoothLink *link, const Player *player)
+{
+    return link->sounding ? PLAYER_PLAYING : player->state;
+}
+
+static void pause_sound(BluetoothLink *link, Player *player)
+{
+    if (link->sounding) {
+        link->sounding = false;
+        link->sound_stopped = true;
+    } else {
+        player_toggle_pause(player);
+    }
+    link->player_state = (uint8_t)state_of(link, player);
+}
+
 static bool same_address(const HalBluetoothDevice *first, const HalBluetoothDevice *second)
 {
     for (size_t index = 0; index < HAL_BLUETOOTH_ADDRESS_SIZE; index++) {
@@ -243,9 +259,8 @@ static void follow_connection(BluetoothLink *link, const HalBluetoothStatus *sta
         announce(link, STR_BT_CONNECTED_TO, status->connected.name, now_ms);
     } else if (!connected && link->connected) {
         link->connected = false;
-        if (link->streamed && player->state == PLAYER_PLAYING) {
-            player_toggle_pause(player);
-            link->player_state = (uint8_t)player->state;
+        if (link->streamed && state_of(link, player) == PLAYER_PLAYING) {
+            pause_sound(link, player);
         }
         link->streamed = false;
         link->unlinked_ms = now_ms;
@@ -399,10 +414,9 @@ static void follow_remote(BluetoothLink *link, const HalBluetoothStatus *status,
     }
     bool settled = now_ms - link->changed_ms >= BLUETOOTH_LINK_ECHO_MS;
     if (settled && pressed(remote.pauses, seen.pauses) > 0 && link->streamed &&
-        player->state == PLAYER_PLAYING) {
-        player_toggle_pause(player);
-        link->player_state = (uint8_t)player->state;
-        link->buds_paused = true;
+        state_of(link, player) == PLAYER_PLAYING) {
+        link->buds_paused = !link->sounding;
+        pause_sound(link, player);
         announce(link, STR_BT_PAUSED_BY, link->linked.name, now_ms);
     }
     if (settled && pressed(remote.plays, seen.plays) > 0 && link->buds_paused &&
@@ -410,6 +424,9 @@ static void follow_remote(BluetoothLink *link, const HalBluetoothStatus *status,
         player_toggle_pause(player);
         link->player_state = (uint8_t)player->state;
         link->buds_paused = false;
+    }
+    if (link->sounding) {
+        return;
     }
     for (uint8_t count = pressed(remote.nexts, seen.nexts); count > 0; count--) {
         player_skip(player, 1);
@@ -431,7 +448,7 @@ static void follow_hold(BluetoothLink *link, const Player *player, uint32_t now_
     if (!link->holding) {
         return;
     }
-    bool playing = player->state == PLAYER_PLAYING;
+    bool playing = state_of(link, player) == PLAYER_PLAYING;
     if (playing && link->streamed && now_ms - link->hold_ms < BLUETOOTH_LINK_OPEN_MS) {
         return;
     }
@@ -443,12 +460,13 @@ static void follow_hold(BluetoothLink *link, const Player *player, uint32_t now_
 
 static void follow_player(BluetoothLink *link, const Player *player, uint32_t now_ms)
 {
-    if (player->state != PLAYER_PLAYING) {
+    bool playing = state_of(link, player) == PLAYER_PLAYING;
+    if (!playing) {
         link->wired = false;
     } else if (hal_audio_jack() != HAL_AUDIO_JACK_NONE) {
         link->wired = true;
     }
-    bool stream = link->connected && player->state == PLAYER_PLAYING && !link->wired;
+    bool stream = link->connected && playing && !link->wired;
     if (stream != link->streamed) {
         link->streamed = stream;
         link->changed_ms = now_ms;
@@ -475,8 +493,9 @@ static void doze(BluetoothLink *link, uint32_t now_ms)
 
 static void wake_for_play(BluetoothLink *link, const Player *player, uint32_t now_ms)
 {
-    bool started = player->state == PLAYER_PLAYING && link->player_state != PLAYER_PLAYING;
-    link->player_state = (uint8_t)player->state;
+    PlayerState state = state_of(link, player);
+    bool started = state == PLAYER_PLAYING && link->player_state != PLAYER_PLAYING;
+    link->player_state = (uint8_t)state;
     if (started && link->saved.count > 0 && hal_audio_jack() == HAL_AUDIO_JACK_NONE) {
         wake(link, now_ms);
     }
@@ -496,8 +515,8 @@ void bluetooth_link_step(BluetoothLink *link, Player *player, uint32_t now_ms)
         return;
     }
     const HalBluetoothStatus *status = hal_bluetooth_status();
-    if (player->state != link->player_state) {
-        link->player_state = (uint8_t)player->state;
+    if (state_of(link, player) != (PlayerState)link->player_state) {
+        link->player_state = (uint8_t)state_of(link, player);
         link->changed_ms = now_ms;
     }
     follow_connection(link, status, player, now_ms);

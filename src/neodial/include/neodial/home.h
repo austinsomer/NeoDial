@@ -19,6 +19,7 @@ typedef enum HomeSource {
     HOME_RADIO,
     HOME_BOOKS,
     HOME_PODCASTS,
+    HOME_UTILITIES,
     HOME_SETTINGS,
     HOME_SOURCE_COUNT
 } HomeSource;

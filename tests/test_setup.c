@@ -150,6 +150,32 @@ static void audiobooks_can_be_hidden(void)
     CHECK(back.hide_books);
 }
 
+static void the_sleep_timer_turns_the_sound_down_in_its_last_minute(void)
+{
+    SleepTimer sleep;
+    setup_sleep_set(&sleep, 1, 5000);
+    CHECK_EQUAL(5000 + 15 * SETUP_MINUTE_MS, sleep.ends_ms);
+    CHECK_EQUAL(256, setup_sleep_portion(&sleep, sleep.ends_ms - 60000, 256));
+    CHECK_EQUAL(128, setup_sleep_portion(&sleep, sleep.ends_ms - 30000, 256));
+    CHECK_EQUAL(1, setup_sleep_portion(&sleep, sleep.ends_ms + 5, 256));
+    setup_sleep_set(&sleep, 0, 5000);
+    CHECK_EQUAL(256, setup_sleep_portion(&sleep, 900000, 256));
+}
+
+static void the_sounds_timer_starts_at_45_minutes_and_is_kept(void)
+{
+    Prefs prefs = prefs_defaults();
+    uint8_t bytes[PREFS_BYTES];
+    char text[16];
+    setup_sleep_choice_text(prefs.sounds_timer, text, sizeof text);
+    CHECK(strcmp(text, "45 min") == 0);
+    prefs.sounds_timer = 0;
+    prefs_encode(&prefs, bytes);
+    Prefs back;
+    CHECK(prefs_decode(bytes, sizeof bytes, &back));
+    CHECK_EQUAL(0, back.sounds_timer);
+}
+
 static void every_setting_is_in_one_group_or_the_menu(void)
 {
     int seen[SETUP_ROW_COUNT] = {[SETUP_BLUETOOTH] = 1};
@@ -473,6 +499,8 @@ int main(void)
         pressing_the_view_rows_goes_round,
         the_sleep_timer_counts_down_in_minutes,
         the_sleep_timer_ends_once,
+        the_sleep_timer_turns_the_sound_down_in_its_last_minute,
+        the_sounds_timer_starts_at_45_minutes_and_is_kept,
         every_row_has_a_name,
         toggles_flip_the_preferences,
         the_battery_number_starts_on_and_the_clock_starts_at_24_hours,

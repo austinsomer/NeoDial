@@ -2,15 +2,21 @@
 
 #include "core/string_builder.h"
 #include "neodial/playlist_panel.h"
+#include "neodial/utility_panel.h"
+
+static bool is_playlist(PanelKind kind)
+{
+    return kind <= PANEL_PLAYLIST_DELETE;
+}
 
 int panel_rows(const PanelHost *host, PanelKind kind)
 {
-    return playlist_panel_rows(host, kind);
+    return is_playlist(kind) ? playlist_panel_rows(host, kind) : utility_panel_rows(kind);
 }
 
 int panel_first(const PanelHost *host, PanelKind kind)
 {
-    return playlist_panel_first(host, kind);
+    return is_playlist(kind) ? playlist_panel_first(host, kind) : utility_panel_first(host, kind);
 }
 
 bool panel_row(void *context, int index, ListRow *row)
@@ -22,12 +28,17 @@ bool panel_row(void *context, int index, ListRow *row)
         row->dim = true;
         return true;
     }
-    return playlist_panel_row(view->host, view->kind, index, row);
+    return is_playlist(view->kind) ? playlist_panel_row(view->host, view->kind, index, row)
+                                   : utility_panel_row(view->host, view->kind, index, row);
 }
 
 void panel_label(const PanelHost *host, PanelKind kind, char *label, uint32_t capacity)
 {
-    playlist_panel_label(host, kind, label, capacity);
+    if (is_playlist(kind)) {
+        playlist_panel_label(host, kind, label, capacity);
+    } else {
+        utility_panel_label(kind, label, capacity);
+    }
 }
 
 PanelAnswer panel_ok(const PanelHost *host, PanelKind kind, int index)
@@ -35,5 +46,6 @@ PanelAnswer panel_ok(const PanelHost *host, PanelKind kind, int index)
     if (index == PANEL_BACK_ROW) {
         return (PanelAnswer){.act = PANEL_LEAVE};
     }
-    return playlist_panel_ok(host, kind, index);
+    return is_playlist(kind) ? playlist_panel_ok(host, kind, index)
+                             : utility_panel_ok(host, kind, index);
 }

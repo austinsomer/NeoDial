@@ -34,9 +34,9 @@ enum {
 };
 
 static const char *const SOURCE_NAMES[HOME_SOURCE_COUNT] = {
-    [HOME_LIBRARY] = "Library",   [HOME_PLAYLISTS] = "Playlists", [HOME_PLAYING] = "Playing",
-    [HOME_RADIO] = "Radio",       [HOME_BOOKS] = "Books",         [HOME_PODCASTS] = "Podcasts",
-    [HOME_SETTINGS] = "Settings",
+    [HOME_LIBRARY] = "Library",     [HOME_PLAYLISTS] = "Playlists", [HOME_PLAYING] = "Playing",
+    [HOME_RADIO] = "Radio",         [HOME_BOOKS] = "Books",         [HOME_PODCASTS] = "Podcasts",
+    [HOME_UTILITIES] = "Utilities", [HOME_SETTINGS] = "Settings",
 };
 
 typedef struct Readout {
@@ -123,6 +123,14 @@ static void settings_readout(const Readout *readout)
     settings_row(readout, 1, "Equalizer", settings->equalizer);
     settings_row(readout, 2, "Sleep timer", settings->sleep_timer);
     settings_row(readout, 3, "Battery", settings->battery);
+}
+
+static void utilities_readout(const Readout *readout)
+{
+    const HomeSettings *settings = &readout->view->settings;
+    label(readout, "UTILITIES");
+    settings_row(readout, 0, "Sleep sounds", settings->sounds);
+    settings_row(readout, 1, "Sleep timer", settings->sleep_timer);
 }
 
 static void library_row(const Readout *readout, int row, const char *key, uint32_t count)
@@ -265,6 +273,9 @@ static void draw_readout(const Readout *readout, HomeSource source)
     switch (source) {
     case HOME_PLAYING:
         playing_readout(readout);
+        return;
+    case HOME_UTILITIES:
+        utilities_readout(readout);
         return;
     case HOME_SETTINGS:
         settings_readout(readout);

@@ -12,12 +12,13 @@ static Home playing_home(void)
 static void sources_follow_the_spec_order_and_hide_what_is_missing(void)
 {
     HomeSources all = home_sources(true, true, true, true);
-    CHECK_EQUAL(7, all.count);
+    CHECK_EQUAL(8, all.count);
     CHECK_EQUAL(HOME_LIBRARY, all.list[0]);
     CHECK_EQUAL(HOME_PLAYLISTS, all.list[1]);
-    CHECK_EQUAL(HOME_SETTINGS, all.list[6]);
+    CHECK_EQUAL(HOME_UTILITIES, all.list[6]);
+    CHECK_EQUAL(HOME_SETTINGS, all.list[7]);
     HomeSources bare = home_sources(false, false, false, false);
-    CHECK_EQUAL(3, bare.count);
+    CHECK_EQUAL(4, bare.count);
     CHECK_EQUAL(HOME_LIBRARY, bare.list[0]);
     CHECK_EQUAL(HOME_RADIO, bare.list[1]);
 }
@@ -86,7 +87,7 @@ static void turning_back_from_library_wraps_round_to_settings(void)
 static void a_whole_turn_comes_back_to_the_same_source(void)
 {
     Home home = playing_home();
-    for (uint32_t click = 0; click < 2 * 4; click++) {
+    for (uint32_t click = 0; click < 2 * 5; click++) {
         home_turn(&home, 1, 100 + click * 10);
     }
     CHECK_EQUAL(HOME_PLAYING, home.selected);
@@ -98,7 +99,7 @@ static void the_pointer_takes_the_short_way_round(void)
     home_turn(&home, 1, 100);
     home_turn(&home, 1, 110);
     home_update(&home, 120, MOTION_FRACTION_ONE / 2);
-    CHECK(home_distance(&home, 3 * MOTION_ONE, home.position) > 0);
+    CHECK(home_distance(&home, 4 * MOTION_ONE, home.position) > 0);
     CHECK(home_distance(&home, home.position, 0) > 0);
     home_update(&home, 130, MOTION_FRACTION_ONE);
     CHECK_EQUAL(0, home.position);
@@ -107,8 +108,8 @@ static void the_pointer_takes_the_short_way_round(void)
 static void distances_wrap_round_the_dial(void)
 {
     Home home = playing_home();
-    CHECK_EQUAL(MOTION_ONE, home_distance(&home, 3 * MOTION_ONE, 0));
-    CHECK_EQUAL(-MOTION_ONE, home_distance(&home, 0, 3 * MOTION_ONE));
+    CHECK_EQUAL(MOTION_ONE, home_distance(&home, 4 * MOTION_ONE, 0));
+    CHECK_EQUAL(-MOTION_ONE, home_distance(&home, 0, 4 * MOTION_ONE));
     CHECK_EQUAL(MOTION_ONE, home_distance(&home, 0, MOTION_ONE));
 }
 

@@ -37,6 +37,7 @@ Prefs prefs_defaults(void)
     return (Prefs){.palette = PALETTE_HIFI,
 
                    .reduce_motion = false,
+                   .sounds_timer = PREFS_SOUNDS_TIMER,
                    .station_id = PREFS_NO_STATION,
                    .needle = 0};
 }
@@ -57,6 +58,7 @@ void prefs_encode(const Prefs *prefs, uint8_t *bytes)
     bytes[18] = (uint8_t)prefs->now_view;
     bytes[19] = (uint8_t)prefs->lock_screen;
     bytes[20] = prefs->hide_books;
+    bytes[21] = (uint8_t)(prefs->sounds_timer + 1);
     put_le32(bytes + CHECKED_BYTES, hash_update(HASH_START, bytes, CHECKED_BYTES));
 }
 
@@ -64,7 +66,7 @@ bool prefs_decode(const uint8_t *bytes, uint32_t length, Prefs *prefs)
 {
     if (length < PREFS_BYTES || le32(bytes) != MAGIC || bytes[4] != PREFS_VERSION ||
         bytes[5] >= PALETTE_COUNT || bytes[18] >= NOW_VIEW_COUNT ||
-        bytes[19] >= LOCK_SCREEN_COUNT ||
+        bytes[19] >= LOCK_SCREEN_COUNT || bytes[21] > PREFS_SOUNDS_TIMERS ||
         le32(bytes + CHECKED_BYTES) != hash_update(HASH_START, bytes, CHECKED_BYTES)) {
         return false;
     }
@@ -75,6 +77,7 @@ bool prefs_decode(const uint8_t *bytes, uint32_t length, Prefs *prefs)
                      .now_view = (NowView)bytes[18],
                      .lock_screen = (LockScreen)bytes[19],
                      .hide_books = bytes[20] != 0,
+                     .sounds_timer = bytes[21] > 0 ? (uint8_t)(bytes[21] - 1) : PREFS_SOUNDS_TIMER,
                      .station_id = le32(bytes + 8),
                      .needle = (int32_t)le32(bytes + 12)};
     return true;
