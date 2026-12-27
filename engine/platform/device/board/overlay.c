@@ -19,7 +19,6 @@ enum {
 extern const uint8_t device_code_end[];
 
 static NpFacesGate np_faces_gate;
-static NpFacesGate extras_gate;
 static bool startup_running;
 static uint32_t startup_borrowers;
 static uint32_t asset_wipes;
@@ -227,20 +226,13 @@ __attribute__((noinline)) const void *hal_system_load_faces(void)
 
 void board_extras_forget(void)
 {
-    np_faces_gate_forget(&extras_gate);
     *(volatile uint32_t *)EXTRAS_BASE = 0;
 }
 
 bool hal_system_load_extras(void)
 {
-    if (extras_gate.state == NP_FACES_READY) {
-        np_faces_gate_checked(&extras_gate, header_intact(&EXTRAS_OVERLAY));
-    }
-    if (extras_gate.state == NP_FACES_UNKNOWN &&
-        np_faces_gate_should_load(&extras_gate, np_faces_may_load())) {
-        np_faces_gate_loaded(&extras_gate, board_overlay_load(&EXTRAS_OVERLAY));
-    }
-    return extras_gate.state == NP_FACES_READY;
+    return header_intact(&EXTRAS_OVERLAY) ||
+           (np_faces_may_load() && board_overlay_load(&EXTRAS_OVERLAY));
 }
 
 const void *board_usb_overlay_load(void)

@@ -17,6 +17,12 @@ target_link_libraries(neodial_window
 )
 
 add_library(neodial_extras STATIC
+    bt_menu.c
+    clock_setup.c
+    library_menu.c
+    setup.c
+    spoken_lists.c
+    station_editor.c
     ../extras/panels.c
     ../extras/playlist_file.c
     ../extras/playlist_index.c
@@ -30,11 +36,9 @@ endif()
 add_library(neodial_app STATIC
     app.c
     awake.c
-    bt_menu.c
     catalog.c
     dial.c
     chrome.c
-    clock_setup.c
     cover.c
     dac_keys.c
     draw.c
@@ -45,7 +49,6 @@ add_library(neodial_app STATIC
     home.c
     home_view.c
     input.c
-    library_menu.c
     meter.c
     motion.c
     now_playing.c
@@ -53,10 +56,7 @@ add_library(neodial_app STATIC
     pointer_list.c
     prefs.c
     row_list.c
-    setup.c
     song_favorites.c
-    spoken_lists.c
-    station_editor.c
     station_player.c
     tuner.c
     unlock.c

@@ -1,4 +1,4 @@
-add_library(neodial_hal_stubs STATIC hal_stubs.c)
+add_library(neodial_hal_stubs OBJECT hal_stubs.c)
 target_link_libraries(neodial_hal_stubs PUBLIC echo_hal PRIVATE echo_options)
 
 foreach(neodial_test palette draw input dac_keys motion awake bt_menu window home lists tuner setup dial unlock glide)
@@ -15,8 +15,8 @@ add_executable(test_library test_library.c hal_file_stubs.c)
 target_link_libraries(test_library PRIVATE neodial_app neodial_hal_stubs echo_library_scan echo_options)
 add_test(NAME test_library COMMAND test_library)
 
-add_executable(test_playlists test_playlists.c memory_files.c hal_stubs.c)
-target_link_libraries(test_playlists PRIVATE neodial_app echo_library_scan echo_options)
+add_executable(test_playlists test_playlists.c memory_files.c)
+target_link_libraries(test_playlists PRIVATE neodial_app neodial_hal_stubs echo_library_scan echo_options)
 add_test(NAME test_playlists COMMAND test_playlists)
 
 add_executable(test_radio test_radio.c)

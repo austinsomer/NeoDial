@@ -88,6 +88,7 @@ enum {
     MARKER_MS = 900,
     MARKER_FADE_MS = 300,
     NO_ALBUM = -1,
+    TOAST_BYTES = 96,
     PAGE_LISTS = 2,
     CLOCK_PAGE = 0,
     THEMES_PAGE = 1
@@ -118,7 +119,7 @@ typedef enum ScreenKind {
 } ScreenKind;
 
 typedef struct ToastNote {
-    const char *text;
+    char text[TOAST_BYTES];
     uint32_t until_ms;
 } ToastNote;
 
@@ -233,7 +234,6 @@ typedef struct NeoDialApp {
     RowList bt_device_list;
     bool bt_browsing;
     uint32_t bt_drawn_ms;
-    char bt_toast[BLUETOOTH_LINK_TOAST_CAPACITY];
     bool dimmed;
     bool usb_power;
     uint32_t info_refreshed_ms;
@@ -288,8 +288,9 @@ void app_startup_return(void)
 
 static bool run_start_up(void)
 {
-    const AppStartup *startup = app_startup_borrow();
+    const AppStartup *startup = hal_system_load_extras() ? app_startup_borrow() : NULL;
     if (startup == NULL) {
+        app.depth = 1;
         return false;
     }
     startup->start();
@@ -327,9 +328,16 @@ static bool in_library(void)
     return top() == SCREEN_LIBRARY_EVEN || top() == SCREEN_LIBRARY_ODD;
 }
 
+static void copy_text(char *buffer, size_t capacity, const char *text)
+{
+    StringBuilder builder = string_builder_make(buffer, capacity);
+    string_builder_append(&builder, text);
+}
+
 static void show_toast(const char *text)
 {
-    app.toast = (ToastNote){.text = text, .until_ms = app.now_ms + CHROME_TOAST_MS};
+    copy_text(app.toast.text, sizeof app.toast.text, text);
+    app.toast.until_ms = app.now_ms + CHROME_TOAST_MS;
 }
 
 static bool books_shown(void)
@@ -635,12 +643,6 @@ static void pop_screen(void)
     slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
 }
 
-static void copy_text(char *buffer, size_t capacity, const char *text)
-{
-    StringBuilder builder = string_builder_make(buffer, capacity);
-    string_builder_append(&builder, text);
-}
-
 static Setup setup_context(void)
 {
     return (Setup){.settings = &app.settings,
@@ -705,8 +707,7 @@ static void step_bluetooth(void)
     app.bluetooth.toast_text[0] = '\0';
     bluetooth_link_step(&app.bluetooth, &app.player, app.now_ms);
     if (app.bluetooth.toast_text[0] != '\0') {
-        copy_text(app.bt_toast, sizeof app.bt_toast, app.bluetooth.toast_text);
-        show_toast(app.bt_toast);
+        show_toast(app.bluetooth.toast_text);
         app.dirty = true;
     }
     if (!bluetooth_on_top()) {
@@ -994,7 +995,7 @@ static void editor_turn(EditorPage page, int direction)
 
 static void drop_moving_station(void)
 {
-    if (app.editor.moving >= 0 && !station_editor_drop(&app.editor)) {
+    if (app.editor.moving >= 0 && hal_system_load_extras() && !station_editor_drop(&app.editor)) {
         show_toast("Couldn't save that");
     }
 }
@@ -1174,10 +1175,6 @@ static RowList *panel_list(ScreenKind screen)
 static void open_panel(PanelKind kind)
 {
     Panels *panels = &app.panels;
-    if (!hal_system_load_extras()) {
-        show_toast("Not available right now");
-        return;
-    }
     if (!on_panel(top())) {
         panels->depth = 0;
     } else {
@@ -1195,9 +1192,7 @@ static void open_panel(PanelKind kind)
 
 static void open_new_playlist(void)
 {
-    if (hal_system_load_extras()) {
-        app.panels.subject = panel_no_subject();
-    }
+    app.panels.subject = panel_no_subject();
     open_panel(PANEL_PLAYLIST_NAME);
 }
 
@@ -1205,7 +1200,7 @@ static void panel_back(void)
 {
     Panels *panels = &app.panels;
     panels->depth--;
-    if (panels->depth > 0 && hal_system_load_extras()) {
+    if (panels->depth > 0) {
         const PanelLevel *level = &panels->levels[panels->depth - 1];
         PanelHost host = panel_host();
         row_list_open(panel_list(panel_screen(panels->depth - 1)), panel_rows(&host, level->kind),
@@ -1240,9 +1235,6 @@ static void panel_press(void)
 {
     PanelHost host = panel_host();
     app.panels.note[0] = '\0';
-    if (!hal_system_load_extras()) {
-        return;
-    }
     PanelAnswer answer = panel_ok(&host, app.panels.levels[app.panels.depth - 1].kind,
                                   panel_list(top())->list.selected);
     if (app.panels.note[0] != '\0') {
@@ -1709,7 +1701,6 @@ static bool song_to_list(void)
     return app.display_on && in_library() &&
            library_menu_item(level, app.library_rows[library_buffer(top())].list.selected,
                              &position) &&
-           hal_system_load_extras() &&
            panel_subject(&app.panels.subject, library(), level->query, position);
 }
 
@@ -2103,7 +2094,9 @@ static void read_input(void)
         awake_touch(&app.awake, app.now_ms);
         set_dimmed(false);
         app.dirty = true;
-        if (turn_is_volume(action)) {
+        if (!hal_system_load_extras()) {
+            act_in_the_dark(action);
+        } else if (turn_is_volume(action)) {
             volume_step(action.direction * (action.fast ? VOLUME_FAST_STEPS : 1));
         } else if (act_on_side(action)) {
             continue;
@@ -2343,7 +2336,7 @@ static void draw_overlays(Canvas *canvas)
     if (top() != SCREEN_NOW_PLAYING && app.now_ms < app.volume_until_ms) {
         chrome_volume(canvas, app.palette, playback().volume, HAL_AUDIO_VOLUME_MAX);
     }
-    if (app.toast.text != NULL && app.now_ms < app.toast.until_ms) {
+    if (app.now_ms < app.toast.until_ms) {
         chrome_toast(canvas, app.palette, app.toast.text);
     }
 }
@@ -2736,7 +2729,7 @@ static void prepare_panel(ScreenKind screen)
     int buffer = screen == SCREEN_PANEL_ODD ? 1 : 0;
     int depth = app.panels.depth - 1;
     PanelHost host = panel_host();
-    if (depth < 0 || depth % 2 != buffer || !hal_system_load_extras()) {
+    if (depth < 0 || depth % 2 != buffer) {
         return;
     }
     PanelView view = {.host = &host, .kind = app.panels.levels[depth].kind};
@@ -3101,6 +3094,11 @@ void app_step(void)
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
     player_update(&app.player, app.now_ms);
+    if (!hal_system_load_extras()) {
+        read_input();
+        app_show_notice("Restart the player", "Turn it off and on again");
+        return;
+    }
     use_wanted_clock();
     clock_store_step(&app.clock, app.now_ms);
     follow_history();
