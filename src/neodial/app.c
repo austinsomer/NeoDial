@@ -1783,10 +1783,12 @@ static void queue_song(uint16_t track)
 
 static bool song_to_list(void)
 {
+    if (!app.display_on || !in_library()) {
+        return false;
+    }
     const LibraryLevel *level = library_menu_top(&app.library_menu);
     uint32_t position = 0;
-    return app.display_on && in_library() &&
-           library_menu_item(level, app.library_rows[library_buffer(top())].list.selected,
+    return library_menu_item(level, app.library_rows[library_buffer(top())].list.selected,
                              &position) &&
            panel_subject(&app.panels.subject, library(), level->query, position);
 }
