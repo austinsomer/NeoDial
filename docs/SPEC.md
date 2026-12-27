@@ -232,7 +232,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 
 ### 7.1 Home
 
-- **Selector** (`src/extras/home_dial.c`): a lit glass dial centred at (120, 430), radius 214, of which the top arc shows. Sources sit 30° apart, with ten marks each that brighten as they near the pointer. Names lie on the glass at radius 168 and lean with it: the one under the pointer at 24 px in `ink` with a glow in `mute`, its neighbours at 12 px in `mute`. Light pools under the pointer, a glowing line in `acc` fixed at the top. Every colour comes from the palette; light palettes get a white pool and no glow. The scale is a loop: after Settings comes Library again, with no end-stop.
+- **Selector** (`src/extras/home_dial.c`): a circle centred at (120, 430), radius 206, of which the top arc shows. Sources sit 30° apart. Names at radius 176: the one under the pointer at 24 px in `ink`, its neighbours at 12 px in `mute`, growing and shrinking evenly as the dial turns. Minor ticks every 7.5°, a major tick at each source. The scale is a loop: after Settings comes Library again, with no end-stop. Orange pointer fixed at the top. A row of dots near the bottom shows position. A lit glass dial (version 1.2.18) was tried and dropped as too rich.
 - **Sources, in order**: Library · Shelf · Playing · Radio · Books · Podcasts · Settings.
   - Playing appears only when a track is loaded.
   - Books and Podcasts appear only when the card has some. Library is always there.
