@@ -236,9 +236,12 @@ static void playlists_open_their_songs(void)
 {
     LibraryMenu menu = opened();
     (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_PLAYLISTS);
-    CHECK(strcmp(row_of(&menu, 1).title, "Drive") == 0);
-    CHECK(strcmp(row_of(&menu, 1).detail, "1 SONG") == 0);
-    CHECK_EQUAL(LIBRARY_CHOICE_OPENED, library_menu_choose(&menu, &library, 1).choice);
+    CHECK(strcmp(row_of(&menu, 1).title, "New playlist") == 0);
+    CHECK_EQUAL(2, menu.levels[1].selected);
+    CHECK_EQUAL(LIBRARY_CHOICE_NEW_PLAYLIST, library_menu_choose(&menu, &library, 1).choice);
+    CHECK(strcmp(row_of(&menu, 2).title, "Drive") == 0);
+    CHECK(strcmp(row_of(&menu, 2).detail, "1 SONG") == 0);
+    CHECK_EQUAL(LIBRARY_CHOICE_OPENED, library_menu_choose(&menu, &library, 2).choice);
     CHECK(strcmp(row_of(&menu, 1).title, "Amplifier 2") == 0);
     CHECK_EQUAL(LIBRARY_CHOICE_PLAY, library_menu_choose(&menu, &library, 1).choice);
 }
@@ -266,7 +269,7 @@ static void a_playlist_can_be_shuffled(void)
 {
     LibraryMenu menu = opened();
     (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_PLAYLISTS);
-    CHECK_EQUAL(LIBRARY_CHOICE_OPENED, library_menu_choose(&menu, &library, 2).choice);
+    CHECK_EQUAL(LIBRARY_CHOICE_OPENED, library_menu_choose(&menu, &library, 3).choice);
     CHECK_EQUAL(4, menu.levels[2].count);
     CHECK_EQUAL(2, menu.levels[2].selected);
     CHECK(strcmp(row_of(&menu, LIBRARY_MENU_SHUFFLE_ROW).title, "Shuffle") == 0);
@@ -287,7 +290,7 @@ static void only_songs_can_be_queued(void)
     CHECK(!library_menu_song(&menu.levels[0], &library, LIBRARY_ENTRY_SONGS, &track));
     (void)library_menu_choose(&menu, &library, LIBRARY_ENTRY_PLAYLISTS);
     CHECK(!library_menu_song(&menu.levels[1], &library, 2, &track));
-    (void)library_menu_choose(&menu, &library, 2);
+    (void)library_menu_choose(&menu, &library, 3);
     CHECK(!library_menu_song(&menu.levels[2], &library, LIBRARY_MENU_BACK_ROW, &track));
     CHECK(!library_menu_song(&menu.levels[2], &library, LIBRARY_MENU_SHUFFLE_ROW, &track));
     CHECK(library_menu_song(&menu.levels[2], &library, 2, &track));

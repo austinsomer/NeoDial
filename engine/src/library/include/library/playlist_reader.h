@@ -20,5 +20,6 @@ typedef struct PlaylistReader {
     uint32_t chunk_length;
 } PlaylistReader;
 
+bool playlist_reader_blank(PlaylistReader *reader);
 bool playlist_reader_open(PlaylistReader *reader, ByteSource source, uint32_t size);
 bool playlist_reader_next(PlaylistReader *reader, char *entry, uint32_t capacity);

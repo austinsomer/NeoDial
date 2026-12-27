@@ -541,10 +541,14 @@ static ScanResult read_playlist(ScanState *state, const ScanJob *job, const uint
     if (!job->files.open_file(job->files.context, path, &source, &size)) {
         return SCAN_OK;
     }
+    playlist_reader_open(&state->playlist, source, size);
+    if (playlist_reader_blank(&state->playlist)) {
+        job->files.close_file(job->files.context);
+        return SCAN_OK;
+    }
     name_and_folder(state, record, state->path);
     ScanResult result = builder_result(
         library_builder_begin_playlist(&state->builder, state->playlist_name, state->path));
-    playlist_reader_open(&state->playlist, source, size);
     while (result == SCAN_OK &&
            playlist_reader_next(&state->playlist, state->entry_text, sizeof state->entry_text)) {
         result = builder_result(library_builder_playlist_entry(&state->builder, state->entry_text));

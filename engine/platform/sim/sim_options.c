@@ -146,6 +146,13 @@ static bool read_clock_date(ArgumentCursor *cursor, SimOptions *options)
     return true;
 }
 
+static bool read_write_playlists(ArgumentCursor *cursor, SimOptions *options)
+{
+    (void)cursor;
+    options->playlists_writable = true;
+    return true;
+}
+
 static const OptionSpec OPTION_SPECS[] = {
     {"--scale", read_scale},
     {"--frames", read_frames},
@@ -160,6 +167,7 @@ static const OptionSpec OPTION_SPECS[] = {
     {"--no-clock", read_no_clock},
     {"--clock-unset", read_clock_unset},
     {"--clock-date", read_clock_date},
+    {"--write-playlists", read_write_playlists},
 };
 
 static bool read_option(ArgumentCursor *cursor, SimOptions *options)

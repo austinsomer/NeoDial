@@ -6,7 +6,7 @@
 #include "hal/storage.h"
 
 enum {
-    MEMORY_FILES_MOST = 4
+    MEMORY_FILES_MOST = 12
 };
 
 void memory_files_reset(void);

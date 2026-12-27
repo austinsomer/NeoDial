@@ -119,3 +119,10 @@ void hal_file_close(HalFile *file)
     file->handle = -1;
     open_files--;
 }
+
+bool hal_file_write(const char *path, const void *bytes, uint32_t length)
+{
+    return hal_file_reserve(path, length) != HAL_RESERVE_NO_SPACE &&
+           hal_file_grow(path, length) == HAL_RESERVE_EXISTS &&
+           hal_file_write_at(path, 0, bytes, length);
+}

@@ -66,6 +66,14 @@ Plain lists of everything: Playlists (`.m3u` and `.m3u8` files), Songs, Artists,
 
 Playlists and Songs also have a **Shuffle** row, one step up from the first song. It plays the whole list in random order. Playlists on Home opens the list of playlists directly.
 
+**Making playlists**: hold Vol − on a song, album, artist, genre or folder in the Library. Pick a playlist, or New playlist and then one of the suggested names. An album or artist adds all its songs at once (up to 500), leaving out songs the playlist already has. Letting go before the bar fills cancels it.
+
+- To start an empty one, open Playlists and choose **New playlist**.
+- To take a song out, open the playlist, hold Vol − on the song and choose Remove.
+- To add the song that's playing, or to delete a playlist, hold Vol − on the playlist's name.
+
+Playlists are saved on the card as `/Playlists/<name>.m3u8`, so other players and apps can read them. A playlist that's playing has to stop before you can remove songs from it or delete it. Its Radio station picks up changes after the next Rescan music.
+
 ## Now Playing
 
 The cover, the song, the artist and album, and the time. The cover fills the width of the screen and fades into the theme; the battery and play signs appear over it while you turn the wheel, and stay when the battery is at 10% or less. In the cover view, holding Vol + or Vol − moves the cover toward the song it will skip to, and the skip slides that song's cover in; it stays still within an album. Turning raises a dial of controls along the bottom:

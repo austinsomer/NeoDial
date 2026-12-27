@@ -18,11 +18,13 @@ enum {
 };
 
 static const char SYSTEM_PREFIX[] = "/.echo/";
+static const char PLAYLISTS_PREFIX[] = "/Playlists/";
 
 typedef struct SimStorage {
     const char *card_directory;
     const char *system_directory;
     const char *internal_directory;
+    bool playlists_writable;
     FILE *files[OPEN_FILE_CAPACITY];
     DIR *dirs[OPEN_DIR_CAPACITY];
     bool owes_internal[OPEN_DIR_CAPACITY];
@@ -41,6 +43,11 @@ void sim_storage_configure(const char *card_directory, const char *system_direct
 void sim_storage_configure_internal(const char *internal_directory)
 {
     storage.internal_directory = internal_directory;
+}
+
+void sim_storage_allow_playlists(bool allowed)
+{
+    storage.playlists_writable = allowed;
 }
 
 bool hal_storage_card_ready(void)
@@ -142,6 +149,13 @@ static bool is_system_path(const char *path)
            strncmp(path, SYSTEM_PREFIX, sizeof SYSTEM_PREFIX - 1) == 0;
 }
 
+static bool may_write(const char *path)
+{
+    return is_system_path(path) ||
+           (storage.playlists_writable &&
+            strncmp(path, PLAYLISTS_PREFIX, sizeof PLAYLISTS_PREFIX - 1) == 0);
+}
+
 static bool replace_file(const char *from, const char *to)
 {
 #if defined(_WIN32)
@@ -154,7 +168,7 @@ bool hal_file_write(const char *path, const void *bytes, uint32_t length)
 {
     char resolved[PATH_CAPACITY];
     char temporary[PATH_CAPACITY];
-    if (!is_system_path(path) || !sim_storage_host_path(path, resolved, sizeof resolved)) {
+    if (!may_write(path) || !sim_storage_host_path(path, resolved, sizeof resolved)) {
         return false;
     }
     int written_length = snprintf(temporary, sizeof temporary, "%s.tmp", resolved);
@@ -173,7 +187,7 @@ bool hal_file_write(const char *path, const void *bytes, uint32_t length)
 bool hal_file_write_at(const char *path, uint32_t offset, const void *bytes, uint32_t length)
 {
     char resolved[PATH_CAPACITY];
-    if (!is_system_path(path) || !sim_storage_host_path(path, resolved, sizeof resolved)) {
+    if (!may_write(path) || !sim_storage_host_path(path, resolved, sizeof resolved)) {
         return false;
     }
     FILE *handle = fopen(resolved, "r+b");
@@ -185,17 +199,29 @@ bool hal_file_write_at(const char *path, uint32_t offset, const void *bytes, uin
     return fclose(handle) == 0 && written;
 }
 
+static void make_playlists_folder(const char *path)
+{
+    char folder[PATH_CAPACITY];
+    if (!is_system_path(path) && sim_storage_host_path("/Playlists", folder, sizeof folder)) {
+#if defined(_WIN32)
+        (void)mkdir(folder);
+#else
+        (void)mkdir(folder, 0777);
+#endif
+    }
+}
+
 HalReserveResult hal_file_reserve(const char *path, uint32_t size)
 {
     char resolved[PATH_CAPACITY];
     struct stat existing;
-    if (size == 0 || !is_system_path(path) ||
-        !sim_storage_host_path(path, resolved, sizeof resolved)) {
+    if (size == 0 || !may_write(path) || !sim_storage_host_path(path, resolved, sizeof resolved)) {
         return HAL_RESERVE_FAILED;
     }
     if (stat(resolved, &existing) == 0) {
         return HAL_RESERVE_EXISTS;
     }
+    make_playlists_folder(path);
     FILE *handle = fopen(resolved, "wb");
     if (handle == NULL) {
         return HAL_RESERVE_FAILED;
@@ -209,8 +235,8 @@ HalReserveResult hal_file_grow(const char *path, uint32_t size)
 {
     char resolved[PATH_CAPACITY];
     struct stat existing;
-    if (size == 0 || !is_system_path(path) ||
-        !sim_storage_host_path(path, resolved, sizeof resolved) || stat(resolved, &existing) != 0) {
+    if (size == 0 || !may_write(path) || !sim_storage_host_path(path, resolved, sizeof resolved) ||
+        stat(resolved, &existing) != 0) {
         return HAL_RESERVE_FAILED;
     }
     if ((uint64_t)existing.st_size >= size) {

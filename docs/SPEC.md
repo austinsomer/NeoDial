@@ -44,7 +44,6 @@ What makes it different from other firmware:
 
 - Lossless or high-resolution Bluetooth codecs. The module is SBC only and send-only.
 - Using the Neo as a USB DAC, unless EchoPod's existing USB DAC mode already works on the Neo unchanged.
-- Making playlists on the player. Playlists come from `.m3u`/`.m3u8` files on the card.
 - The text file for station rules (section 8.7). Phase 2.
 - Full screens for Books and Podcasts. Home shows their readouts; opening them shows a toast until they're built.
 - Theme files and a theme editor. EchoPod's theme system describes EchoPod's screens and stays with EchoPod. NeoDial's look is a fixed design with two palettes (section 6.1).
@@ -161,7 +160,7 @@ Write the results to `docs/neo-hardware.md`.
 | OK, tap (released before 450 ms) | Act on what's under the pointer | Play / pause |
 | OK, hold (450 ms) | Go back one level | Nothing |
 | Vol + / vol −, press | Volume one step up / down at once (0–50) | The same |
-| Vol + / vol −, hold (700 ms) | Next song / back (previous song, or the start of this one after 3 s), on every screen including Radio. The volume goes back at 250 ms, when the hold pill shows. | The same |
+| Vol + / vol −, hold (700 ms) | Next song / back (previous song, or the start of this one after 3 s), on every screen including Radio. On a Library row, vol + lines the song up and vol − adds it to a playlist (section 7.6). The volume goes back at 250 ms, when the hold pill shows. | The same |
 | Power, tap | Screen off | Screen on, straight to Home with the pointer on Playing |
 
 Details, timings and the hold pill: `docs/now-playing.md` section 9. There's no volume ramp and no seeking by holding; Now Playing seeks with its Position control.
@@ -309,7 +308,9 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 - **OK on a song** plays that list in order from that song and opens Now Playing (status ALBUM · title, PLAYLIST · name, FOLDER · name, or the list's name). OK on the song already playing just opens Now Playing.
 - The song playing is marked with an orange bar at the row's left edge.
 - **Fast spin**: in the A–Z lists (Songs, Artists, Album artists, Albums, Genres) each fast click jumps to the first item of the next letter, or back to the start of this letter and then the one before. A 30 px `acc` letter tab shows at the right of the pointer band until 700 ms after the last fast click. Letters follow the sort (a leading "The" is skipped); anything before A or outside A–Z shows as #. Other lists move 4 rows per fast click.
-- Each playlist is also a Radio station (section 8.2).
+- Each playlist is also a Radio station (section 8.2). A playlist changed on the player keeps its old station until the next rescan.
+- **Making playlists**: Playlists has a "New playlist" row under Back, and opens even with no playlists. Hold Vol − on a song, album, artist, genre or folder row opens ADD TO PLAYLIST: Back, New playlist, Remove from {name} (inside a playlist), then every playlist with its count, starting on the one used last. New playlist lists "Playlist N" and 20 names, without the ones in use. Hold Vol − on a playlist row: Back, Add the playing song, Delete playlist, which asks Keep it / Delete it. On any other row, and on every other screen, holding Vol − still goes to the previous song.
+- **How changes are saved**: the `.m3u8` file on the card first, then `library.db` in place, so there is no rescan. The database has room for 32 new playlists between rescans; after that it asks for one. An add takes at most 500 songs and skips the ones already there. The player can't delete files, so a deleted playlist's file is filled with blank lines, and the scan leaves out files that hold only blank lines.
 
 ### 7.7 Settings
 

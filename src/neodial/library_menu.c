@@ -32,7 +32,13 @@ static const EntryInfo ENTRIES[LIBRARY_ENTRY_COUNT] = {
 
 static int first_item(const LibraryLevel *level)
 {
-    return level->shuffles ? LIBRARY_MENU_SHUFFLE_ROW + 1 : LIBRARY_MENU_BACK_ROW + 1;
+    return level->shuffles || level->makes ? LIBRARY_MENU_SHUFFLE_ROW + 1
+                                           : LIBRARY_MENU_BACK_ROW + 1;
+}
+
+static bool on_new(const LibraryLevel *level, int index)
+{
+    return level->makes && index == LIBRARY_MENU_SHUFFLE_ROW;
 }
 
 static bool on_shuffle(const LibraryLevel *level, int index)
@@ -204,6 +210,10 @@ bool library_menu_row(const LibraryLevel *level, const Library *library, int ind
         copy_text(row->title, sizeof row->title, "Shuffle");
         return true;
     }
+    if (on_new(level, index)) {
+        copy_text(row->title, sizeof row->title, "New playlist");
+        return true;
+    }
     BrowseItem item;
     if (!browse_item(library, level->query, (uint32_t)(index - first_item(level)), &item)) {
         return false;
@@ -276,7 +286,8 @@ static LibraryChoice push_level(LibraryMenu *menu, const Library *library, Brows
                                 const char *title)
 {
     uint32_t count = browse_count(library, query);
-    if (count == 0) {
+    bool makes = query.kind == BROWSE_PLAYLISTS;
+    if (count == 0 && !makes) {
         return LIBRARY_CHOICE_EMPTY;
     }
     if (menu->depth >= LIBRARY_MENU_DEPTH) {
@@ -287,9 +298,10 @@ static LibraryChoice push_level(LibraryMenu *menu, const Library *library, Brows
                             .plays = lists_songs(library, query),
                             .shuffles = count > 1 && (query.kind == BROWSE_ALL_SONGS ||
                                                       query.kind == BROWSE_PLAYLIST_TRACKS),
+                            .makes = makes,
                             .query = query};
-    level->selected = first_item(level);
-    level->count = (int)count + level->selected;
+    level->count = (int)count + first_item(level);
+    level->selected = count > 0 ? first_item(level) : LIBRARY_MENU_SHUFFLE_ROW;
     copy_text(level->title, sizeof level->title, title);
     return LIBRARY_CHOICE_OPENED;
 }
@@ -325,6 +337,9 @@ LibraryPick library_menu_choose(LibraryMenu *menu, const Library *library, int i
                              .source = level->query,
                              .songs = (uint32_t)(level->count - first_item(level))};
     }
+    if (on_new(level, index)) {
+        return pick(LIBRARY_CHOICE_NEW_PLAYLIST);
+    }
     BrowseItem item;
     uint32_t position = (uint32_t)(index - first_item(level));
     if (!browse_item(library, level->query, position, &item)) {
@@ -343,6 +358,25 @@ LibraryPick library_menu_choose(LibraryMenu *menu, const Library *library, int i
     ListRow row = {.valid = false};
     (void)library_menu_row(level, library, index, LIBRARY_MENU_NO_TRACK, &row);
     return pick(push_level(menu, library, child, row.title));
+}
+
+void library_menu_recount(LibraryMenu *menu, const Library *library)
+{
+    for (int depth = 0; depth < menu->depth; depth++) {
+        LibraryLevel *level = &menu->levels[depth];
+        if (!level->menu) {
+            level->count = (int)browse_count(library, level->query) + first_item(level);
+        }
+    }
+}
+
+bool library_menu_item(const LibraryLevel *level, int index, uint32_t *position)
+{
+    if (level->menu || index < first_item(level) || index >= level->count) {
+        return false;
+    }
+    *position = (uint32_t)(index - first_item(level));
+    return true;
 }
 
 bool library_menu_plays(const LibraryLevel *level)

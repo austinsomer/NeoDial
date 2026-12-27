@@ -44,7 +44,7 @@ static void print_usage(void)
           "                [--card MUSIC_DIR] [--system-dir DIR_WITH_LIBRARY_DB]\n"
           "                [--internal INTERNAL_MUSIC_DIR]\n"
           "                [--battery PERCENT] [--charging] [--no-clock] [--clock-unset]\n"
-          "                [--clock-date YYYY-MM-DD]\n",
+          "                [--clock-date YYYY-MM-DD] [--write-playlists]\n",
           stderr);
 }
 
@@ -196,6 +196,7 @@ int main(int argument_count, char **arguments)
     }
     sim_storage_configure(session.options.card_directory, session.options.system_directory);
     sim_storage_configure_internal(session.options.internal_directory);
+    sim_storage_allow_playlists(session.options.playlists_writable);
     sim_audio_start(session.options.headless);
     sim_power_configure(session.options.battery_percent, session.options.battery_charging);
     sim_time_configure(session.options.clock_absent, session.options.clock_unset);

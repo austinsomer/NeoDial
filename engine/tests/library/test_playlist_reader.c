@@ -88,6 +88,22 @@ static void long_files_cross_chunk_boundaries(void)
     CHECK_EQUAL(used / (sizeof LINE - 1), count);
 }
 
+static bool blank(const char *text)
+{
+    MemorySource memory = {.bytes = (const uint8_t *)text, .size = (uint32_t)strlen(text)};
+    PlaylistReader reader;
+    CHECK(playlist_reader_open(&reader, memory_source(&memory), memory.size));
+    return playlist_reader_blank(&reader);
+}
+
+static void a_file_of_blank_lines_is_a_deleted_playlist(void)
+{
+    CHECK(blank("\n\n\r\n  \n"));
+    CHECK(blank(""));
+    CHECK(!blank("#EXTM3U\n"));
+    CHECK(!blank("\n\n\nA/01.mp3"));
+}
+
 int main(void)
 {
     static const TestCase cases[] = {
@@ -96,6 +112,7 @@ int main(void)
         TEST_CASE(unicode_line_separators_split_utf8),
         TEST_CASE(an_encoded_surrogate_is_not_utf8),
         TEST_CASE(long_files_cross_chunk_boundaries),
+        TEST_CASE(a_file_of_blank_lines_is_a_deleted_playlist),
     };
     return test_run_all(cases, TEST_CASE_COUNT(cases));
 }

@@ -102,6 +102,17 @@ static bool has_bom(PlaylistReader *reader)
     return bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
 }
 
+bool playlist_reader_blank(PlaylistReader *reader)
+{
+    uint8_t value = 0;
+    for (uint32_t offset = 0; byte_at(reader, offset, &value); offset++) {
+        if (value != '\n' && value != '\r' && value != ' ') {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool playlist_reader_open(PlaylistReader *reader, ByteSource source, uint32_t size)
 {
     *reader = (PlaylistReader){

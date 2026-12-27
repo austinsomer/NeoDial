@@ -47,6 +47,7 @@
 #include "neodial/motion.h"
 #include "neodial/now_playing.h"
 #include "neodial/palette.h"
+#include "neodial/panels.h"
 #include "neodial/prefs.h"
 #include "neodial/row_list.h"
 #include "neodial/setup.h"
@@ -86,7 +87,10 @@ enum {
     MOVING_LISTS = 14,
     MARKER_MS = 900,
     MARKER_FADE_MS = 300,
-    NO_ALBUM = -1
+    NO_ALBUM = -1,
+    PAGE_LISTS = 2,
+    CLOCK_PAGE = 0,
+    THEMES_PAGE = 1
 };
 
 typedef enum ScreenKind {
@@ -108,6 +112,8 @@ typedef enum ScreenKind {
     SCREEN_BLUETOOTH_DEVICE,
     SCREEN_CLOCK,
     SCREEN_THEMES,
+    SCREEN_PANEL_EVEN,
+    SCREEN_PANEL_ODD,
     SCREEN_LOCK
 } ScreenKind;
 
@@ -116,10 +122,16 @@ typedef struct ToastNote {
     uint32_t until_ms;
 } ToastNote;
 
+typedef enum HoldUse {
+    HOLD_SKIPS,
+    HOLD_QUEUES,
+    HOLD_LISTS
+} HoldUse;
+
 typedef struct SideHold {
     bool active;
     int direction;
-    bool queues;
+    HoldUse use;
     uint16_t song;
     uint32_t started_ms;
     const char *text;
@@ -193,8 +205,8 @@ typedef struct NeoDialApp {
     RowList group_list;
     SetupGroup settings_group;
     uint32_t marker_until_ms;
-    RowList clock_list;
-    RowList themes_list;
+    RowList page_lists[PAGE_LISTS];
+    Panels panels;
     Meter meter;
     ClockSetup clock_setup;
     char clock_text[ROW_VALUE_BYTES];
@@ -253,6 +265,7 @@ static FrameDiff frame_diff;
 
 static void start_up(void);
 static void show_splash(const char *caption);
+static void go_back(void);
 
 ECHO_STARTUP_ENTRY const AppStartup APP_STARTUP = {
     .magic = APP_STARTUP_MAGIC, .start = start_up, .read_equalizer = equalizer_store_read_file};
@@ -307,6 +320,11 @@ static Color album_color(int album)
 static ScreenKind top(void)
 {
     return app.stack[app.depth - 1];
+}
+
+static bool in_library(void)
+{
+    return top() == SCREEN_LIBRARY_EVEN || top() == SCREEN_LIBRARY_ODD;
 }
 
 static void show_toast(const char *text)
@@ -742,7 +760,7 @@ static void load_clock_setup(void)
 static void clock_ok(void)
 {
     ClockSetup *setup = &app.clock_setup;
-    int selected = app.clock_list.list.selected;
+    int selected = app.page_lists[CLOCK_PAGE].list.selected;
     if (selected == 0) {
         pop_screen();
         return;
@@ -767,23 +785,23 @@ static void clock_ok(void)
         }
         app.song.valid = false;
         refresh_clock_and_battery();
-        if (app.clock_list.list.selected < CLOCK_SETUP_ROWS - 1) {
-            row_list_turn(&app.clock_list, 1);
+        if (app.page_lists[CLOCK_PAGE].list.selected < CLOCK_SETUP_ROWS - 1) {
+            row_list_turn(&app.page_lists[CLOCK_PAGE], 1);
         }
     }
-    row_list_refresh(&app.clock_list);
+    row_list_refresh(&app.page_lists[CLOCK_PAGE]);
 }
 
 static void preview_theme(void)
 {
-    PaletteKind kind = (PaletteKind)app.themes_list.list.selected;
+    PaletteKind kind = (PaletteKind)app.page_lists[THEMES_PAGE].list.selected;
     app.palette = palette_of(palette_for_hour(kind, current_hour()));
     app.view.palette = app.palette;
 }
 
 static void themes_ok(void)
 {
-    app.prefs.palette = (PaletteKind)app.themes_list.list.selected;
+    app.prefs.palette = (PaletteKind)app.page_lists[THEMES_PAGE].list.selected;
     (void)prefs_save(&app.prefs);
     apply_look();
     pop_screen();
@@ -807,11 +825,11 @@ static void press_setting(int item)
         break;
     case SETUP_OPEN_CLOCK:
         app.clock_setup.editing = false;
-        row_list_open(&app.clock_list, CLOCK_SETUP_ROWS, 1, true);
+        row_list_open(&app.page_lists[CLOCK_PAGE], CLOCK_SETUP_ROWS, 1, true);
         push(SCREEN_CLOCK);
         break;
     case SETUP_OPEN_THEMES:
-        row_list_open(&app.themes_list, PALETTE_COUNT, (int)app.prefs.palette, true);
+        row_list_open(&app.page_lists[THEMES_PAGE], PALETTE_COUNT, (int)app.prefs.palette, true);
         push(SCREEN_THEMES);
         break;
     case SETUP_OPEN_BLUETOOTH:
@@ -1133,6 +1151,122 @@ static void open_books(void)
     push(SCREEN_BOOKS);
 }
 
+static PanelHost panel_host(void)
+{
+    return (PanelHost){.panels = &app.panels, .store = &app.library, .player = &app.player};
+}
+
+static ScreenKind panel_screen(int depth)
+{
+    return depth % 2 == 0 ? SCREEN_PANEL_EVEN : SCREEN_PANEL_ODD;
+}
+
+static bool on_panel(ScreenKind screen)
+{
+    return screen == SCREEN_PANEL_EVEN || screen == SCREEN_PANEL_ODD;
+}
+
+static RowList *panel_list(ScreenKind screen)
+{
+    return &app.page_lists[screen == SCREEN_PANEL_ODD ? 1 : 0];
+}
+
+static void open_panel(PanelKind kind)
+{
+    Panels *panels = &app.panels;
+    if (!hal_system_load_extras()) {
+        show_toast("Not available right now");
+        return;
+    }
+    if (!on_panel(top())) {
+        panels->depth = 0;
+    } else {
+        panels->levels[panels->depth - 1].selected = panel_list(top())->list.selected;
+    }
+    if (panels->depth >= PANEL_DEPTH || app.depth >= STACK_DEPTH) {
+        return;
+    }
+    PanelHost host = panel_host();
+    panels->levels[panels->depth].kind = kind;
+    ScreenKind screen = panel_screen(panels->depth++);
+    row_list_open(panel_list(screen), panel_rows(&host, kind), panel_first(&host, kind), false);
+    push(screen);
+}
+
+static void open_new_playlist(void)
+{
+    if (hal_system_load_extras()) {
+        app.panels.subject = panel_no_subject();
+    }
+    open_panel(PANEL_PLAYLIST_NAME);
+}
+
+static void panel_back(void)
+{
+    Panels *panels = &app.panels;
+    panels->depth--;
+    if (panels->depth > 0 && hal_system_load_extras()) {
+        const PanelLevel *level = &panels->levels[panels->depth - 1];
+        PanelHost host = panel_host();
+        row_list_open(panel_list(panel_screen(panels->depth - 1)), panel_rows(&host, level->kind),
+                      level->selected, false);
+    }
+}
+
+static void close_panels(void)
+{
+    pop_screen();
+    app.depth -= app.panels.depth - 1;
+    app.panels.depth = 0;
+    refresh_library_totals();
+    library_menu_recount(&app.library_menu, library());
+    if (in_library()) {
+        LibraryLevel *level = library_menu_top(&app.library_menu);
+        level->selected = app.library_rows[library_buffer(top())].list.selected;
+        if (level->makes && app.panels.last_playlist >= 0) {
+            level->selected = LIBRARY_MENU_SHUFFLE_ROW + 1 + app.panels.last_playlist;
+        }
+        show_library_level(app.library_menu.depth - 1);
+    }
+}
+
+static void panel_turn(InputAction action)
+{
+    RowList *rows = panel_list(top());
+    row_list_turn(rows, action.direction * (action.spinning ? LIBRARY_FAST_STEPS : 1));
+}
+
+static void panel_press(void)
+{
+    PanelHost host = panel_host();
+    app.panels.note[0] = '\0';
+    if (!hal_system_load_extras()) {
+        return;
+    }
+    PanelAnswer answer = panel_ok(&host, app.panels.levels[app.panels.depth - 1].kind,
+                                  panel_list(top())->list.selected);
+    if (app.panels.note[0] != '\0') {
+        show_toast(app.panels.note);
+    }
+    switch (answer.act) {
+    case PANEL_OPEN:
+        open_panel(answer.kind);
+        return;
+    case PANEL_LEAVE:
+        go_back();
+        return;
+    case PANEL_CLOSE:
+        close_panels();
+        return;
+    case PANEL_RESCAN:
+        app.rescan_wanted = true;
+        return;
+    case PANEL_STAY:
+        row_list_refresh(panel_list(top()));
+        return;
+    }
+}
+
 static void library_ok(void)
 {
     const RowList *rows = &app.library_rows[library_buffer(top())];
@@ -1160,6 +1294,9 @@ static void library_ok(void)
         return;
     case LIBRARY_CHOICE_BOOKS:
         open_books();
+        return;
+    case LIBRARY_CHOICE_NEW_PLAYLIST:
+        open_new_playlist();
         return;
     case LIBRARY_CHOICE_NONE:
         return;
@@ -1259,6 +1396,8 @@ static void go_back(void)
         library_back();
     } else if (from == SCREEN_BLUETOOTH_DEVICE) {
         fit_bluetooth_list();
+    } else if (on_panel(from)) {
+        panel_back();
     }
     if (top() == SCREEN_RADIO) {
         settle_radio();
@@ -1533,8 +1672,7 @@ static bool can_queue(void)
 
 static bool song_to_queue(uint16_t *track)
 {
-    if (!app.display_on || !can_queue() ||
-        (top() != SCREEN_LIBRARY_EVEN && top() != SCREEN_LIBRARY_ODD)) {
+    if (!app.display_on || !can_queue() || !in_library()) {
         return false;
     }
     return library_menu_song(library_menu_top(&app.library_menu), library(),
@@ -1564,6 +1702,27 @@ static void queue_song(uint16_t track)
     show_toast(app.skip_note);
 }
 
+static bool song_to_list(void)
+{
+    const LibraryLevel *level = library_menu_top(&app.library_menu);
+    uint32_t position = 0;
+    return app.display_on && in_library() &&
+           library_menu_item(level, app.library_rows[library_buffer(top())].list.selected,
+                             &position) &&
+           hal_system_load_extras() &&
+           panel_subject(&app.panels.subject, library(), level->query, position);
+}
+
+static const char *list_text(void)
+{
+    return app.panels.subject.adds ? "Add to playlist" : "Change playlist";
+}
+
+static void open_song_lists(void)
+{
+    open_panel(app.panels.subject.adds ? PANEL_PLAYLIST_PICK : PANEL_PLAYLIST_MENU);
+}
+
 static const char *queue_text(void)
 {
     return app.player.up_next.count > 0 ? "Add to the queue" : "Play next";
@@ -1572,17 +1731,21 @@ static const char *queue_text(void)
 static void side_hold_shows(int direction)
 {
     uint16_t song = 0;
-    bool queues = direction > 0 && song_to_queue(&song);
+    HoldUse use = direction > 0 && song_to_queue(&song) ? HOLD_QUEUES
+                  : direction < 0 && song_to_list()     ? HOLD_LISTS
+                                                        : HOLD_SKIPS;
     player_change_volume(&app.player, (int)app.volume_before - (int)playback().volume);
     app.volume_until_ms = 0;
     app.volume_turn_until_ms = 0;
     dial_hide_volume(&app.now_playing.dial, app.now_ms);
     app.hold = (SideHold){.active = true,
                           .direction = direction,
-                          .queues = queues,
+                          .use = use,
                           .song = song,
                           .started_ms = app.now_ms,
-                          .text = queues ? queue_text() : skip_text(direction)};
+                          .text = use == HOLD_QUEUES  ? queue_text()
+                                  : use == HOLD_LISTS ? list_text()
+                                                      : skip_text(direction)};
 }
 
 static bool act_on_side(InputAction action)
@@ -1595,8 +1758,10 @@ static bool act_on_side(InputAction action)
         side_hold_shows(action.direction);
         return true;
     case INPUT_SKIP:
-        if (app.hold.active && app.hold.queues) {
+        if (app.hold.active && app.hold.use == HOLD_QUEUES) {
             queue_song(app.hold.song);
+        } else if (app.hold.active && app.hold.use == HOLD_LISTS) {
+            open_song_lists();
         } else {
             skip_song(action.direction);
         }
@@ -1812,14 +1977,18 @@ static void turn(InputAction action)
     case SCREEN_CLOCK:
         if (app.clock_setup.editing) {
             clock_setup_turn(&app.clock_setup, action.direction);
-            row_list_refresh(&app.clock_list);
+            row_list_refresh(&app.page_lists[CLOCK_PAGE]);
         } else {
-            row_list_turn(&app.clock_list, action.direction);
+            row_list_turn(&app.page_lists[CLOCK_PAGE], action.direction);
         }
         return;
     case SCREEN_THEMES:
-        row_list_turn(&app.themes_list, action.direction);
+        row_list_turn(&app.page_lists[THEMES_PAGE], action.direction);
         preview_theme();
+        return;
+    case SCREEN_PANEL_EVEN:
+    case SCREEN_PANEL_ODD:
+        panel_turn(action);
         return;
     case SCREEN_LOCK:
         unlock_turn(&app.unlock, action.direction, app.now_ms);
@@ -1881,6 +2050,10 @@ static void press_ok(void)
         return;
     case SCREEN_THEMES:
         themes_ok();
+        return;
+    case SCREEN_PANEL_EVEN:
+    case SCREEN_PANEL_ODD:
+        panel_press();
         return;
     case SCREEN_LOCK:
         player_toggle_pause(&app.player);
@@ -1994,9 +2167,12 @@ static const RowList *rows_of(ScreenKind screen)
     case SCREEN_BLUETOOTH_DEVICE:
         return &app.bt_device_list;
     case SCREEN_CLOCK:
-        return &app.clock_list;
+        return &app.page_lists[CLOCK_PAGE];
     case SCREEN_THEMES:
-        return &app.themes_list;
+        return &app.page_lists[THEMES_PAGE];
+    case SCREEN_PANEL_EVEN:
+    case SCREEN_PANEL_ODD:
+        return panel_list(screen);
     case SCREEN_BOOKS:
         return &app.books_list;
     case SCREEN_PODCASTS:
@@ -2074,6 +2250,8 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     } else if (screen == SCREEN_THEMES) {
         copy_text(label, sizeof label, "THEME");
         look.swatches = true;
+    } else if (on_panel(screen)) {
+        look.label = app.panels.labels[screen == SCREEN_PANEL_ODD ? 1 : 0];
     } else if (screen == SCREEN_BOOKS) {
         count_label(label, sizeof label, "BOOKS", app.books.count, "");
     } else if (screen == SCREEN_PODCASTS) {
@@ -2136,6 +2314,8 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_BLUETOOTH_DEVICE:
     case SCREEN_CLOCK:
     case SCREEN_THEMES:
+    case SCREEN_PANEL_EVEN:
+    case SCREEN_PANEL_ODD:
         draw_list_screen(canvas, screen);
         return;
     case SCREEN_LOCK:
@@ -2269,12 +2449,20 @@ static void render(void)
 
 static PointerList *moving_list(int index)
 {
-    static PointerList *const LISTS[MOVING_LISTS] = {
-        &app.library_rows[0].list, &app.library_rows[1].list, &app.settings_list.list,
-        &app.editor.list.list,     &app.editor.menu.list,     &app.editor.pick.list,
-        &app.books_list.list,      &app.shows_list.list,      &app.episodes_list.list,
-        &app.bt_list.list,         &app.bt_device_list.list,  &app.clock_list.list,
-        &app.themes_list.list,     &app.group_list.list};
+    static PointerList *const LISTS[MOVING_LISTS] = {&app.library_rows[0].list,
+                                                     &app.library_rows[1].list,
+                                                     &app.settings_list.list,
+                                                     &app.editor.list.list,
+                                                     &app.editor.menu.list,
+                                                     &app.editor.pick.list,
+                                                     &app.books_list.list,
+                                                     &app.shows_list.list,
+                                                     &app.episodes_list.list,
+                                                     &app.bt_list.list,
+                                                     &app.bt_device_list.list,
+                                                     &app.page_lists[CLOCK_PAGE].list,
+                                                     &app.page_lists[THEMES_PAGE].list,
+                                                     &app.group_list.list};
     return LISTS[index];
 }
 
@@ -2543,6 +2731,19 @@ static void prepare_home(void)
     }
 }
 
+static void prepare_panel(ScreenKind screen)
+{
+    int buffer = screen == SCREEN_PANEL_ODD ? 1 : 0;
+    int depth = app.panels.depth - 1;
+    PanelHost host = panel_host();
+    if (depth < 0 || depth % 2 != buffer || !hal_system_load_extras()) {
+        return;
+    }
+    PanelView view = {.host = &host, .kind = app.panels.levels[depth].kind};
+    panel_label(&host, view.kind, app.panels.labels[buffer], PANEL_LABEL_BYTES);
+    row_list_prepare(&app.page_lists[buffer], panel_row, &view);
+}
+
 static void prepare_screen(ScreenKind screen)
 {
     switch (screen) {
@@ -2600,12 +2801,16 @@ static void prepare_screen(ScreenKind screen)
     case SCREEN_CLOCK:
         if (!app.clock_setup.editing) {
             load_clock_setup();
-            row_list_refresh(&app.clock_list);
+            row_list_refresh(&app.page_lists[CLOCK_PAGE]);
         }
-        row_list_prepare(&app.clock_list, clock_setup_row, &app.clock_setup);
+        row_list_prepare(&app.page_lists[CLOCK_PAGE], clock_setup_row, &app.clock_setup);
+        return;
+    case SCREEN_PANEL_EVEN:
+    case SCREEN_PANEL_ODD:
+        prepare_panel(screen);
         return;
     case SCREEN_THEMES:
-        row_list_prepare(&app.themes_list, theme_row, NULL);
+        row_list_prepare(&app.page_lists[THEMES_PAGE], theme_row, NULL);
         return;
     }
 }

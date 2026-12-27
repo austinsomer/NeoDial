@@ -30,6 +30,7 @@ typedef struct LibraryLevel {
     bool menu;
     bool plays;
     bool shuffles;
+    bool makes;
     BrowseQuery query;
     int count;
     int selected;
@@ -48,7 +49,8 @@ typedef enum LibraryChoice {
     LIBRARY_CHOICE_BACK,
     LIBRARY_CHOICE_PLAY,
     LIBRARY_CHOICE_SHUFFLE,
-    LIBRARY_CHOICE_BOOKS
+    LIBRARY_CHOICE_BOOKS,
+    LIBRARY_CHOICE_NEW_PLAYLIST
 } LibraryChoice;
 
 typedef struct LibraryPick {
@@ -75,6 +77,8 @@ LibraryPick library_menu_choose(LibraryMenu *menu, const Library *library, int i
 bool library_menu_song(const LibraryLevel *level, const Library *library, int index,
                        uint16_t *track);
 bool library_menu_plays(const LibraryLevel *level);
+void library_menu_recount(LibraryMenu *menu, const Library *library);
+bool library_menu_item(const LibraryLevel *level, int index, uint32_t *position);
 void library_menu_label(const LibraryLevel *level, char *buffer, size_t capacity);
 void library_menu_context(const LibraryLevel *level, char *buffer, size_t capacity);
 bool library_menu_lettered(const LibraryLevel *level);

@@ -289,6 +289,10 @@ static uint32_t hash_word(uint32_t hash, uint32_t value)
 
 uint32_t library_fingerprint(const Library *library)
 {
+    if (library->sections[LIBRARY_PLAYLISTS].music == LIBRARY_EDITED) {
+        return library->sections[LIBRARY_LINKS].music |
+               (uint32_t)library->sections[LIBRARY_STRINGS].music << 16;
+    }
     uint32_t hash = HASH_START;
     for (int section = 0; section < LIBRARY_SECTION_COUNT; section++) {
         hash = hash_word(hash, library->sections[section].offset);

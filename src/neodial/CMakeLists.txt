@@ -16,6 +16,17 @@ target_link_libraries(neodial_window
     PRIVATE neodial_app echo_options echo_compact echo_lto
 )
 
+add_library(neodial_extras STATIC
+    ../extras/panels.c
+    ../extras/playlist_file.c
+    ../extras/playlist_index.c
+    ../extras/playlist_panel.c
+)
+target_link_libraries(neodial_extras PRIVATE neodial_app echo_options echo_compact)
+if(CMAKE_CROSSCOMPILING)
+    target_compile_options(neodial_extras PRIVATE -fno-lto -g)
+endif()
+
 add_library(neodial_app STATIC
     app.c
     awake.c
@@ -51,12 +62,13 @@ add_library(neodial_app STATIC
     unlock.c
     window.c
 )
+set_target_properties(neodial_app PROPERTIES LINK_INTERFACE_MULTIPLICITY 3)
 target_include_directories(neodial_app PUBLIC include)
 target_compile_definitions(neodial_app PUBLIC NEODIAL_VERSION="${ECHO_FIRMWARE_VERSION}")
 if(CMAKE_CROSSCOMPILING)
     target_compile_definitions(neodial_app PRIVATE ECHO_RESIDENT_TABLES ECHO_STARTUP_SECTIONS)
 endif()
 target_link_libraries(neodial_app
-    PUBLIC neodial_window neodial_radio echo_engine echo_fonts echo_ui echo_gfx echo_hal
+    PUBLIC neodial_window neodial_extras neodial_radio echo_engine echo_fonts echo_ui echo_gfx echo_hal
     PRIVATE echo_options echo_compact echo_lto
 )
