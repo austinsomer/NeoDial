@@ -3463,8 +3463,7 @@ static void draw_update(void *context, Canvas *canvas)
 
 void app_show_update(const char *title, const char *note, int permille)
 {
-    UpdateLook look = {
-        .title = title, .note = note, .permille = permille, .now_ms = hal_clock_milliseconds()};
+    UpdateLook look = {.title = title, .note = note, .permille = permille};
     render_with((FrameDrawer){.draw = draw_update, .context = &look});
     app.dirty = true;
 }

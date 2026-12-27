@@ -9,7 +9,8 @@ enum {
     WIDTH = 240,
     HEIGHT = 320,
     STRIP = 32,
-    TIGHT = 16
+    CELLS = 24 * 18,
+    CELL_PIXELS = 7 * 7
 };
 
 typedef void (*Drawer)(Canvas *canvas, const Palette *palette, int step);
@@ -35,7 +36,7 @@ static void draw_name_step(Canvas *canvas, const Palette *palette, int step)
 
 static void draw_update_step(Canvas *canvas, const Palette *palette, int step)
 {
-    UpdateLook look = {"Installing update", "Don't turn the player off", step, 12345};
+    UpdateLook look = {"Installing update", "Don't turn the player off", step};
     block_update_draw(canvas, palette, &look);
 }
 
@@ -134,19 +135,20 @@ static void the_intro_ends_on_the_name(void)
     CHECK(count_of(palette->ink, 0, HEIGHT) > 0);
 }
 
-static void every_step_of_an_update_can_be_drawn(void)
+static int cells_lit(const Palette *palette, int permille)
+{
+    draw_whole(draw_update_step, palette, permille);
+    return count_of(palette->meter, 0, HEIGHT) / CELL_PIXELS;
+}
+
+static void the_lit_cells_match_the_percentage(void)
 {
     window_follow(NULL);
     const Palette *palette = palette_of(PALETTE_HIFI);
-    int before = -1;
-    for (int permille = UPDATE_NO_NUMBER; permille < MOTION_ONE; permille += TIGHT) {
-        draw_whole(draw_update_step, palette, permille);
-        int lit = count_of(palette->meter, 0, HEIGHT);
-        CHECK(lit >= before);
-        before = lit;
+    CHECK(cells_lit(palette, UPDATE_NO_NUMBER) == 0);
+    for (int permille = 0; permille <= MOTION_ONE; permille++) {
+        CHECK(cells_lit(palette, permille) == permille * CELLS / MOTION_ONE);
     }
-    draw_whole(draw_update_step, palette, MOTION_ONE);
-    CHECK(count_of(palette->meter, 0, HEIGHT) > before);
 }
 
 static void moving_data_raises_the_bars(void)
@@ -178,6 +180,6 @@ int main(void)
 {
     CHECK_RUN(every_screen_draws_the_same_in_strips, the_bars_rise_while_loading,
               the_intro_follows_the_loading_bars, the_intro_ends_on_the_name,
-              every_step_of_an_update_can_be_drawn, moving_data_raises_the_bars,
+              the_lit_cells_match_the_percentage, moving_data_raises_the_bars,
               the_tick_is_whole_in_time);
 }

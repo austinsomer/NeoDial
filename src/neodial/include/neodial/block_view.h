@@ -16,7 +16,6 @@ typedef struct UpdateLook {
     const char *title;
     const char *note;
     int permille;
-    uint32_t now_ms;
 } UpdateLook;
 
 typedef struct UsbLook {

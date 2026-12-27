@@ -40,7 +40,8 @@ enum {
     SWEEP_MS = 11,
     FALL_MS = 330,
     CALM_TURN = 3,
-    UPDATE_ROWS = 7,
+    PERCENT_BASELINE = 260,
+    UPDATE_NOTE_BASELINE = 284,
     CALM_ROWS = 3,
     BUSY_ROWS = 9,
     BUSY_TURN = 1,
@@ -78,17 +79,6 @@ typedef struct Bar {
 } Bar;
 
 static const Letter LETTERS[] = {
-    {'0', 5, {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
-    {'1', 5, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
-    {'2', 5, {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
-    {'3', 5, {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}},
-    {'4', 5, {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}},
-    {'5', 5, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
-    {'6', 5, {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}},
-    {'7', 5, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
-    {'8', 5, {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
-    {'9', 5, {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}},
-    {'%', 5, {0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03}},
     {'U', 5, {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
     {'S', 5, {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
     {'B', 5, {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
@@ -236,11 +226,16 @@ void block_intro_draw(Canvas *canvas, const Palette *palette, uint32_t elapsed_m
     draw_name(&blocks, covered);
 }
 
-static void draw_note(Canvas *canvas, const Palette *palette, const char *text)
+static void draw_note_at(Canvas *canvas, const Palette *palette, const char *text, int baseline)
 {
     DrawText note = {
         .font = &FONT_NEODIAL_REGULAR_12, .color = palette->mute, .align = DRAW_CENTER};
-    chrome_paragraph(canvas, note, NOTE_BASELINE, NOTE_GAP, text);
+    chrome_paragraph(canvas, note, baseline, NOTE_GAP, text);
+}
+
+static void draw_note(Canvas *canvas, const Palette *palette, const char *text)
+{
+    draw_note_at(canvas, palette, text, NOTE_BASELINE);
 }
 
 void block_name_draw(Canvas *canvas, const Palette *palette, const char *caption)
@@ -257,13 +252,15 @@ static void draw_title(Canvas *canvas, const Palette *palette, const char *text)
     draw_text(canvas, title, (Point){WIDTH / 2, TITLE_BASELINE}, text);
 }
 
-static void draw_number(const Blocks *blocks, int percent)
+static void draw_percent(Canvas *canvas, const Palette *palette, int percent)
 {
     char text[8];
     StringBuilder builder = string_builder_make(text, sizeof text);
     string_builder_append_unsigned(&builder, (uint32_t)percent);
     string_builder_append(&builder, "%");
-    write_line(blocks, text, HIGH_LINE, NULL);
+    DrawText number = {
+        .font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
+    draw_text(canvas, number, (Point){WIDTH / 2, PERCENT_BASELINE}, text);
 }
 
 void block_update_draw(Canvas *canvas, const Palette *palette, const UpdateLook *look)
@@ -272,20 +269,14 @@ void block_update_draw(Canvas *canvas, const Palette *palette, const UpdateLook 
     draw_title(canvas, palette, look->title);
     Blocks blocks = blocks_of(canvas, palette);
     int permille = look->permille == UPDATE_NO_NUMBER ? 0 : look->permille;
-    bool done = permille >= WHOLE;
-    for (int column = 0; column < COLUMNS; column++) {
-        int part = permille * COLUMNS - column * WHOLE;
-        part = part < 0 ? 0 : (part > WHOLE ? WHOLE : part);
-        int sway = done ? 0 : SWAY;
-        int level = UPDATE_ROWS * swaying(column, look->now_ms / CALM_TURN, sway) / WHOLE;
-        level = (level < 1 ? 1 : level) * part;
-        level = (level + WHOLE - 1) / WHOLE;
-        draw_bar(&blocks, column, (Bar){level, part < WHOLE ? level : 0});
+    int lit = permille * COLUMNS * ROWS / WHOLE;
+    for (int cell = 0; cell < COLUMNS * ROWS; cell++) {
+        fill(&blocks, (Block){cell / ROWS, cell % ROWS}, cell < lit ? blocks.lit : blocks.unlit);
     }
     if (look->permille != UPDATE_NO_NUMBER) {
-        draw_number(&blocks, permille / PERCENT_STEP);
+        draw_percent(canvas, palette, permille / PERCENT_STEP);
     }
-    draw_note(canvas, palette, look->note);
+    draw_note_at(canvas, palette, look->note, UPDATE_NOTE_BASELINE);
 }
 
 static Bar connected_bar(int column, const UsbLook *look)
