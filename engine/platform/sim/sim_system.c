@@ -210,6 +210,11 @@ const void *hal_system_load_faces(void)
     return &NOW_PLAYING_FACES;
 }
 
+bool hal_system_load_extras(void)
+{
+    return true;
+}
+
 const void *hal_system_load_startup(void)
 {
     return &APP_STARTUP;

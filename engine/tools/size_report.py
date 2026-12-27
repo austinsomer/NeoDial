@@ -26,7 +26,8 @@ SCENE_WORK_BYTES = 960
 SCENES_MOST_BYTES = 6144
 STARTUP_CAPACITY = 0x3000
 USB_OVERLAY_WINDOW = 0x11A00
-HIGH_RAM_CAPACITY = 0x11A00
+HIGH_RAM_CAPACITY = 0xA400
+EXTRAS_CAPACITY = 0x7600
 USB_OVERLAY_IMAGE_CAPACITY = 0x10000
 CODE_SECTIONS = (".code",)
 RAM_SECTIONS = (".data", ".bss", ".noinit")
@@ -205,6 +206,8 @@ def summary(device_map, overlay_map=None, usb_overlay_map=None):
                                 scene_room(sizes[".np_faces"])))
     if ".startup" in sizes:
         lines.append(limit_line("start-up code", sizes[".startup"], STARTUP_CAPACITY))
+    if ".extras" in sizes:
+        lines.append(limit_line("extras", sizes[".extras"], EXTRAS_CAPACITY))
     if ".high_ram" in sizes:
         lines.append(limit_line(".high_ram", sizes[".high_ram"], HIGH_RAM_CAPACITY))
     if overlay_map is not None:

@@ -1578,6 +1578,11 @@ int fake_hal_startup_releases(void)
     return fake.startup_releases;
 }
 
+bool hal_system_load_extras(void)
+{
+    return true;
+}
+
 const void *hal_system_load_startup(void)
 {
     fake.startup_loads++;

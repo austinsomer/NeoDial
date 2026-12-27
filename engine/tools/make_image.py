@@ -51,6 +51,12 @@ STARTUP_HEADER_SIZE = 16
 STARTUP_MAGIC = b"ESTP"
 STARTUP_SECTION = ".startup"
 USB_OVERLAY_WINDOW = NP_FACES_BASE - OVERLAY_BASE
+EXTRAS_OFFSET = 0x450000
+EXTRAS_BASE = 0x03084400
+EXTRAS_CAPACITY = NP_FACES_BASE - EXTRAS_BASE
+EXTRAS_HEADER_SIZE = 16
+EXTRAS_MAGIC = b"EXTR"
+EXTRAS_SECTION = ".extras"
 CORE1_MODULE_CAPACITY = 0x20000
 CORE1_MODULE_HEADER_SIZE = 512
 CORE1_MODULE_MAGIC = b"EC1M"
@@ -107,7 +113,8 @@ SHN_UNDEF = 0
 SHN_ABS = 0xFFF1
 SHF_ALLOC = 2
 SHT_NOBITS = 8
-FIRMWARE_SECTIONS = (".code", ".data", ".bss", ".resident", ".np_faces", STARTUP_SECTION)
+FIRMWARE_SECTIONS = (".code", ".data", ".bss", ".resident", ".np_faces", STARTUP_SECTION,
+                     EXTRAS_SECTION)
 
 
 class ImageError(Exception):
@@ -124,6 +131,7 @@ class Firmware:
     sanctioned: tuple = ()
     regions: tuple = ()
     startup: bytes = b""
+    extras: bytes = b""
 
 
 @dataclass(frozen=True)
@@ -143,6 +151,7 @@ class ImageParts:
     np_faces: bytes = b""
     startup: bytes = b""
     core1_vorbis: bytes = b""
+    extras: bytes = b""
 
 
 @dataclass(frozen=True)
@@ -260,7 +269,8 @@ def placed_regions(parts):
               ("USB overlay", parts.usb_overlay, USB_OVERLAY_OFFSET),
               ("resident tables", parts.resident, RESIDENT_OFFSET),
               ("Now Playing faces", parts.np_faces, NP_FACES_OFFSET),
-              ("start-up code", parts.startup, STARTUP_OFFSET))
+              ("start-up code", parts.startup, STARTUP_OFFSET),
+              ("extras", parts.extras, EXTRAS_OFFSET))
     regions += [(label, offset, offset + len(content))
                 for label, content, offset in headed if content]
     programs = (("core 1 MP3", parts.core1_mp3, CORE1_MP3_OFFSET),
@@ -312,6 +322,7 @@ def assemble(parts, board=ECHO_MINI):
     place_resident(image, parts)
     place_np_faces(image, parts)
     place_startup(image, parts)
+    place_extras(image, parts, board)
     place_core1_module(image, parts.core1_mp3, CORE1_MP3_OFFSET)
     place_core1_module(image, parts.core1_flac, CORE1_FLAC_OFFSET)
     place_core1_module(image, parts.core1_aac, CORE1_AAC_OFFSET, CORE1_AAC_CAPACITY)
@@ -364,6 +375,13 @@ def place_np_faces(image, parts):
 def place_startup(image, parts):
     place_headed(image, parts, (parts.startup, STARTUP_OFFSET, STARTUP_CAPACITY,
                                 STARTUP_MAGIC, "start-up code"))
+
+
+def place_extras(image, parts, board):
+    if parts.extras and EXTRAS_OFFSET + len(parts.extras) > board.fw_size:
+        raise ImageError(f"the {board.name} image has no room for the extras")
+    place_headed(image, parts, (parts.extras, EXTRAS_OFFSET, EXTRAS_CAPACITY,
+                                EXTRAS_MAGIC, "extras"))
 
 
 def place_core1_module(image, program, offset, capacity=CORE1_MODULE_CAPACITY):
@@ -521,6 +539,9 @@ def check_firmware(firmware):
     if firmware.startup and (len(firmware.startup) % 4 or
                              len(firmware.startup) < STARTUP_HEADER_SIZE):
         raise ImageError("the start-up code must start with a 16-byte header, in whole words")
+    if firmware.extras and (len(firmware.extras) % 4 or
+                            len(firmware.extras) < EXTRAS_HEADER_SIZE):
+        raise ImageError("the extras must start with a 16-byte header, in whole words")
     check_window_references(code, firmware.sanctioned, firmware.regions)
     stack, reset = struct.unpack_from("<II", data)
     if stack != DATA_BASE:
@@ -602,7 +623,7 @@ def build_image(firmware, brand, build_tag, date, overlay=b"", core1_mp3=b"", co
     return assemble(ImageParts(bytes(header), tuple(rows), payload, bytes(MARKER_SIZE), overlay,
                                core1_mp3, core1_flac, tuple(glyph_faces), core1_aac, core1_opus,
                                firmware.resident, usb_overlay, firmware.np_faces,
-                               firmware.startup, core1_vorbis), board)
+                               firmware.startup, core1_vorbis, firmware.extras), board)
 
 
 def validate_image(image):
@@ -670,6 +691,9 @@ def check_sections(sections):
     startup = sections.get(STARTUP_SECTION)
     if startup is not None and startup.size and startup.address != NP_FACES_BASE:
         raise ImageError(f"{STARTUP_SECTION} must share the faces window at {NP_FACES_BASE:#010x}")
+    extras = sections.get(EXTRAS_SECTION)
+    if extras is not None and extras.size and extras.address != EXTRAS_BASE:
+        raise ImageError(f"{EXTRAS_SECTION} must be at {EXTRAS_BASE:#010x}")
 
 
 def firmware_from_elf(elf):
@@ -680,11 +704,13 @@ def firmware_from_elf(elf):
     if bss is not None and bss.size and bss.address != DATA_BASE + len(data):
         raise ImageError(".bss must directly follow .data")
     resident, faces = sections.get(".resident"), sections.get(".np_faces")
-    startup = sections.get(STARTUP_SECTION)
+    startup, extras = sections.get(STARTUP_SECTION), sections.get(EXTRAS_SECTION)
+    has_extras = extras is not None and extras.size > EXTRAS_HEADER_SIZE
     return Firmware(code=code, data=data, bss_size=bss.size if bss is not None else 0,
                     resident=resident.content if resident is not None else b"",
                     np_faces=faces.content if faces is not None else b"",
                     startup=startup.content if startup is not None else b"",
+                    extras=extras.content if has_extras else b"",
                     regions=mapping_regions(elf))
 
 
@@ -971,6 +997,7 @@ def main(argv=None):
           f"overlay {len(overlay):,} bytes, resident {len(firmware.resident):,} bytes, "
           f"np_faces {len(firmware.np_faces):,} bytes, "
           f"start-up {len(firmware.startup):,} bytes, "
+          f"extras {len(firmware.extras):,} bytes, "
           f"USB overlay {len(usb_overlay):,} bytes, "
           f"core 1 MP3 {len(core1_mp3):,} bytes, "
           f"core 1 FLAC {len(core1_flac):,} bytes, core 1 AAC {len(core1_aac):,} bytes, core 1 Opus {len(core1_opus):,} bytes, core 1 Vorbis {len(core1_vorbis):,} bytes, "

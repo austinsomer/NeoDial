@@ -19,6 +19,7 @@ enum {
 extern const uint8_t device_code_end[];
 
 static NpFacesGate np_faces_gate;
+static NpFacesGate extras_gate;
 static bool startup_running;
 static uint32_t startup_borrowers;
 static uint32_t asset_wipes;
@@ -29,6 +30,9 @@ static const BoardOverlay NP_FACES_OVERLAY = {NP_FACES_IMAGE_OFFSET, NP_FACES_IM
 
 static const BoardOverlay STARTUP_OVERLAY = {STARTUP_IMAGE_OFFSET, STARTUP_IMAGE_MAGIC,
                                              (uint8_t *)NP_FACES_BASE, NP_FACES_BYTES};
+
+static const BoardOverlay EXTRAS_OVERLAY = {EXTRAS_IMAGE_OFFSET, EXTRAS_IMAGE_MAGIC,
+                                            (uint8_t *)EXTRAS_BASE, EXTRAS_BYTES};
 
 static uint32_t le32(const uint8_t *bytes)
 {
@@ -125,6 +129,7 @@ static const void *load_window(uint32_t image_offset, uint32_t magic, uint32_t c
         return NULL;
     }
     board_np_faces_forget();
+    board_extras_forget();
     board_theme_assets_forget();
     board_audio_shut_down();
     return board_overlay_load(&overlay) ? base + OVERLAY_HEADER_BYTES : NULL;
@@ -168,10 +173,9 @@ uint32_t hal_system_theme_asset_wipes(void)
     return asset_wipes;
 }
 
-static bool np_faces_header_intact(void)
+static bool header_intact(const BoardOverlay *overlay)
 {
-    const uint8_t *base = (const uint8_t *)(uintptr_t)NP_FACES_BASE;
-    return le32(base) == NP_FACES_IMAGE_MAGIC && le32(base + 12) == running_code_crc();
+    return le32(overlay->base) == overlay->magic && le32(overlay->base + 12) == running_code_crc();
 }
 
 static bool np_faces_may_load(void)
@@ -209,7 +213,7 @@ __attribute__((noinline)) const void *hal_system_load_faces(void)
         return NULL;
     }
     if (np_faces_gate.state == NP_FACES_READY) {
-        np_faces_gate_checked(&np_faces_gate, np_faces_header_intact());
+        np_faces_gate_checked(&np_faces_gate, header_intact(&NP_FACES_OVERLAY));
     }
     if (np_faces_gate.state == NP_FACES_UNKNOWN &&
         np_faces_gate_should_load(&np_faces_gate, np_faces_may_load())) {
@@ -219,6 +223,24 @@ __attribute__((noinline)) const void *hal_system_load_faces(void)
     const void *entry = (const void *)(uintptr_t)NP_FACES_ENTRY;
     __asm__("" : "+r"(entry));
     return np_faces_gate.state == NP_FACES_READY ? entry : NULL;
+}
+
+void board_extras_forget(void)
+{
+    np_faces_gate_forget(&extras_gate);
+    *(volatile uint32_t *)EXTRAS_BASE = 0;
+}
+
+bool hal_system_load_extras(void)
+{
+    if (extras_gate.state == NP_FACES_READY) {
+        np_faces_gate_checked(&extras_gate, header_intact(&EXTRAS_OVERLAY));
+    }
+    if (extras_gate.state == NP_FACES_UNKNOWN &&
+        np_faces_gate_should_load(&extras_gate, np_faces_may_load())) {
+        np_faces_gate_loaded(&extras_gate, board_overlay_load(&EXTRAS_OVERLAY));
+    }
+    return extras_gate.state == NP_FACES_READY;
 }
 
 const void *board_usb_overlay_load(void)

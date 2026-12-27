@@ -47,7 +47,7 @@ LOAD platform/device/CMakeFiles/echo_device.dir/board/audio.c.obj
 .noinit         0x03024008       0x30
  .noinit.record 0x03024008       0x30 platform/device/CMakeFiles/echo_device.dir/board/start_info.c.obj
 
-.high_ram       0x0307a000    0x11000
+.high_ram       0x0307a000     0xa100
  .high_ram.decoding
                 0x0307a000     0xa050 platform/device/CMakeFiles/echo_device.dir/board/audio.c.obj
 
@@ -148,7 +148,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(lines[2], "resident tables: 15,152 of 18,432 bytes, 3,280 free")
         self.assertEqual(lines[3], "np_faces: 6,160 of 13,824 bytes, 7,664 free")
         self.assertEqual(lines[4], "scenes after np_faces: 6,144 of 6,164 bytes, 20 free")
-        self.assertEqual(lines[5], ".high_ram: 69,632 of 72,192 bytes, 2,560 free")
+        self.assertEqual(lines[5], ".high_ram: 41,216 of 41,984 bytes, 768 free")
         self.assertEqual(lines[6], "rescan overlay: 81,920 of 86,016 bytes, 4,096 free")
 
     def test_faces_code_that_crowds_out_the_scenes_is_flagged(self):
@@ -163,13 +163,13 @@ class ReportTest(unittest.TestCase):
                          [line.split(":")[0] for line in size_report.summary(bare)])
 
     def test_summary_flags_high_ram_and_the_faces_when_they_overflow(self):
-        over = MAP.replace(".high_ram       0x0307a000    0x11000",
-                           ".high_ram       0x0307a000    0x11a10")
+        over = MAP.replace(".high_ram       0x0307a000     0xa100",
+                           ".high_ram       0x0307a000     0xa410")
         over = over.replace(".np_faces       0x0308c000     0x1810",
                             ".np_faces       0x0308c000     0x3610")
         lines = size_report.summary(over)
         self.assertIn("np_faces: 13,840 of 13,824 bytes, -16 free  OVER BY 16", lines)
-        self.assertIn(".high_ram: 72,208 of 72,192 bytes, -16 free  OVER BY 16", lines)
+        self.assertIn(".high_ram: 42,000 of 41,984 bytes, -16 free  OVER BY 16", lines)
 
     def test_summary_measures_the_start_up_code_against_its_room_in_the_image(self):
         with_startup = MAP + "\n.startup        0x0308ba00     0x1918\n"

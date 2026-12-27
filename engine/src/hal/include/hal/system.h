@@ -121,6 +121,7 @@ bool hal_system_restart_pending(void);
 const void *hal_system_load_rescan_code(void);
 const void *hal_system_load_faces(void);
 const void *hal_system_load_startup(void);
+bool hal_system_load_extras(void);
 void hal_system_release_startup(void);
 enum {
     HAL_THEME_MEMORY_BYTES = 4608,

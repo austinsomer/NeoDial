@@ -950,7 +950,7 @@ class NpFacesTest(unittest.TestCase):
             make_image.firmware_from_elf(firmware_elf(parts, [section]))
 
     def test_the_newest_fields_are_last_in_the_image_parts(self):
-        self.assertEqual(["startup", "core1_vorbis"],
+        self.assertEqual(["core1_vorbis", "extras"],
                          list(make_image.ImageParts.__dataclass_fields__)[-2:])
 
 
@@ -1227,6 +1227,49 @@ class GlyphFaceTest(unittest.TestCase):
     def test_the_fw1_end_ignores_the_faces(self):
         self.assertEqual(word(build(), make_image.FW1_END_OFFSET),
                          word(build(glyph_faces=[b"\x01" * 100]), make_image.FW1_END_OFFSET))
+
+
+class ExtrasTest(unittest.TestCase):
+    def extras(self, body=b"\x6D" * 100):
+        return bytes(16) + body
+
+    def with_extras(self, extras, **options):
+        return dataclasses.replace(firmware(**options), extras=extras)
+
+    def neo(self, parts):
+        return build(parts, board=make_image.NEO)
+
+    def test_the_extras_land_at_their_offset_with_size_and_both_crcs(self):
+        extras = self.extras()
+        parts = self.with_extras(extras)
+        image = self.neo(parts)
+        offset = make_image.EXTRAS_OFFSET
+        self.assertEqual(0x450000, offset)
+        self.assertEqual(b"EXTR", image[offset:offset + 4])
+        self.assertEqual(len(extras), word(image, offset + 4))
+        self.assertEqual(make_image.crc32(extras[16:]), word(image, offset + 8))
+        self.assertEqual(make_image.crc32(parts.code), word(image, offset + 12))
+        self.assertEqual(extras[16:], image[offset + 16:offset + len(extras)])
+
+    def test_extras_too_big_or_malformed_are_refused(self):
+        for extras in (self.extras(bytes(make_image.EXTRAS_CAPACITY)), b"\x01" * 8,
+                       self.extras(b"\x01" * 7)):
+            with self.assertRaises(make_image.ImageError):
+                self.neo(self.with_extras(extras))
+
+    def test_the_extras_come_from_their_section_above_the_high_ram(self):
+        parts = self.with_extras(self.extras(b"\x01\x02\x03\x04"))
+        section = (".extras", SHT_PROGBITS, SHF_ALLOC, 0x03084400, parts.extras,
+                   len(parts.extras))
+        self.assertEqual(parts, make_image.firmware_from_elf(firmware_elf(parts, [section])))
+        moved = (".extras", SHT_PROGBITS, SHF_ALLOC, 0x03085000, parts.extras, len(parts.extras))
+        with self.assertRaises(make_image.ImageError):
+            make_image.firmware_from_elf(firmware_elf(parts, [moved]))
+
+    def test_an_empty_extras_section_is_left_out(self):
+        parts = firmware()
+        section = (".extras", SHT_PROGBITS, SHF_ALLOC, 0x03084400, bytes(16), 16)
+        self.assertEqual(b"", make_image.firmware_from_elf(firmware_elf(parts, [section])).extras)
 
 
 class StartupCodeTest(unittest.TestCase):
