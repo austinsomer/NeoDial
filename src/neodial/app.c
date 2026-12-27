@@ -3322,6 +3322,8 @@ void app_start(void)
     }
     if (library_count(&app.library.library, LIBRARY_TRACKS) == 0) {
         rescan_library();
+    } else if (music_check_firmware_is_new()) {
+        app.music_check_wanted = true;
     }
 }
 
@@ -3380,7 +3382,7 @@ void app_step(void)
         refresh_view();
         app.dirty = true;
     }
-    if (app.music_check_wanted) {
+    if (app.music_check_wanted && !app.intro) {
         check_music();
     }
     if (app.rescan_wanted) {

@@ -22,7 +22,7 @@ On the first start, NeoDial scans the card, finds the album covers and builds th
 
 1. While NeoDial runs, connect the Neo to your computer, pick Storage, and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
 2. Eject both drives and unplug. NeoDial installs the update, showing a percentage and a grid that fills to match, then switches off. Don't turn it off before it's done.
-3. Switch it on.
+3. Switch it on. If you copied music along with the update, NeoDial finds it and scans it now.
 
 NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's installed, NeoDial deletes that file and any older `DP3_V` images, so a leftover can't put an older version back. It never installs a stock Fosi image. If an install fails or the file isn't a NeoDial image, it says so and leaves the file where it is.
 
