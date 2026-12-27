@@ -107,6 +107,31 @@ With the screen off, OK stops the sound and starts it again, and holding a volum
 
 The sounds are files on the card, in `/.echo/sounds`. `python3 tools/make_sounds.py <folder>` makes them (it needs numpy and ffmpeg); copy the `.flac` files it writes into that folder. Leave the folder alone when you tidy the card.
 
+## Alarm
+
+Utilities on Home opens Alarm. OK on Hour or Minute takes hold of it, the wheel changes it, and OK again sets it, turns the alarm on and shows how long until it rings.
+
+| Row | What it does |
+|---|---|
+| Alarm | On or Off |
+| Hour, Minute | When it rings |
+| Repeat | Once, Every day, Weekdays or Weekends |
+| Sound | Sunrise, Chimes, Harp and Music box are gentle. Beeps, Bells, Buzzer and Siren aren't. Playlist, Artist and Album wake you with music |
+| Volume | The alarm's own volume. It climbs to it over half a minute |
+
+OK on a sound plays it so you can hear it; OK again stops it. A playlist or an artist plays shuffled, an album from the first song. If the music isn't on the card any more, a tone rings instead.
+
+When it rings, **turn the wheel to stop it** or press **OK to snooze** for nine minutes. The power button snoozes too, and the volume buttons change the alarm's volume. If nobody answers it stops after 20 minutes.
+
+The player has no speaker and can't wake itself up, so for the alarm to be heard:
+
+- Leave it on. The screen can be off, and Auto off waits while an alarm is set. Turning it off by hand asks you to hold the button twice.
+- Leave headphones or a speaker connected, by cable or Bluetooth.
+- Don't leave it open as a drive on a computer.
+- Set the clock first (Settings, System, Time and date).
+
+The tones are files in the same folder as the sleep sounds.
+
 ## Bluetooth
 
 Settings → Bluetooth → On, then Pair new device, and pick your headphones from the list. NeoDial reconnects to remembered headphones; a remembered device can also be connected, disconnected or forgotten from its own page. Headphone buttons for play, pause, next and previous work.

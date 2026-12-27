@@ -10,6 +10,7 @@
 typedef struct LockLook {
     const Palette *palette;
     const Meter *meter;
+    const char *heading;
     const char *clock;
     const char *title;
     const char *detail;

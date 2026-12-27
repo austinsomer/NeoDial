@@ -12,10 +12,21 @@ typedef struct Sound {
     char file[16];
 } Sound;
 
-static const Sound SOUNDS[SOUND_SLEEP_COUNT] = {
-    [SOUND_RAIN] = {"Rain", "rain"},    [SOUND_THUNDERSTORM] = {"Thunderstorm", "thunderstorm"},
-    [SOUND_WAVES] = {"Waves", "waves"}, [SOUND_CRICKETS] = {"Crickets", "crickets"},
-    [SOUND_FIRE] = {"Fire", "fire"},    [SOUND_BROWN_NOISE] = {"Brown noise", "brown-noise"},
+static const Sound SOUNDS[SOUND_COUNT] = {
+    [SOUND_RAIN] = {"Rain", "rain"},
+    [SOUND_THUNDERSTORM] = {"Thunderstorm", "thunderstorm"},
+    [SOUND_WAVES] = {"Waves", "waves"},
+    [SOUND_CRICKETS] = {"Crickets", "crickets"},
+    [SOUND_FIRE] = {"Fire", "fire"},
+    [SOUND_BROWN_NOISE] = {"Brown noise", "brown-noise"},
+    [SOUND_SUNRISE] = {"Sunrise", "sunrise"},
+    [SOUND_CHIMES] = {"Chimes", "chimes"},
+    [SOUND_HARP] = {"Harp", "harp"},
+    [SOUND_MUSIC_BOX] = {"Music box", "music-box"},
+    [SOUND_BEEPS] = {"Beeps", "beeps"},
+    [SOUND_BELLS] = {"Bells", "bells"},
+    [SOUND_BUZZER] = {"Buzzer", "buzzer"},
+    [SOUND_SIREN] = {"Siren", "siren"},
 };
 
 void sounder_init(Sounder *sounder)
@@ -25,7 +36,12 @@ void sounder_init(Sounder *sounder)
 
 const char *sounder_name(int sound)
 {
-    return sound >= 0 && sound < SOUND_SLEEP_COUNT ? SOUNDS[sound].name : "Off";
+    return sound >= 0 && sound < SOUND_COUNT ? SOUNDS[sound].name : "Off";
+}
+
+bool sounder_is_tone(int sound)
+{
+    return sound >= SOUND_FIRST_TONE;
 }
 
 static void sound_path(int sound, char *path, uint32_t capacity)
@@ -57,7 +73,7 @@ bool sounder_play(Sounder *sounder, Player *player, int sound)
     if (!start(sounder, sound)) {
         return false;
     }
-    sounder->last = sound;
+    sounder->last = sounder_is_tone(sound) ? sounder->last : sound;
     return true;
 }
 
@@ -73,8 +89,9 @@ void sounder_stop(Sounder *sounder)
 bool sounder_toggle(Sounder *sounder, Player *player)
 {
     if (sounder->sound != SOUNDER_NONE) {
+        bool sleeping = !sounder_is_tone(sounder->sound);
         sounder_stop(sounder);
-        sounder->paused = true;
+        sounder->paused = sleeping;
         return true;
     }
     return sounder->paused && sounder_play(sounder, player, sounder->last);
@@ -83,7 +100,7 @@ bool sounder_toggle(Sounder *sounder, Player *player)
 bool sounder_skip(Sounder *sounder, Player *player, int direction)
 {
     int count = SOUND_SLEEP_COUNT;
-    if (sounder->sound == SOUNDER_NONE) {
+    if (sounder->sound == SOUNDER_NONE || sounder_is_tone(sounder->sound)) {
         return false;
     }
     (void)sounder_play(sounder, player, (sounder->sound + direction + count) % count);

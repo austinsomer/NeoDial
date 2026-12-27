@@ -23,6 +23,8 @@ add_library(neodial_extras STATIC
     setup.c
     spoken_lists.c
     station_editor.c
+    ../extras/alarm.c
+    ../extras/alarm_panel.c
     ../extras/panels.c
     ../extras/playlist_file.c
     ../extras/playlist_index.c

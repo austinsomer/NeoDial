@@ -15,6 +15,7 @@ const char PREFS_PATH[] = "/.echo/neodial.bin";
 const CardFile INTERFACE_CARD_FILES[] = {
     {PREFS_PATH, CARD_FILE_SMALL_BYTES},
     {SONG_FAVORITES_PATH, CARD_FILE_SMALL_BYTES},
+    {"/.echo/alarm.bin", CARD_FILE_SMALL_BYTES},
 };
 const uint32_t INTERFACE_CARD_FILE_COUNT =
     sizeof INTERFACE_CARD_FILES / sizeof INTERFACE_CARD_FILES[0];

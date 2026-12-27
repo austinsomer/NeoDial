@@ -6,6 +6,7 @@
 #include "engine/library_store.h"
 #include "engine/player.h"
 #include "library/library_browse.h"
+#include "neodial/alarm.h"
 #include "neodial/prefs.h"
 #include "neodial/row_list.h"
 #include "neodial/setup.h"
@@ -26,7 +27,10 @@ typedef enum PanelKind {
     PANEL_PLAYLIST_MENU,
     PANEL_PLAYLIST_DELETE,
     PANEL_UTILITIES,
-    PANEL_SOUNDS
+    PANEL_SOUNDS,
+    PANEL_ALARM,
+    PANEL_ALARM_SOUND,
+    PANEL_ALARM_LIST
 } PanelKind;
 
 typedef enum PanelAct {
@@ -61,6 +65,9 @@ typedef struct Panels {
     PlaylistSubject subject;
     uint32_t names_taken;
     int32_t last_playlist;
+    AlarmSource alarm_source;
+    bool editing;
+    int field;
     char note[PANEL_NOTE_BYTES];
     char labels[2][PANEL_LABEL_BYTES];
 } Panels;
@@ -71,8 +78,11 @@ typedef struct PanelHost {
     Player *player;
     Sounder *sounder;
     SleepTimer *sleep;
+    Alarm *alarm;
     Prefs *prefs;
     uint32_t now_ms;
+    uint32_t now_seconds;
+    bool clock_set;
 } PanelHost;
 
 typedef struct PanelView {
@@ -84,6 +94,7 @@ int panel_rows(const PanelHost *host, PanelKind kind);
 int panel_first(const PanelHost *host, PanelKind kind);
 bool panel_row(void *view, int index, ListRow *row);
 void panel_label(const PanelHost *host, PanelKind kind, char *label, uint32_t capacity);
+bool panel_change(const PanelHost *host, PanelKind kind, int index, int steps);
 PanelAnswer panel_ok(const PanelHost *host, PanelKind kind, int index);
 
 PlaylistSubject panel_no_subject(void);

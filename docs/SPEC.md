@@ -247,7 +247,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
   | Shelf | The album where you left the Shelf: its cover in a small jewel case, with its title, artist and year beside it. |
   | Library | LIBRARY, the number of songs, artists, albums and playlists. |
   | Books / Podcasts | What's in progress and how far, or new episodes. |
-  | Utilities | Sleep sounds (the one playing) and Sleep timer. |
+  | Utilities | Alarm (its time, or Off), Sleep sounds (the one playing) and Sleep timer. |
   | Settings | Bluetooth, Equalizer, Sleep timer (counting down when set) and Battery. |
 
 - **The readout only changes once the pointer settles** (220 ms after the last click), fading in over 180 ms. While the pointer is away from the readout's source, the readout dims to 30%.
@@ -352,10 +352,17 @@ All four screens are fixed pointer lists whose first row is "‹ Back", with the
 
 ### 7.10 Utilities and sleep sounds
 
-- Utilities is a source on Home, between Podcasts and Settings. It opens a list: Sleep sounds and Sleep timer.
+- Utilities is a source on Home, between Podcasts and Settings. It opens a list: Alarm, Sleep sounds and Sleep timer.
 - **Sleep sounds**: six loops, then Timer. The sounds are `/.echo/sounds/<name>.flac`, made by `tools/make_sounds.py` so that the end runs into the start. The player (`src/extras/sounder.c`) drives the audio itself: it releases the music, plays the file and always queues the same file again, so the loop is gapless. A missing file shows a toast.
 - Starting the first sound sets the shared sleep timer to the page's own Timer value (default 45 min, saved in the preferences). Changing sound keeps the time left.
 - With the screen off or on the lock screen, OK stops and restarts the sound. Holding a volume button changes sound. Unplugging the jack, losing Bluetooth or pressing pause on the headphones stops it.
+
+### 7.11 Alarm
+
+- One alarm: on or off, hour, minute, repeat (Once, Every day, Weekdays, Weekends), sound and volume, kept in `/.echo/alarm.bin` with the time it's next due. It rings when the clock passes that time, up to 5 minutes late (`ALARM_LATE_SECONDS`), so a restart or a rescan over the hour doesn't lose it. Later than that it waits for the next time.
+- The sound is one of eight looping tones in `/.echo/sounds`, or a playlist or artist (shuffled) or album (in order), found again by its name. If the music is gone the last chosen tone rings, then Beeps, then any song.
+- **Ringing** wakes the screen on the lock screen with the spectrum. Turning the wheel to unlock or holding OK stops it. OK, the power button, pausing on the headphones or losing the output snoozes it for 9 minutes. The volume climbs from an eighth to the alarm's own volume over 30 s, and the music volume comes back afterwards. It gives up after 20 minutes. Once turns itself off.
+- While the alarm is on, Auto off doesn't run and the first hold of the power button shows a warning; a second hold within 5 s turns the player off.
 
 ## 8. Radio engine
 

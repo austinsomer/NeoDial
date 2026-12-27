@@ -1,12 +1,13 @@
 #include "neodial/utility_panel.h"
 
 #include "core/string_builder.h"
+#include "neodial/alarm_panel.h"
 #include "neodial/sounder.h"
 
 enum {
-    SOUNDS_ROW = 1,
-    TIMER_ROW = 2,
-    UTILITY_ROWS = 3,
+    ALARM_ROW = 1,
+    SOUNDS_ROW = 2,
+    UTILITY_ROWS = 4,
     FIRST_SOUND_ROW = 1,
     SOUND_TIMER_ROW = FIRST_SOUND_ROW + SOUND_SLEEP_COUNT,
     SOUND_ROWS = SOUND_TIMER_ROW + 1
@@ -55,6 +56,9 @@ bool utility_panel_row(const PanelHost *host, PanelKind kind, int index, ListRow
 {
     if (kind == PANEL_SOUNDS) {
         sound_row(host, index, row);
+    } else if (index == ALARM_ROW) {
+        copy_text(row->title, sizeof row->title, "Alarm");
+        alarm_panel_summary(host->alarm, host->prefs->twelve_hour, row->value, sizeof row->value);
     } else if (index == SOUNDS_ROW) {
         copy_text(row->title, sizeof row->title, "Sleep sounds");
         copy_text(row->value, sizeof row->value, sounder_name(host->sounder->sound));
@@ -90,6 +94,9 @@ static void sound_ok(const PanelHost *host, int sound)
 
 PanelAnswer utility_panel_ok(const PanelHost *host, PanelKind kind, int index)
 {
+    if (kind == PANEL_UTILITIES && index == ALARM_ROW) {
+        return (PanelAnswer){.act = PANEL_OPEN, .kind = PANEL_ALARM};
+    }
     if (kind == PANEL_UTILITIES && index == SOUNDS_ROW) {
         return (PanelAnswer){.act = PANEL_OPEN, .kind = PANEL_SOUNDS};
     }

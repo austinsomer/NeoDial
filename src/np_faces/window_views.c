@@ -34,8 +34,6 @@ enum {
     SHACKLE_LIFT = 4
 };
 
-ECHO_NP_FACES_DATA static const char LOCKED[] = "LOCKED";
-
 ECHO_NP_FACES_CODE static Color unlit_color(const Palette *palette)
 {
     return draw_fade(palette->bg, palette->faint, UNLIT_ALPHA);
@@ -122,7 +120,7 @@ ECHO_NP_FACES_CODE void window_draw_lock(Canvas *canvas, const LockLook *look)
 {
     const Palette *palette = look->palette;
     canvas_clear(canvas, palette->bg);
-    chrome_status(canvas, palette, LOCKED, look->battery_percent);
+    chrome_status(canvas, palette, look->heading, look->battery_percent);
     lock_clock_draw(canvas, look->clock, palette);
     if (look->spectrum) {
         window_draw_meter(canvas, look->meter, palette, (MeterPlace){METER_TOP, LOCK_ROWS});

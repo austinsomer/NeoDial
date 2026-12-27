@@ -129,8 +129,9 @@ static void utilities_readout(const Readout *readout)
 {
     const HomeSettings *settings = &readout->view->settings;
     label(readout, "UTILITIES");
-    settings_row(readout, 0, "Sleep sounds", settings->sounds);
-    settings_row(readout, 1, "Sleep timer", settings->sleep_timer);
+    settings_row(readout, 0, "Alarm", settings->alarm);
+    settings_row(readout, 1, "Sleep sounds", settings->sounds);
+    settings_row(readout, 2, "Sleep timer", settings->sleep_timer);
 }
 
 static void library_row(const Readout *readout, int row, const char *key, uint32_t count)

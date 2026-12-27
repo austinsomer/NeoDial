@@ -49,7 +49,8 @@ static void the_lock_screen_draws_the_same_in_strips(void)
     meter.peak[3] = 180;
     window_follow(window_load());
     for (int index = 0; index < 24; index++) {
-        LockLook look = {.palette = palette_of(index % 6 < 3 ? PALETTE_HIFI : PALETTE_PAPER),
+        LockLook look = {.heading = "LOCKED",
+                         .palette = palette_of(index % 6 < 3 ? PALETTE_HIFI : PALETTE_PAPER),
                          .meter = &meter,
                          .clock = CLOCKS[index % 3],
                          .title = "Title",
@@ -73,7 +74,11 @@ static int touched_above_clock(PaletteKind kind, const char *clock)
     enum {
         ABOVE = 26
     };
-    LockLook look = {.palette = palette_of(kind), .clock = clock, .title = "", .detail = ""};
+    LockLook look = {.heading = "LOCKED",
+                     .palette = palette_of(kind),
+                     .clock = clock,
+                     .title = "",
+                     .detail = ""};
     window_follow(window_load());
     Canvas canvas = canvas_make(pixels, (Rect){0, 0, 240, 320});
     lock_view_draw(&canvas, &look);
@@ -96,7 +101,7 @@ static void the_clock_glows_on_dark_themes_only(void)
 static void a_missing_window_leaves_the_lock_screen_blank(void)
 {
     static Color pixels[240 * 320];
-    LockLook look = {.palette = palette_of(PALETTE_HIFI)};
+    LockLook look = {.heading = "LOCKED", .palette = palette_of(PALETTE_HIFI)};
     window_follow(NULL);
     Canvas canvas = canvas_make(pixels, (Rect){0, 0, 240, 320});
     lock_view_draw(&canvas, &look);

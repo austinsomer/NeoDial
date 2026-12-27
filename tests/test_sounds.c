@@ -10,6 +10,7 @@ static Player player;
 static Sounder sounder;
 static SleepTimer sleep_timer;
 static Prefs prefs;
+static Alarm alarm_clock;
 
 const AppStartup *app_startup_borrow(void)
 {
@@ -27,6 +28,7 @@ static PanelHost host(void)
                        .sounder = &sounder,
                        .sleep = &sleep_timer,
                        .prefs = &prefs,
+                       .alarm = &alarm_clock,
                        .now_ms = 1000};
 }
 
@@ -65,7 +67,7 @@ static void a_sound_plays_until_it_is_pressed_again(void)
     CHECK_EQUAL(PREFS_SOUNDS_TIMER, sleep_timer.choice);
     CHECK(row_of(PANEL_SOUNDS, 3).marked);
     CHECK(strcmp(row_of(PANEL_SOUNDS, 7).value, "45 min left") == 0);
-    CHECK(strcmp(row_of(PANEL_UTILITIES, 1).value, "Waves") == 0);
+    CHECK(strcmp(row_of(PANEL_UTILITIES, 2).value, "Waves") == 0);
     (void)press(PANEL_SOUNDS, 3);
     CHECK_EQUAL(SOUNDER_NONE, sounder.sound);
     CHECK_EQUAL(HAL_AUDIO_PAUSED, stub_audio.status.state);

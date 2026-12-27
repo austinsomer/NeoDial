@@ -51,6 +51,7 @@ typedef struct HomeSettings {
     const char *equalizer;
     const char *sleep_timer;
     const char *sounds;
+    const char *alarm;
     char battery[16];
 } HomeSettings;
 

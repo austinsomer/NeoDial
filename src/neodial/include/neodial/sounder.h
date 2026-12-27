@@ -17,7 +17,17 @@ typedef enum SoundId {
     SOUND_CRICKETS,
     SOUND_FIRE,
     SOUND_BROWN_NOISE,
-    SOUND_SLEEP_COUNT
+    SOUND_SLEEP_COUNT,
+    SOUND_FIRST_TONE = SOUND_SLEEP_COUNT,
+    SOUND_SUNRISE = SOUND_FIRST_TONE,
+    SOUND_CHIMES,
+    SOUND_HARP,
+    SOUND_MUSIC_BOX,
+    SOUND_BEEPS,
+    SOUND_BELLS,
+    SOUND_BUZZER,
+    SOUND_SIREN,
+    SOUND_COUNT
 } SoundId;
 
 typedef struct Sounder {
@@ -36,6 +46,7 @@ typedef struct SounderLevel {
 
 void sounder_init(Sounder *sounder);
 const char *sounder_name(int sound);
+bool sounder_is_tone(int sound);
 bool sounder_play(Sounder *sounder, Player *player, int sound);
 void sounder_stop(Sounder *sounder);
 bool sounder_toggle(Sounder *sounder, Player *player);

@@ -29,6 +29,8 @@
 #include "hal/power.h"
 #include "hal/system.h"
 #include "hal/time.h"
+#include "neodial/alarm.h"
+#include "neodial/alarm_panel.h"
 #include "neodial/awake.h"
 #include "neodial/bt_menu.h"
 #include "neodial/catalog.h"
@@ -90,6 +92,7 @@ enum {
     MARKER_FADE_MS = 300,
     NO_ALBUM = -1,
     HUSH_MS = 1000,
+    OFF_AGAIN_MS = 5000,
     TOAST_BYTES = 96,
     PAGE_LISTS = 2,
     CLOCK_PAGE = 0,
@@ -202,6 +205,9 @@ typedef struct NeoDialApp {
     Prefs prefs;
     SleepTimer sleep;
     Sounder sounder;
+    Alarm alarm;
+    char alarm_text[24];
+    uint32_t off_until_ms;
     SounderLevel level;
     uint32_t hush_until_ms;
     SpokenStore spoken;
@@ -326,6 +332,16 @@ static Color album_color(int album)
 static ScreenKind top(void)
 {
     return app.stack[app.depth - 1];
+}
+
+static bool alarm_active(void)
+{
+    return app.alarm.state != ALARM_WAITING;
+}
+
+static bool ringing(void)
+{
+    return app.alarm.state == ALARM_RINGING;
 }
 
 static bool sounding(void)
@@ -477,7 +493,10 @@ static void refresh_view(void)
     app.view.settings.equalizer = setup_equalizer_name(&app.equalizer);
     setup_sleep_text(&app.sleep, app.now_ms, app.sleep_text, sizeof app.sleep_text);
     app.view.settings.sleep_timer = app.sleep_text;
-    app.view.settings.sounds = sounder_name(app.sounder.sound);
+    app.view.settings.sounds =
+        sounder_name(sounder_is_tone(app.sounder.sound) ? SOUNDER_NONE : app.sounder.sound);
+    alarm_panel_summary(&app.alarm, app.prefs.twelve_hour, app.alarm_text, sizeof app.alarm_text);
+    app.view.settings.alarm = app.alarm_text;
     refresh_playing();
     refresh_clock_and_battery();
     refresh_sources();
@@ -1185,13 +1204,18 @@ static void open_books(void)
 
 static PanelHost panel_host(void)
 {
+    WallCivil civil;
+    bool clock_set = time_now(&civil);
     return (PanelHost){.panels = &app.panels,
                        .store = &app.library,
                        .player = &app.player,
                        .sounder = &app.sounder,
                        .sleep = &app.sleep,
                        .prefs = &app.prefs,
-                       .now_ms = app.now_ms};
+                       .alarm = &app.alarm,
+                       .now_ms = app.now_ms,
+                       .now_seconds = wall_clock_seconds_of(&civil),
+                       .clock_set = clock_set};
 }
 
 static ScreenKind panel_screen(int depth)
@@ -1211,6 +1235,7 @@ static void open_panel(PanelKind kind)
         return;
     }
     PanelHost host = panel_host();
+    panels->editing = false;
     panels->levels[panels->depth].kind = kind;
     ScreenKind screen = panel_screen(panels->depth++);
     row_list_open(panel_list(screen), panel_rows(&host, kind), panel_first(&host, kind), false);
@@ -1226,6 +1251,7 @@ static void open_new_playlist(void)
 static void panel_back(void)
 {
     Panels *panels = &app.panels;
+    panels->editing = false;
     panels->depth--;
     if (panels->depth > 0) {
         const PanelLevel *level = &panels->levels[panels->depth - 1];
@@ -1255,6 +1281,12 @@ static void close_panels(void)
 static void panel_turn(InputAction action)
 {
     RowList *rows = panel_list(top());
+    PanelHost host = panel_host();
+    if (panel_change(&host, app.panels.levels[app.panels.depth - 1].kind, rows->list.selected,
+                     action.direction * (action.spinning ? LIBRARY_FAST_STEPS : 1))) {
+        row_list_refresh(rows);
+        return;
+    }
     row_list_turn(rows, action.direction * (action.spinning ? LIBRARY_FAST_STEPS : 1));
 }
 
@@ -1557,8 +1589,26 @@ static void now_playing_ok(void)
     act_on_dial(dial_ok(&app.now_playing.dial, &context));
 }
 
+static void change_alarm_volume(int delta)
+{
+    int volume = app.alarm.setting.volume + delta;
+    if (volume < 1 || volume > ALARM_VOLUME_STEPS) {
+        return;
+    }
+    app.alarm.setting.volume = (uint8_t)volume;
+    StringBuilder text = string_builder_make(app.toast.text, sizeof app.toast.text);
+    string_builder_append(&text, "Alarm volume ");
+    string_builder_append_unsigned(&text, (uint32_t)volume * 100 / ALARM_VOLUME_STEPS);
+    string_builder_append_char(&text, '%');
+    app.toast.until_ms = app.now_ms + CHROME_TOAST_MS;
+}
+
 static void volume_step(int delta)
 {
+    if (ringing()) {
+        change_alarm_volume(delta);
+        return;
+    }
     player_change_volume(&app.player, delta);
     app.volume_turn_until_ms = app.now_ms + DIAL_VOLUME_MS;
     if (!app.display_on) {
@@ -1778,6 +1828,9 @@ static void side_hold_shows(int direction)
 
 static bool act_on_side(InputAction action)
 {
+    if (ringing() && (action.kind == INPUT_SKIP || action.kind == INPUT_SKIP_SHOW)) {
+        return true;
+    }
     switch (action.kind) {
     case INPUT_VOLUME:
         side_press(action.direction);
@@ -1810,7 +1863,8 @@ static bool act_on_side(InputAction action)
 
 static bool turn_is_volume(InputAction action)
 {
-    if (action.kind != INPUT_TURN || (int32_t)(app.volume_turn_until_ms - app.now_ms) <= 0) {
+    if (ringing() || action.kind != INPUT_TURN ||
+        (int32_t)(app.volume_turn_until_ms - app.now_ms) <= 0) {
         return false;
     }
     return !app.display_on || top() != SCREEN_NOW_PLAYING || app.now_playing.dial.grab == DIAL_FREE;
@@ -1858,6 +1912,20 @@ static void follow_status(void)
     }
 }
 
+static void show_first_screen(void)
+{
+    app.depth = 1;
+    app.slide.active = false;
+    app.summaries_stale = true;
+    refresh_view();
+    home_point_at(&app.home, home_wake_source(has_track()), app.now_ms);
+    if (alarm_active() || (has_track() && app.prefs.lock_screen != LOCK_SCREEN_OFF)) {
+        app.around_track = -1;
+        app.unlock = (Unlock){.clicks = 0};
+        app.stack[app.depth++] = SCREEN_LOCK;
+    }
+}
+
 static void set_display(bool on)
 {
     set_dimmed(false);
@@ -1869,16 +1937,7 @@ static void set_display(bool on)
         glide_restart(&app.glide, app.now_ms);
         frame_diff_forget(&frame_diff);
         apply_look();
-        app.depth = 1;
-        app.slide.active = false;
-        app.summaries_stale = true;
-        refresh_view();
-        home_point_at(&app.home, home_wake_source(has_track()), app.now_ms);
-        if (has_track() && app.prefs.lock_screen != LOCK_SCREEN_OFF) {
-            app.around_track = -1;
-            app.unlock = (Unlock){.clicks = 0};
-            app.stack[app.depth++] = SCREEN_LOCK;
-        }
+        show_first_screen();
     } else {
         remember();
         player_save(&app.player);
@@ -1926,6 +1985,148 @@ static void play_or_pause(void)
     }
 }
 
+static uint32_t clock_seconds(bool *clock_set)
+{
+    WallCivil civil;
+    *clock_set = time_now(&civil);
+    return wall_clock_seconds_of(&civil);
+}
+
+static void quiet(void)
+{
+    sounder_stop(&app.sounder);
+    if (playback().state == PLAYER_PLAYING) {
+        player_toggle_pause(&app.player);
+    }
+}
+
+static bool ring_with(BrowseQuery query, bool shuffled)
+{
+    uint32_t songs = browse_count(library(), query);
+    uint32_t seed = hal_clock_microseconds();
+    return songs > 0 && play_list((PlayerListStart){.source = query,
+                                                    .position = shuffled ? seed % songs : 0,
+                                                    .seed = seed,
+                                                    .shuffled = shuffled});
+}
+
+static void ring_alarm(void)
+{
+    app.sleep.choice = 0;
+    app.hush_until_ms = app.now_ms;
+    app.toast.until_ms = app.now_ms;
+    if (app.display_on) {
+        remember();
+        dial_drop(&app.now_playing.dial);
+        set_dimmed(false);
+        show_first_screen();
+    } else {
+        set_display(true);
+    }
+    app.dirty = true;
+    BrowseQuery music;
+    bool rings = alarm_music(&app.alarm, library(), &music) &&
+                 ring_with(music, app.alarm.setting.source != ALARM_ALBUM);
+    if (!rings && !sounder_play(&app.sounder, &app.player, app.alarm.setting.tone) &&
+        !sounder_play(&app.sounder, &app.player, SOUND_BEEPS)) {
+        (void)ring_with(browse_root_query(BROWSE_ALL_SONGS), true);
+    }
+}
+
+static void snooze_alarm(void)
+{
+    quiet();
+    alarm_snooze(&app.alarm, app.now_ms);
+    app.dirty = true;
+}
+
+static void stop_alarm(void)
+{
+    bool clock_set;
+    if (ringing()) {
+        quiet();
+    }
+    alarm_stop(&app.alarm, clock_seconds(&clock_set));
+    app.dirty = true;
+}
+
+static bool previewing(void)
+{
+    return on_panel(top()) && app.display_on &&
+           app.panels.levels[app.panels.depth - 1].kind == PANEL_ALARM_SOUND;
+}
+
+static void follow_alarm(void)
+{
+    bool clock_set;
+    if (!app.alarm.loaded) {
+        alarm_load(&app.alarm);
+    }
+    uint32_t seconds = clock_seconds(&clock_set);
+    switch (alarm_step(&app.alarm, clock_set, seconds, app.now_ms)) {
+    case ALARM_RING:
+        ring_alarm();
+        return;
+    case ALARM_GIVE_UP:
+        stop_alarm();
+        show_first_screen();
+        return;
+    case ALARM_NOTHING:
+        break;
+    }
+    if (ringing() && !sounding() && playback().state == PLAYER_PAUSED) {
+        snooze_alarm();
+    } else if (!ringing() && sounder_is_tone(app.sounder.sound) && !previewing()) {
+        sounder_stop(&app.sounder);
+    }
+}
+
+static void follow_level(void)
+{
+    if (ringing()) {
+        sounder_level(&app.level, alarm_level(&app.alarm),
+                      alarm_portion(&app.alarm, app.now_ms, SOUNDER_WHOLE - 1));
+        return;
+    }
+    bool hushed = (int32_t)(app.hush_until_ms - app.now_ms) > 0;
+    uint32_t portion = hushed ? 1 : setup_sleep_portion(&app.sleep, app.now_ms, SOUNDER_WHOLE);
+    sounder_level(&app.level, app.player.volume, portion);
+}
+
+static void unlock(void)
+{
+    app.leaving = top();
+    app.depth = 1;
+    slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
+}
+
+static void leave_lock(void)
+{
+    if (alarm_active()) {
+        stop_alarm();
+    }
+    unlock();
+}
+
+static void turn_off_by_hand(void)
+{
+    if (ringing()) {
+        stop_alarm();
+        show_first_screen();
+        return;
+    }
+    if (app.alarm.setting.on && (int32_t)(app.off_until_ms - app.now_ms) <= 0) {
+        if (!app.display_on) {
+            set_display(true);
+        }
+        app.off_until_ms = app.now_ms + OFF_AGAIN_MS;
+        show_toast("No alarm when off. Hold again");
+        app.toast.until_ms = app.off_until_ms;
+        return;
+    }
+    power_off();
+}
+
 static void act_in_the_dark(InputAction action)
 {
     switch (action.kind) {
@@ -1936,7 +2137,7 @@ static void act_in_the_dark(InputAction action)
         set_display(true);
         return;
     case INPUT_POWER_HOLD:
-        power_off();
+        turn_off_by_hand();
         return;
     case INPUT_TURN:
     case INPUT_BACK:
@@ -1946,13 +2147,6 @@ static void act_in_the_dark(InputAction action)
     case INPUT_VOLUME_RELEASE:
         return;
     }
-}
-
-static void unlock(void)
-{
-    app.leaving = top();
-    app.depth = 1;
-    slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
 }
 
 static void turn(InputAction action)
@@ -2091,7 +2285,11 @@ static void press_ok(void)
         panel_press();
         return;
     case SCREEN_LOCK:
-        play_or_pause();
+        if (ringing()) {
+            snooze_alarm();
+        } else {
+            play_or_pause();
+        }
         return;
     }
 }
@@ -2107,16 +2305,19 @@ static void act_on_screen(InputAction action)
         return;
     case INPUT_BACK:
         if (top() == SCREEN_LOCK) {
-            unlock();
+            leave_lock();
         } else {
             go_back();
         }
         return;
     case INPUT_POWER:
+        if (ringing()) {
+            snooze_alarm();
+        }
         set_display(false);
         return;
     case INPUT_POWER_HOLD:
-        power_off();
+        turn_off_by_hand();
         return;
     case INPUT_VOLUME:
     case INPUT_SKIP_SHOW:
@@ -2300,22 +2501,32 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     row_list_draw(canvas, rows_of(screen), look);
 }
 
+static bool lock_spectrum(void)
+{
+    return alarm_active() || app.prefs.lock_screen == LOCK_SCREEN_SPECTRUM;
+}
+
 static void draw_lock(Canvas *canvas)
 {
     const NowPlayingEntry *now = &app.now_playing.now;
     char detail[2 * CATALOG_TEXT_BYTES] = "";
-    if (now->valid) {
+    if (alarm_active()) {
+        alarm_panel_detail(&app.alarm, app.now_ms, detail, sizeof detail);
+    } else if (now->valid) {
         catalog_join(detail, sizeof detail, now->track.artist, now->track.album_title);
     }
     LockLook look = {.palette = app.palette,
+                     .heading = alarm_active() ? "ALARM" : "LOCKED",
                      .meter = &app.meter,
                      .clock = app.view.clock,
-                     .title = now->valid ? now->track.title : "",
+                     .title = alarm_active() ? "Turn the wheel to stop"
+                              : now->valid   ? now->track.title
+                                             : "",
                      .detail = detail,
                      .art = now->art,
                      .battery_percent = app.view.battery_percent,
                      .unlock = app.unlock.shown,
-                     .spectrum = app.prefs.lock_screen == LOCK_SCREEN_SPECTRUM};
+                     .spectrum = lock_spectrum()};
     lock_view_draw(canvas, &look);
 }
 
@@ -2856,7 +3067,7 @@ static void update_screens(uint32_t fraction)
 {
     home_update(&app.home, app.now_ms, fraction);
     if (top() == SCREEN_LOCK && unlock_update(&app.unlock, app.now_ms, fraction)) {
-        unlock();
+        leave_lock();
     }
     for (int index = 0; index < MOVING_LISTS; index++) {
         pointer_list_update(moving_list(index), fraction);
@@ -2870,7 +3081,11 @@ static void update_screens(uint32_t fraction)
 
 static void follow_awake(void)
 {
-    if (app.usb_power || sounding() || playback().state == PLAYER_PLAYING) {
+    if (ringing()) {
+        awake_touch(&app.awake, app.now_ms);
+    }
+    if (app.usb_power || app.alarm.setting.on || alarm_active() || sounding() ||
+        playback().state == PLAYER_PLAYING) {
         awake_busy(&app.awake, app.now_ms);
     }
     AwakeTimes times = {.screen_ms = settings_screen_timeout_ms(&app.settings.settings),
@@ -3125,18 +3340,12 @@ void app_start(void)
 static void follow_meter(void)
 {
     bool wanted = (top() == SCREEN_NOW_PLAYING && now_spectrum()) ||
-                  (top() == SCREEN_LOCK && app.prefs.lock_screen == LOCK_SCREEN_SPECTRUM);
+                  (top() == SCREEN_LOCK && lock_spectrum());
     bool shown = app.display_on && wanted && !app.slide.active;
-    if (shown && meter_step(&app.meter, playback().state == PLAYER_PLAYING, app.now_ms)) {
+    if (shown &&
+        meter_step(&app.meter, sounding() || playback().state == PLAYER_PLAYING, app.now_ms)) {
         app.dirty = true;
     }
-}
-
-static void follow_level(void)
-{
-    bool hushed = (int32_t)(app.hush_until_ms - app.now_ms) > 0;
-    uint32_t portion = hushed ? 1 : setup_sleep_portion(&app.sleep, app.now_ms, SOUNDER_WHOLE);
-    sounder_level(&app.level, app.player.volume, portion);
 }
 
 void app_step(void)
@@ -3167,6 +3376,7 @@ void app_step(void)
         app.dirty = true;
     }
     sounder_step(&app.sounder, &app.player);
+    follow_alarm();
     follow_level();
     step_bluetooth();
     read_input();
