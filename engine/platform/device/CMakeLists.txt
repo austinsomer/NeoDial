@@ -243,7 +243,9 @@ set(ECHO_OVERLAY_IMPORTS
 )
 if(ECHO_BOARD STREQUAL "neo")
     list(APPEND ECHO_OVERLAY_IMPORTS
+        app_show_safe
         app_show_update
+        app_show_usb
         fat_commit_sector
         fat_file_sector
         fat_find_entry

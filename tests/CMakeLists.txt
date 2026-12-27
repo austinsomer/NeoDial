@@ -26,3 +26,8 @@ add_test(NAME test_radio COMMAND test_radio)
 add_executable(test_stations test_stations.c memory_files.c)
 target_link_libraries(test_stations PRIVATE neodial_radio echo_library_scan echo_options)
 add_test(NAME test_stations COMMAND test_stations)
+
+add_executable(test_usb_screen test_usb_screen.c ${PROJECT_SOURCE_DIR}/engine/platform/device/logic/usb_screen.c)
+target_include_directories(test_usb_screen PRIVATE ${PROJECT_SOURCE_DIR}/engine/platform/device/logic/include)
+target_link_libraries(test_usb_screen PRIVATE neodial_app echo_options)
+add_test(NAME test_usb_screen COMMAND test_usb_screen)

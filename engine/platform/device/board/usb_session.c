@@ -8,6 +8,7 @@
 #include "core/string_builder.h"
 #include "device/block_device.h"
 #include "device/usb_fallback.h"
+#include "device/usb_screen.h"
 #include "device/vbus_debounce.h"
 #include "emmc.h"
 #include "hal/clock.h"
@@ -29,7 +30,9 @@ enum {
     LUN_COUNT = 2,
     WRITE_BUFFER_SECTORS = 64,
     WORKING_COMMANDS = 2,
-    SCREEN_DARK_MS = 30000
+    SCREEN_DARK_MS = 30000,
+    SAFE_MOVING_MS = 1000,
+    SAFE_SHOWN_MS = 10000
 };
 
 static UsbShared *shared;
@@ -167,6 +170,91 @@ static void fall_back_to_full_speed(void)
     usb_port_connect(&port);
 }
 
+#ifdef ECHO_BOARD_NEO
+static UsbScreen screen;
+static bool screen_connected;
+static bool screen_failed;
+static uint32_t screen_connected_ms;
+
+static void show_connecting(void)
+{
+    screen_connected = false;
+    screen_failed = false;
+    AppUsbLook look = {.title = "Connecting", .note = "Waiting for the computer"};
+    app_show_usb(&look);
+}
+
+static const char *screen_note(bool copying)
+{
+    if (copying) {
+        return "Don't unplug";
+    }
+    if (msc_left_mounted(&msc) != msc.present_at_start) {
+        return "One drive ejected. Eject the other one too";
+    }
+    return card_present ? "Eject both drives before unplugging" : "Eject before unplugging";
+}
+
+static void show_connected(uint32_t now)
+{
+    if (!screen_connected) {
+        if (!session_works()) {
+            return;
+        }
+        screen_connected = true;
+        screen_connected_ms = now;
+        usb_screen_start(&screen, now);
+    }
+    if (screen_failed || !usb_screen_due(&screen, now)) {
+        return;
+    }
+    MscStats stats = msc_stats(&msc);
+    usb_screen_step(&screen, stats.sectors_read, stats.sectors_written, now);
+    bool copying = usb_screen_copying(&screen, now);
+    if (copying) {
+        light_screen();
+    }
+    if (!screen_dark) {
+        AppUsbLook look = {.title = copying ? "Copying" : "Connected",
+                           .note = screen_note(copying),
+                           .energy = screen.energy,
+                           .connected = true,
+                           .connected_ms = now - screen_connected_ms};
+        app_show_usb(&look);
+    }
+    usb_screen_drawn(&screen, hal_clock_milliseconds());
+}
+
+static bool key_pressed(void)
+{
+    HalKeyTransition transition;
+    bool pressed = false;
+    while (hal_input_next_transition(&transition)) {
+        pressed = pressed || transition.pressed;
+    }
+    return pressed;
+}
+
+static void show_safe(void)
+{
+    const char *note = card_present ? "Both drives are ejected" : "The drive is ejected";
+    uint32_t started = hal_clock_milliseconds();
+    uint32_t shown = 0;
+    light_screen();
+    vbus_debounce_start(&vbus);
+    app_show_safe("Safe to unplug", note, 0);
+    while (shown < SAFE_SHOWN_MS && !key_pressed() &&
+           vbus_debounce_present(&vbus, usb_vbus_present(), hal_clock_milliseconds())) {
+        uint32_t elapsed = hal_clock_milliseconds() - started;
+        if (shown < SAFE_MOVING_MS) {
+            app_show_safe("Safe to unplug", note, elapsed);
+        }
+        shown = elapsed;
+        board_display_service();
+    }
+}
+#endif
+
 static UsbSessionEnd serve(void)
 {
     MscStats shown = msc_stats(&msc);
@@ -177,9 +265,15 @@ static UsbSessionEnd serve(void)
         if (now - refreshed >= COUNTER_REFRESH_MS && stats_changed(msc_stats(&msc), shown)) {
             shown = msc_stats(&msc);
             show_counters(shown);
+#ifdef ECHO_BOARD_NEO
+            screen_failed = true;
+#endif
             refreshed = hal_clock_milliseconds();
         }
         usb_poll(&port);
+#ifdef ECHO_BOARD_NEO
+        show_connected(now);
+#endif
         board_display_service();
         dim_when_idle();
         if (usb_fallback_due(&fallback, session_works(), hal_clock_milliseconds())) {
@@ -226,7 +320,11 @@ static void remember_session(UsbSessionEnd end)
 
 static UsbSessionEnd run(void)
 {
+#ifdef ECHO_BOARD_NEO
+    show_connecting();
+#else
     app_show_notice("USB", i18n_text(STR_USB_COMPUTER_FOUND));
+#endif
     vbus_debounce_start(&vbus);
     fallback = (UsbFallback){.watching = false};
     prepare_port();
@@ -235,8 +333,10 @@ static UsbSessionEnd run(void)
     UsbSessionEnd end = USB_SESSION_NO_HOST;
     if (usb_wait_for_host(&port, HOST_TIMEOUT_MS)) {
         usb_fallback_start(&fallback, port.link.high_speed_allowed, hal_clock_milliseconds());
+#ifndef ECHO_BOARD_NEO
         app_show_notice("USB", i18n_text(card_present ? STR_USB_CONNECTED_EJECT_BOTH
                                                       : STR_USB_CONNECTED_EJECT_ONE));
+#endif
         end = serve();
         light_screen();
     }
@@ -264,6 +364,11 @@ UsbStorageOutcome usb_storage_session(UsbShared *state)
     if (end == USB_SESSION_EJECTED || end == USB_SESSION_UNPLUGGED) {
         update_after_usb(shared);
     }
+#ifdef ECHO_BOARD_NEO
+    if (end == USB_SESSION_EJECTED && !screen_failed) {
+        show_safe();
+    }
+#endif
     return (UsbStorageOutcome){.cable_back = cable_back,
                                .card_changed = usb_session_card_changed()};
 }

@@ -39,6 +39,25 @@ static void draw_update_step(Canvas *canvas, const Palette *palette, int step)
     block_update_draw(canvas, palette, &look);
 }
 
+static void draw_usb_step(Canvas *canvas, const Palette *palette, int step)
+{
+    UsbLook look = {"Copying", "Don't unplug", step, true, (uint32_t)step, 12345};
+    block_usb_draw(canvas, palette, &look);
+}
+
+static void draw_calm_step(Canvas *canvas, const Palette *palette, int step)
+{
+    UsbLook look = {"Connected", "Eject before unplugging", 0, true, BLOCK_INTRO_MS, 0};
+    look.connected = step > 0;
+    block_usb_draw(canvas, palette, &look);
+}
+
+static void draw_safe_step(Canvas *canvas, const Palette *palette, int step)
+{
+    SafeLook look = {"Safe to unplug", "Both drives are ejected", (uint32_t)step};
+    block_safe_draw(canvas, palette, &look);
+}
+
 static void draw_whole(Drawer draw, const Palette *palette, int step)
 {
     Canvas canvas = canvas_make(whole, (Rect){0, 0, WIDTH, HEIGHT});
@@ -75,6 +94,9 @@ static void every_screen_draws_the_same_in_strips(void)
     check_strips(draw_intro_step);
     check_strips(draw_name_step);
     check_strips(draw_update_step);
+    check_strips(draw_usb_step);
+    check_strips(draw_calm_step);
+    check_strips(draw_safe_step);
 }
 
 static void the_bars_rise_while_loading(void)
@@ -127,9 +149,35 @@ static void every_step_of_an_update_can_be_drawn(void)
     CHECK(count_of(palette->meter, 0, HEIGHT) > before);
 }
 
+static void moving_data_raises_the_bars(void)
+{
+    window_follow(NULL);
+    const Palette *palette = palette_of(PALETTE_HIFI);
+    draw_whole(draw_calm_step, palette, 0);
+    CHECK(count_of(palette->meter, 0, HEIGHT) == 0);
+    draw_whole(draw_calm_step, palette, 1);
+    int calm = count_of(palette->meter, 0, HEIGHT);
+    CHECK(calm > 0);
+    draw_whole(draw_usb_step, palette, MOTION_ONE);
+    CHECK(count_of(palette->meter, 0, HEIGHT) > calm);
+}
+
+static void the_tick_is_whole_in_time(void)
+{
+    window_follow(NULL);
+    const Palette *palette = palette_of(PALETTE_HIFI);
+    draw_whole(draw_safe_step, palette, BLOCK_SAFE_MS);
+    memcpy(other, whole, sizeof whole);
+    CHECK(count_of(palette->meter, 0, HEIGHT) > 0);
+    CHECK(count_of(palette->acc, 0, HEIGHT) == 0);
+    draw_whole(draw_safe_step, palette, 10 * BLOCK_SAFE_MS);
+    CHECK(memcmp(whole, other, sizeof whole) == 0);
+}
+
 int main(void)
 {
     CHECK_RUN(every_screen_draws_the_same_in_strips, the_bars_rise_while_loading,
               the_intro_follows_the_loading_bars, the_intro_ends_on_the_name,
-              every_step_of_an_update_can_be_drawn);
+              every_step_of_an_update_can_be_drawn, moving_data_raises_the_bars,
+              the_tick_is_whole_in_time);
 }

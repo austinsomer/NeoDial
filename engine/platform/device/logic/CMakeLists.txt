@@ -125,6 +125,7 @@ set(ECHO_DEVICE_LOGIC_SOURCES
     usb_audio_sink.c
     usb_device.c
     usb_fallback.c
+    usb_screen.c
     vbus_debounce.c
     wav_source.c
 )

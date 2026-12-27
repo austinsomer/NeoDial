@@ -146,6 +146,8 @@ When you plug the Neo into a computer or phone, it asks what to be:
 
 Turn to one and press OK. Holding OK, or waiting 5 seconds, picks the one marked in orange: Settings → System → USB mode (Storage or DAC). Turn Settings → System → Ask when connected off to always use USB mode without asking. A charger that isn't a computer doesn't ask.
 
+In Storage mode the screen shows USB and bars that rise while files move. Wait while it says "Copying". Eject both drives on the computer, and pull the cable when the check mark and "Safe to unplug" appear. If you only unmount the drives, the player can't tell, and the check mark doesn't appear.
+
 ## Using the Neo as a USB DAC
 
 1. Plug in the USB cable and pick DAC. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.

@@ -3469,6 +3469,39 @@ void app_show_update(const char *title, const char *note, int permille)
     app.dirty = true;
 }
 
+static void draw_usb(void *context, Canvas *canvas)
+{
+    const Palette *palette = app.palette != NULL ? app.palette : palette_of(PALETTE_PAPER);
+    block_usb_draw(canvas, palette, context);
+}
+
+void app_show_usb(const AppUsbLook *look)
+{
+    bool still = app.reduce_motion;
+    UsbLook usb = {.title = look->title,
+                   .note = look->note,
+                   .energy = still ? 0 : look->energy,
+                   .connected = look->connected,
+                   .connected_ms = still ? BLOCK_INTRO_MS : look->connected_ms,
+                   .now_ms = still ? 0 : hal_clock_milliseconds()};
+    render_with((FrameDrawer){.draw = draw_usb, .context = &usb});
+    app.dirty = true;
+}
+
+static void draw_safe(void *context, Canvas *canvas)
+{
+    const Palette *palette = app.palette != NULL ? app.palette : palette_of(PALETTE_PAPER);
+    block_safe_draw(canvas, palette, context);
+}
+
+void app_show_safe(const char *title, const char *note, uint32_t elapsed_ms)
+{
+    SafeLook safe = {
+        .title = title, .note = note, .elapsed_ms = app.reduce_motion ? BLOCK_SAFE_MS : elapsed_ms};
+    render_with((FrameDrawer){.draw = draw_safe, .context = &safe});
+    app.dirty = true;
+}
+
 static void draw_notice(void *context, Canvas *canvas)
 {
     const Notice *notice = context;

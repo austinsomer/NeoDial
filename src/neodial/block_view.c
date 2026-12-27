@@ -40,7 +40,17 @@ enum {
     SWEEP_MS = 11,
     FALL_MS = 330,
     CALM_TURN = 3,
-    UPDATE_ROWS = 7
+    UPDATE_ROWS = 7,
+    CALM_ROWS = 3,
+    BUSY_ROWS = 9,
+    BUSY_TURN = 1,
+    TICK_LEFT = 2,
+    TICK_TURN = 7,
+    TICK_RIGHT = 21,
+    TICK_LOW = 1,
+    TICK_THICK = 4,
+    TICK_FROM_MS = 260,
+    TICK_STEP_MS = 24
 };
 
 typedef struct Letter {
@@ -79,6 +89,9 @@ static const Letter LETTERS[] = {
     {'8', 5, {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
     {'9', 5, {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}},
     {'%', 5, {0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03}},
+    {'U', 5, {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'S', 5, {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
+    {'B', 5, {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
     {'N', 5, {0x11, 0x19, 0x19, 0x15, 0x13, 0x13, 0x11}},
     {'E', 5, {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}},
     {'O', 5, {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
@@ -238,6 +251,12 @@ void block_name_draw(Canvas *canvas, const Palette *palette, const char *caption
     draw_note(canvas, palette, caption);
 }
 
+static void draw_title(Canvas *canvas, const Palette *palette, const char *text)
+{
+    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
+    draw_text(canvas, title, (Point){WIDTH / 2, TITLE_BASELINE}, text);
+}
+
 static void draw_number(const Blocks *blocks, int percent)
 {
     char text[8];
@@ -250,8 +269,7 @@ static void draw_number(const Blocks *blocks, int percent)
 void block_update_draw(Canvas *canvas, const Palette *palette, const UpdateLook *look)
 {
     canvas_clear(canvas, palette->bg);
-    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
-    draw_text(canvas, title, (Point){WIDTH / 2, TITLE_BASELINE}, look->title);
+    draw_title(canvas, palette, look->title);
     Blocks blocks = blocks_of(canvas, palette);
     int permille = look->permille == UPDATE_NO_NUMBER ? 0 : look->permille;
     bool done = permille >= WHOLE;
@@ -267,5 +285,70 @@ void block_update_draw(Canvas *canvas, const Palette *palette, const UpdateLook 
     if (look->permille != UPDATE_NO_NUMBER) {
         draw_number(&blocks, permille / PERCENT_STEP);
     }
+    draw_note(canvas, palette, look->note);
+}
+
+static Bar connected_bar(int column, const UsbLook *look)
+{
+    int calm = CALM_ROWS * swaying(column, look->now_ms / CALM_TURN, SWAY);
+    int busy = BUSY_ROWS * swaying(column, look->now_ms / BUSY_TURN, SWAY);
+    int level = (calm + (busy - calm) / WHOLE * look->energy + WHOLE / 2) / WHOLE;
+    Bar bar = {.level = level < 1 ? 1 : level};
+    bar.peak = look->energy > WHOLE / 2 ? bar.level : 0;
+    uint32_t started_ms = (uint32_t)column * SWEEP_MS;
+    if (look->connected_ms < started_ms) {
+        return (Bar){0, 0};
+    }
+    int surge = fallen(SHAPE[column], look->connected_ms - started_ms);
+    return surge > bar.level ? (Bar){surge, surge} : bar;
+}
+
+void block_usb_draw(Canvas *canvas, const Palette *palette, const UsbLook *look)
+{
+    canvas_clear(canvas, palette->bg);
+    draw_title(canvas, palette, look->title);
+    Blocks blocks = blocks_of(canvas, palette);
+    int covered[COLUMNS];
+    for (int column = 0; column < COLUMNS; column++) {
+        Bar bar = look->connected ? connected_bar(column, look) : (Bar){0, 0};
+        covered[column] = bar.level > 0 ? bar.level : ROWS;
+        draw_bar(&blocks, column, bar);
+    }
+    if (look->connected) {
+        write_line(&blocks, "USB", HIGH_LINE, covered);
+    }
+    draw_note(canvas, palette, look->note);
+}
+
+static int tick_row(int column)
+{
+    return TICK_LOW + (column < TICK_TURN ? TICK_TURN - column : column - TICK_TURN);
+}
+
+static void draw_check(const Blocks *blocks, uint32_t elapsed_ms)
+{
+    for (int column = TICK_LEFT; column < TICK_RIGHT; column++) {
+        uint32_t from_ms = TICK_FROM_MS + (uint32_t)(column - TICK_LEFT) * TICK_STEP_MS;
+        if (elapsed_ms < from_ms) {
+            return;
+        }
+        bool fresh = elapsed_ms < from_ms + 2 * TICK_STEP_MS;
+        for (int row = 0; row < TICK_THICK; row++) {
+            fill(blocks, (Block){column, tick_row(column) + row},
+                 fresh ? blocks->peak : blocks->lit);
+        }
+    }
+}
+
+void block_safe_draw(Canvas *canvas, const Palette *palette, const SafeLook *look)
+{
+    canvas_clear(canvas, palette->bg);
+    draw_title(canvas, palette, look->title);
+    Blocks blocks = blocks_of(canvas, palette);
+    for (int column = 0; column < COLUMNS; column++) {
+        int level = fallen(SHAPE[column] / 2, look->elapsed_ms);
+        draw_bar(&blocks, column, (Bar){level, level});
+    }
+    draw_check(&blocks, look->elapsed_ms);
     draw_note(canvas, palette, look->note);
 }

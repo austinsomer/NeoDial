@@ -13,6 +13,17 @@ const char *app_screen_title(void);
 int app_screen_depth(void);
 void app_show_notice(const char *title, const char *message);
 void app_show_update(const char *title, const char *note, int permille);
+
+typedef struct AppUsbLook {
+    const char *title;
+    const char *note;
+    int energy;
+    bool connected;
+    uint32_t connected_ms;
+} AppUsbLook;
+
+void app_show_usb(const AppUsbLook *look);
+void app_show_safe(const char *title, const char *note, uint32_t elapsed_ms);
 void app_wake(void);
 struct ListenHistory;
 
