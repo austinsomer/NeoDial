@@ -3,6 +3,7 @@ import subprocess
 import tempfile
 import wave
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -10,6 +11,15 @@ RATE = 44100
 SLEEP_LOUDNESS = -24.0
 ALARM_LOUDNESS = -14.0
 PEAK = 0.89
+JOIN_SECONDS = 8
+
+
+class Recording(NamedTuple):
+    item: str
+    start: float
+    seconds: float
+    low_cut: float = 50
+    calm: float = 0.25
 
 
 def shaped_noise(rng, count, gain):
@@ -24,21 +34,9 @@ def band(low, high, slope=2):
     return lambda f: 1 / np.sqrt((1 + (low / f) ** (2 * slope)) * (1 + (f / high) ** (2 * slope)))
 
 
-def pink(low, high, slope=2):
-    shape = band(low, high, slope)
-    return lambda f: shape(f) / np.sqrt(f)
-
-
 def brown(low, high, slope=2):
     shape = band(low, high, slope)
     return lambda f: shape(f) / f
-
-
-def drift(rng, count, period, depth):
-    slow = shaped_noise(rng, count // 512, lambda f: 1.0 * (f * period < 1))
-    slow = np.clip(slow / 2.5, -1, 1)
-    at = np.arange(count) / 512
-    return 1 + depth * np.interp(at, np.arange(len(slow) + 1), np.append(slow, slow[0]))
 
 
 def add_wrapped(track, start, piece):
@@ -52,126 +50,10 @@ def panned(track, start, piece, pan):
     add_wrapped(track[1], start, piece * np.sin((pan + 1) * np.pi / 4))
 
 
-def ping(frequency, seconds, decay):
-    t = np.arange(int(seconds * RATE)) / RATE
-    attack = np.minimum(t / 0.0008, 1)
-    return np.sin(2 * np.pi * frequency * t) * np.exp(-t / decay) * attack
-
-
 def stereo_noise(rng, count, gain, width=0.7):
     middle = shaped_noise(rng, count, gain)
     sides = [shaped_noise(rng, count, gain) for _ in range(2)]
     return np.array([middle * (1 - width) + side * width for side in sides])
-
-
-def rain(rng, seconds=180, brightness=1.0):
-    count = seconds * RATE
-    track = stereo_noise(rng, count, pink(250, 7000 * brightness)) * 0.8
-    track += stereo_noise(rng, count, band(2500, 9000 * brightness)) * 0.22
-    track += stereo_noise(rng, count, brown(60, 400)) * 0.25
-    track *= drift(rng, count, 9, 0.18)
-    for _ in range(int(seconds * 45)):
-        size = rng.lognormal(-0.9, 0.8)
-        frequency = rng.uniform(900, 4200) * brightness
-        panned(track, rng.integers(count), ping(frequency, 0.03, rng.uniform(0.002, 0.007)) * size,
-               rng.uniform(-1, 1))
-    return track
-
-
-def thunderstorm(rng, seconds=300):
-    count = seconds * RATE
-    track = rain(rng, seconds, 0.75) * 0.75
-    at = 9.0
-    while at < seconds - 6:
-        length = rng.uniform(8, 15)
-        t = np.arange(int(length * RATE)) / RATE
-        near = rng.uniform(0.35, 1)
-        envelope = np.zeros_like(t)
-        for _ in range(rng.integers(4, 9)):
-            begin, rise, fall = rng.uniform(0, length * 0.45), rng.uniform(0.05, 0.7), rng.uniform(0.8, 3)
-            since = t - begin
-            envelope += (since > 0) * (1 - np.exp(-np.maximum(since, 0) / rise)) * np.exp(
-                -np.maximum(since, 0) / fall) * rng.uniform(0.4, 1)
-        envelope *= np.minimum((length - t) / 2, 1)
-        low = shaped_noise(rng, len(t), brown(28, 130))
-        middle = shaped_noise(rng, len(t), pink(90, 420)) * np.exp(-t / 2.2)
-        pan = rng.uniform(-0.6, 0.6)
-        panned(track, at * RATE, (low * 2.0 + middle * 1.0 * near) * envelope * near, pan)
-        at += length * 0.6 + rng.uniform(12, 32)
-    return track
-
-
-def waves(rng, seconds=240):
-    count = seconds * RATE
-    t = np.arange(count) / RATE
-    track = stereo_noise(rng, count, brown(40, 260)) * 0.32
-    hiss = stereo_noise(rng, count, pink(500, 6500))
-    wash = stereo_noise(rng, count, pink(120, 1100))
-    crest, foam = np.zeros((2, count)), np.zeros((2, count))
-    starts = np.cumsum(rng.uniform(7.5, 12, 40))
-    starts = starts[starts < seconds - 5]
-    for start in starts:
-        size, pan = rng.uniform(0.55, 1), rng.uniform(-0.5, 0.5)
-        local = np.arange(int(15 * RATE)) / RATE
-        rise = rng.uniform(2.4, 3.6)
-        swell = np.where(local < rise, (local / rise) ** 2.4, np.exp(-(local - rise) / 2.1))
-        fizz = np.where(local < rise, (local / rise) ** 6, np.exp(-(local - rise) / 1.7))
-        ease = np.minimum((15 - local) / 3, 1)
-        panned(crest, start * RATE, swell * ease * size, pan)
-        panned(foam, start * RATE, fizz * ease * size, pan * 0.6)
-    return track + wash * (0.12 + crest) + hiss * (0.05 + foam * 0.8)
-
-
-def crickets(rng, seconds=180):
-    count = seconds * RATE
-    t = np.arange(count) / RATE
-    track = stereo_noise(rng, count, brown(60, 500)) * 0.05 * drift(rng, count, 12, 0.3)
-    for center, rate, level in ((4650, 38, 0.007), (4250, 31, 0.005)):
-        chorus = stereo_noise(rng, count, band(center - 90, center + 90, 6), 1)
-        cycles = round(rate * seconds) / seconds
-        track += chorus * level * (0.6 + 0.4 * np.sin(2 * np.pi * cycles * t)) ** 2 \
-            * drift(rng, count, 10, 0.5)
-    singers = [(4380, 0.62, -0.7, 0.30, 3), (4720, 0.47, 0.55, 0.20, 3), (4110, 0.86, 0.1, 0.12, 4),
-               (5080, 0.71, -0.25, 0.08, 2)]
-    for frequency, gap, pan, level, pulses in singers:
-        at, singing = rng.uniform(0, 2), True
-        until = rng.uniform(15, 40)
-        while at < seconds - 1:
-            if at > until:
-                singing = not singing
-                until = at + (rng.uniform(18, 45) if singing else rng.uniform(4, 12))
-            if singing:
-                bend = frequency * rng.uniform(0.996, 1.004)
-                for pulse in range(pulses):
-                    local = np.arange(int(0.02 * RATE)) / RATE
-                    shape = np.sin(np.pi * local / 0.02) ** 1.5 * (0.7 + 0.3 * pulse / pulses)
-                    tone = np.sin(2 * np.pi * bend * local) + 0.12 * np.sin(4 * np.pi * bend * local)
-                    panned(track, (at + pulse * 0.034) * RATE, tone * shape * level, pan)
-            at += gap * rng.uniform(0.95, 1.06)
-    return track
-
-
-def fire(rng, seconds=180):
-    count = seconds * RATE
-    track = stereo_noise(rng, count, brown(35, 240)) * 0.34 * drift(rng, count, 1.2, 0.35)
-    track += stereo_noise(rng, count, pink(400, 5000)) * 0.055 * drift(rng, count, 2.5, 0.5)
-    busy = drift(rng, count, 4, 0.9)
-    for _ in range(seconds * 26):
-        at = rng.integers(count)
-        if rng.uniform(0, 1.9) > busy[at]:
-            continue
-        size = rng.lognormal(-1.9, 0.85)
-        length = rng.uniform(0.002, 0.012)
-        t = np.arange(int(length * 5 * RATE)) / RATE
-        snap = rng.standard_normal(len(t)) * np.exp(-t / (length * 0.6))
-        snap = np.convolve(snap, np.ones(rng.integers(1, 7)), "same")
-        panned(track, at, snap * min(size, 1.1) * 0.6, rng.uniform(-0.7, 0.7))
-    for _ in range(seconds // 5):
-        size = rng.uniform(0.4, 1)
-        t = np.arange(int(0.12 * RATE)) / RATE
-        thump = np.sin(2 * np.pi * rng.uniform(90, 190) * t) * np.exp(-t / 0.02)
-        panned(track, rng.integers(count), thump * size * 0.7, rng.uniform(-0.5, 0.5))
-    return track
 
 
 def brown_noise(rng, seconds=180):
@@ -313,10 +195,48 @@ def siren(rng, seconds=30):
     return np.array([tone, tone])
 
 
-SLEEP = {"rain": rain, "thunderstorm": thunderstorm, "waves": waves, "crickets": crickets,
-         "fire": fire, "brown-noise": brown_noise}
+RECORDINGS = {
+    "rain": Recording("aporee_52865_60398", 330, 300),
+    "thunderstorm": Recording("aporee_57167_65431", 2905, 250, calm=0.4),
+    "waves": Recording("aporee_69842_81323", 4, 100),
+    "crickets": Recording("aporee_70552_82256", 12, 290, low_cut=180, calm=0.7),
+    "fire": Recording("soundica-fs-729396-campfire-02", 4, 250),
+}
 ALARMS = {"sunrise": sunrise, "chimes": chimes, "harp": harp, "music-box": music_box,
           "beeps": beeps, "bells": bells, "buzzer": buzzer, "siren": siren}
+
+
+def calmed(track, amount):
+    block = RATE // 4
+    count = track.shape[1] // block
+    level = np.sqrt((track[:, :count * block].reshape(2, count, block) ** 2).mean(axis=(0, 2)))
+    width = 9
+    weights = np.hanning(width + 2)[1:-1]
+    level = np.sqrt(np.convolve(np.pad(level ** 2, width // 2, "edge"), weights / weights.sum(), "valid"))
+    gain = (np.maximum(level, 1e-6) / np.median(level)) ** -amount
+    at = (np.arange(count) + 0.5) * block
+    return track * np.interp(np.arange(track.shape[1]), at, gain)
+
+
+def looped(track):
+    join = JOIN_SECONDS * RATE
+    turn = np.linspace(0, np.pi / 2, join)
+    body = track[:, :-join].copy()
+    body[:, :join] = body[:, :join] * np.sin(turn) + track[:, -join:] * np.cos(turn)
+    return body
+
+
+def recorded(name, folder):
+    recording = RECORDINGS[name]
+    found = sorted((folder / recording.item).glob("source.*"))
+    if not found:
+        raise SystemExit(f"{name}: save the audio file from https://archive.org/details/{recording.item} "
+                         f"as {folder / recording.item}/source.<its extension>")
+    sound = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", str(recording.start), "-t",
+                            str(recording.seconds + JOIN_SECONDS), "-i", str(found[0]), "-af",
+                            f"highpass=f={recording.low_cut}", "-ar", str(RATE), "-ac", "2", "-f", "f32le",
+                            "-"], capture_output=True, check=True).stdout
+    return looped(calmed(np.frombuffer(sound, "<f4").reshape(-1, 2).T.astype(float), recording.calm))
 
 
 def write_wav(path, track):
@@ -335,21 +255,31 @@ def loudness(path):
     return float(report.rsplit("I:", 1)[1].split("LUFS")[0])
 
 
-def make(name, folder):
-    sleeping = name in SLEEP
-    track = (SLEEP if sleeping else ALARMS)[name](np.random.default_rng(sum(name.encode())))
+def softened(track):
+    knee = PEAK / 2
+    size = np.abs(track)
+    return np.where(size > knee, np.sign(track) * knee * (1 + np.tanh(size / knee - 1)), track)
+
+
+def make(name, folder, recordings):
+    sleeping = name not in ALARMS
+    rng = np.random.default_rng(sum(name.encode()))
+    if name in RECORDINGS:
+        track = recorded(name, recordings)
+    else:
+        track = ALARMS[name](rng) if name in ALARMS else brown_noise(rng)
     track -= track.mean(axis=1, keepdims=True)
     track *= 0.1 / np.sqrt(np.mean(track ** 2))
+    wanted = SLEEP_LOUDNESS if sleeping else ALARM_LOUDNESS
     with tempfile.TemporaryDirectory() as work:
         raw = Path(work) / "sound.wav"
-        write_wav(raw, track * min(1, 0.95 / np.abs(track).max()))
-        scale = min(1, 0.95 / np.abs(track).max())
-        wanted = SLEEP_LOUDNESS if sleeping else ALARM_LOUDNESS
-        track *= scale * 10 ** ((wanted - loudness(raw)) / 20)
-        track = np.where(np.abs(track) > PEAK / 2,
-                         np.sign(track) * (PEAK / 2 + PEAK / 2 * np.tanh((np.abs(track) - PEAK / 2) / (PEAK / 2))),
-                         track)
-        write_wav(raw, track)
+        for _ in range(4):
+            track = softened(track)
+            write_wav(raw, track)
+            missing = wanted - loudness(raw)
+            if abs(missing) < 0.2:
+                break
+            track *= 10 ** (missing / 20)
         target = folder / f"{name}.flac"
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(raw), "-map_metadata",
                         "-1", "-compression_level", "8", str(target)], check=True)
@@ -361,11 +291,13 @@ def main():
     parser = argparse.ArgumentParser(
         description="Make the sleep sounds and alarm tones for /.echo/sounds on the card.")
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--recordings", type=Path, default=Path("sound-sources"),
+                        help="where the recordings are, in a folder each")
     parser.add_argument("names", nargs="*", help="only these sounds")
     options = parser.parse_args()
     options.folder.mkdir(parents=True, exist_ok=True)
-    for name in options.names or [*SLEEP, *ALARMS]:
-        make(name, options.folder)
+    for name in options.names or [*RECORDINGS, "brown-noise", *ALARMS]:
+        make(name, options.folder, options.recordings)
 
 
 if __name__ == "__main__":

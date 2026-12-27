@@ -105,7 +105,7 @@ Utilities on Home opens Sleep sounds: Rain, Thunderstorm, Waves, Crickets, Fire 
 
 With the screen off, OK stops the sound and starts it again, and holding a volume button changes to the next or previous sound. Unplugging the headphones or losing the Bluetooth connection stops it.
 
-The sounds are files on the card, in `/.echo/sounds`. `python3 tools/make_sounds.py <folder>` makes them (it needs numpy and ffmpeg); copy the `.flac` files it writes into that folder. Leave the folder alone when you tidy the card.
+The sounds are files on the card, in `/.echo/sounds`. All but Brown noise are real recordings, free to use; [sounds.md](sounds.md) says where they come from and how to make the files. Leave the folder alone when you tidy the card.
 
 ## Alarm
 

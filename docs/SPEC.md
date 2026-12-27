@@ -353,7 +353,7 @@ All four screens are fixed pointer lists whose first row is "‹ Back", with the
 ### 7.10 Utilities and sleep sounds
 
 - Utilities is a source on Home, between Podcasts and Settings. It opens a list: Alarm, Sleep sounds and Sleep timer.
-- **Sleep sounds**: six loops, then Timer. The sounds are `/.echo/sounds/<name>.flac`, made by `tools/make_sounds.py` so that the end runs into the start. The player (`src/extras/sounder.c`) drives the audio itself: it releases the music, plays the file and always queues the same file again, so the loop is gapless. A missing file shows a toast.
+- **Sleep sounds**: six loops, then Timer. The sounds are `/.echo/sounds/<name>.flac`, made by `tools/make_sounds.py` from public domain recordings (`docs/sounds.md`) so that the end runs into the start. The player (`src/extras/sounder.c`) drives the audio itself: it releases the music, plays the file and always queues the same file again, so the loop is gapless. A missing file shows a toast.
 - Starting the first sound sets the shared sleep timer to the page's own Timer value (default 45 min, saved in the preferences). Changing sound keeps the time left.
 - With the screen off or on the lock screen, OK stops and restarts the sound. Holding a volume button changes sound. Unplugging the jack, losing Bluetooth or pressing pause on the headphones stops it.
 
