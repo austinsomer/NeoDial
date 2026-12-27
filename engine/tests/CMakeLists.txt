@@ -397,7 +397,7 @@ echo_add_unit_test(NAME test_core1_stream
 target_compile_definitions(test_core1_stream PRIVATE ECHO_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 echo_add_unit_test(NAME test_cover_grid
     SOURCES image/test_cover_grid.c
-    LIBRARIES echo_image
+    LIBRARIES echo_image echo_gfx
 )
 add_executable(cover_decode_tool image/cover_decode_tool.c)
 target_link_libraries(cover_decode_tool PRIVATE echo_image echo_options)

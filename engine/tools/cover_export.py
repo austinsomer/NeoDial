@@ -10,9 +10,14 @@ from pathlib import Path
 import library_index
 
 MAGIC = b"EMCV"
-VERSION = 1
-FULL_SIZE = 112
-HALF_SIZE = 56
+VERSION = 2
+FULL_SIZE = 240
+HALF_SIZE = 120
+BLOCK_SIDE = 4
+BLOCK = struct.Struct("<HHI")
+POWER_STEPS = 1
+FITS = 1
+LAST_INDEX = 3
 HEADER = struct.Struct("<4sHHHHI")
 ENTRY = struct.Struct("<II")
 FNV_OFFSET = 2166136261
@@ -29,7 +34,7 @@ FOLDER_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
 MAX_COVERS = 0xFFFF
 STAMP = struct.Struct("<I")
 STAMP_NUMBERS = struct.Struct("<III")
-RECORD_BYTES = (FULL_SIZE * FULL_SIZE + HALF_SIZE * HALF_SIZE) * 2
+RECORD_BYTES = (FULL_SIZE * FULL_SIZE + HALF_SIZE * HALF_SIZE) // 2
 SLOT_BYTES = ENTRY.size + STAMP.size + RECORD_BYTES
 EMBEDDED_ART = 1
 FILE_ART = 2
@@ -75,10 +80,6 @@ def album_key(album_artist, title):
     return fnv1a(title.encode("utf-8")[:KEY_NAME_LIMIT], value)
 
 
-def rgb565(red, green, blue):
-    return ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)
-
-
 def square_crop(image):
     width, height = image.size
     side = min(width, height)
@@ -89,7 +90,97 @@ def square_crop(image):
 def cover_pixels(image, size):
     from PIL import Image
     resized = square_crop(image.convert("RGB")).resize((size, size), Image.Resampling.LANCZOS)
-    return [rgb565(*pixel) for pixel in resized.getdata()]
+    data = resized.tobytes()
+    return [tuple(data[start:start + 3]) for start in range(0, len(data), 3)]
+
+
+def dot(left, right):
+    return left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
+
+
+def main_axis(pixels):
+    totals = [sum(pixel[channel] for pixel in pixels) for channel in range(3)]
+    spread = [[sum(pixel[row] * pixel[column] for pixel in pixels)
+               - totals[row] * totals[column] / len(pixels) for column in range(3)]
+              for row in range(3)]
+    axis = spread[max(range(3), key=lambda channel: spread[channel][channel])]
+    for _ in range(POWER_STEPS):
+        axis = [dot(row, axis) for row in spread]
+        most = max(abs(value) for value in axis) or 1
+        axis = [value / most for value in axis]
+    return axis
+
+
+def packed(color):
+    red, green, blue = (min(255, max(0, value)) for value in color)
+    return int(red * 31 / 255 + 0.5) << 11 | int(green * 63 / 255 + 0.5) << 5 | int(
+        blue * 31 / 255 + 0.5)
+
+
+def unpacked(color):
+    return (color >> 11) * 255 // 31, (color >> 5 & 63) * 255 // 63, (color & 31) * 255 // 31
+
+
+def fit_between(pixels, high, low):
+    high_word, low_word = packed(high), packed(low)
+    start, end = unpacked(high_word), unpacked(low_word)
+    step = [last - first for first, last in zip(start, end)]
+    length = dot(step, step)
+    levels = [[first + change * index / LAST_INDEX for first, change in zip(start, step)]
+              for index in range(LAST_INDEX + 1)]
+    chosen, error = [], 0
+    for pixel in pixels:
+        offset = [value - first for value, first in zip(pixel, start)]
+        index = int(LAST_INDEX * dot(offset, step) / length + 0.5) if length else 0
+        index = min(LAST_INDEX, max(0, index))
+        away = [value - level for value, level in zip(pixel, levels[index])]
+        error += dot(away, away)
+        chosen.append(index)
+    return error, high_word, low_word, chosen
+
+
+def refined(pixels, chosen):
+    near = [LAST_INDEX - index for index in chosen]
+    near_near = sum(value * value for value in near)
+    far_far = sum(value * value for value in chosen)
+    near_far = sum(first * second for first, second in zip(near, chosen))
+    scale = near_near * far_far - near_far * near_far
+    if scale == 0:
+        return None
+    high, low = [], []
+    for channel in range(3):
+        near_sum = sum(weight * pixel[channel] for weight, pixel in zip(near, pixels))
+        far_sum = sum(weight * pixel[channel] for weight, pixel in zip(chosen, pixels))
+        high.append(LAST_INDEX * (near_sum * far_far - far_sum * near_far) / scale)
+        low.append(LAST_INDEX * (far_sum * near_near - near_sum * near_far) / scale)
+    return high, low
+
+
+def encode_block(pixels):
+    if pixels.count(pixels[0]) == len(pixels):
+        return BLOCK.pack(packed(pixels[0]), packed(pixels[0]), 0)
+    axis = main_axis(pixels)
+    ends = max(pixels, key=lambda pixel: dot(pixel, axis)), min(
+        pixels, key=lambda pixel: dot(pixel, axis))
+    best = fit_between(pixels, *ends)
+    latest = best
+    for _ in range(FITS):
+        ends = refined(pixels, latest[3])
+        if ends is None:
+            break
+        latest = fit_between(pixels, *ends)
+        best = min(best, latest, key=lambda fit: fit[0])
+    indices = sum(index << 2 * place for place, index in enumerate(best[3]))
+    return BLOCK.pack(best[1], best[2], indices)
+
+
+def pixel_blocks(pixels, size):
+    blocks = bytearray()
+    for top in range(0, size, BLOCK_SIDE):
+        for left in range(0, size, BLOCK_SIDE):
+            blocks += encode_block([pixels[(top + row) * size + left + column]
+                                    for row in range(BLOCK_SIDE) for column in range(BLOCK_SIDE)])
+    return bytes(blocks)
 
 
 def mp4_pictures(tags):
@@ -311,12 +402,9 @@ def album_sources_from_library(data):
     return sources
 
 
-def pack_pixels(pixels):
-    return struct.pack(f"<{len(pixels)}H", *pixels)
-
-
 def cover_record(image):
-    return pack_pixels(cover_pixels(image, FULL_SIZE)) + pack_pixels(cover_pixels(image, HALF_SIZE))
+    return b"".join(pixel_blocks(cover_pixels(image, size), size)
+                    for size in (FULL_SIZE, HALF_SIZE))
 
 
 def encode_records(records):

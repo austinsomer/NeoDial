@@ -133,7 +133,7 @@ Favorites outlive a re-index, so they don't store album indices. An album's key 
 | Offset | Type | Field |
 |---|---|---|
 | 0 | `char[4]` | magic `EMBK` |
-| 4 | `u16` | version = 1 |
+| 4 | `u16` | version = 2 |
 | 6 | `u16` | count (at most 128) |
 | 8 | `u32` | reserved (0) |
 | 12 | count × 16 B | bookmarks, most recent first |
@@ -230,16 +230,16 @@ The player builds `/.echo/covers.bin` after every rescan (see `docs/architecture
 | Offset | Type | Field |
 |---|---|---|
 | 0 | `char[4]` | magic `EMCV` |
-| 4 | `u16` | version = 1 |
+| 4 | `u16` | version = 2 |
 | 6 | `u16` | cover count |
-| 8 | `u16` | full size = 112 |
-| 10 | `u16` | half size = 56 |
+| 8 | `u16` | full size = 240 |
+| 10 | `u16` | half size = 120 |
 | 12 | `u32` | stamp table offset, or 0 for none |
 | 16 | count × 8 B | index: `u32 album key`, `u32 record offset`, sorted by key |
 
-Each record is the full cover (112 × 112 pixels) followed by the half cover (56 × 56), as little-endian RGB565 rows, top to bottom. That's 31,360 bytes per album, so about 6.8 MB for 217 albums. Readers follow the record offsets, so records may start after a larger index: the player reserves index room for every album that fits the file before it knows how many have art.
+Each record is the full cover (240 × 240 pixels) followed by the half cover (120 × 120), both stored as 4 × 4 pixel blocks, left to right and top to bottom. A block is 8 bytes, little-endian: a first and a second RGB565 colour (u16 each), then 2 bits per pixel (u32, first pixel in the lowest bits, rows top to bottom): 0 is the first colour, 3 the second, and 1 and 2 are the mixes a third and two thirds of the way between them. That's 36,000 bytes per album, so about 7.8 MB for 217 albums. Version 1 held 112 and 56 pixel covers as plain RGB565 rows; the player doesn't read it and builds every cover again at the next rescan. Readers follow the record offsets, so records may start after a larger index: the player reserves index room for every album that fits the file before it knows how many have art.
 
-The player also keeps a stamp per cover so a rescan can reuse it (see `docs/architecture.md`, Covers on the device). For a file of `capacity` bytes it has room for `slots = (capacity − 16) / (8 + 4 + 31,360)` covers: the index area holds `slots` entries, the stamp table follows at `16 + slots × 8` with a `u32` stamp for each index entry in the same order, and record `n` starts at `16 + slots × 12 + n × 31,360`. Readers that don't use stamps ignore the table. A stamp of 0 means unknown: the player decodes that album again. `docs/architecture.md` (Covers on the device) defines the stamp.
+The player also keeps a stamp per cover so a rescan can reuse it (see `docs/architecture.md`, Covers on the device). For a file of `capacity` bytes it has room for `slots = (capacity − 16) / (8 + 4 + 36,000)` covers: the index area holds `slots` entries, the stamp table follows at `16 + slots × 8` with a `u32` stamp for each index entry in the same order, and record `n` starts at `16 + slots × 12 + n × 36,000`. Readers that don't use stamps ignore the table. A stamp of 0 means unknown: the player decodes that album again. `docs/architecture.md` (Covers on the device) defines the stamp.
 
 echo-sync (`encode_stamped`) writes this layout for the card's `covers.bin` size, with the stamps the player would compute: for embedded art from the track's size and the picture's length (the same bytes mutagen returns; for Ogg, the image inside the decoded `METADATA_BLOCK_PICTURE` block), for a cover file from its size and the card's modification stamp (`card_stamp`, as for the music fingerprint). It writes 0 for a cover file when the card isn't FAT or exFAT, since the time can't be matched. `tools/cover_export.py` on its own (`--output`) still writes the packed layout, with 0 at offset 12 and records right after the index; the player reads such a file normally and rebuilds every cover on its next rescan.
 

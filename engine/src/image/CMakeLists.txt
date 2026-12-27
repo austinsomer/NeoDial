@@ -1,4 +1,5 @@
 add_library(echo_image STATIC
+    cover_blocks.c
     cover_grid.c
     cover_image.c
     image_arena.c

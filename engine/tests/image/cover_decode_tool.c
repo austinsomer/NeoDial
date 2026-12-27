@@ -43,21 +43,21 @@ static bool load(const char *path, Memory *memory)
     return read;
 }
 
-static CoverImageResult decode(Memory *memory, uint16_t *full, uint16_t *half)
+static CoverImageResult decode(Memory *memory, uint8_t *full, uint8_t *half)
 {
     static uint8_t scratch[SCRATCH_BYTES];
     ImageSource source = {read_memory, memory, 0, memory->size};
     return cover_image_decode(source, scratch, sizeof scratch, full, half);
 }
 
-static bool write_record(const char *path, const uint16_t *full, const uint16_t *half)
+static bool write_record(const char *path, const uint8_t *full, const uint8_t *half)
 {
     FILE *file = fopen(path, "wb");
     if (file == NULL) {
         return false;
     }
-    bool written = fwrite(full, 2, COVER_GRID_CELLS, file) == COVER_GRID_CELLS &&
-                   fwrite(half, 2, COVER_GRID_HALF_CELLS, file) == COVER_GRID_HALF_CELLS;
+    bool written = fwrite(full, 1, COVER_GRID_FULL_BYTES, file) == COVER_GRID_FULL_BYTES &&
+                   fwrite(half, 1, COVER_GRID_HALF_BYTES, file) == COVER_GRID_HALF_BYTES;
     return fclose(file) == 0 && written;
 }
 
@@ -84,8 +84,8 @@ static void mutate(Memory *target, const Memory *original, uint32_t *state)
 
 static int fuzz(const char *path, uint32_t rounds, uint32_t seed)
 {
-    static uint16_t full[COVER_GRID_CELLS];
-    static uint16_t half[COVER_GRID_HALF_CELLS];
+    static uint8_t full[COVER_GRID_FULL_BYTES];
+    static uint8_t half[COVER_GRID_HALF_BYTES];
     Memory original;
     if (!load(path, &original)) {
         fprintf(stderr, "cannot read %s\n", path);
@@ -106,8 +106,8 @@ static int fuzz(const char *path, uint32_t rounds, uint32_t seed)
 
 int main(int argc, char **argv)
 {
-    static uint16_t full[COVER_GRID_CELLS];
-    static uint16_t half[COVER_GRID_HALF_CELLS];
+    static uint8_t full[COVER_GRID_FULL_BYTES];
+    static uint8_t half[COVER_GRID_HALF_BYTES];
     if (argc == 5 && strcmp(argv[1], "--fuzz") == 0) {
         return fuzz(argv[2], (uint32_t)atoi(argv[3]), (uint32_t)atoi(argv[4]));
     }

@@ -3,14 +3,21 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gfx/block_image.h"
 #include "gfx/canvas.h"
-#include "gfx/image.h"
 
 typedef struct CoverArt {
-    Image image;
+    BlockImage image;
     bool present;
     Color placeholder;
 } CoverArt;
+
+typedef struct CoverFade {
+    int clear_y;
+    int solid_y;
+    int strength;
+    Color color;
+} CoverFade;
 
 typedef struct ProgressStyle {
     Color played;
@@ -20,6 +27,6 @@ typedef struct ProgressStyle {
 
 Color cover_placeholder_color(uint32_t seed);
 void cover_draw(Canvas *canvas, CoverArt art, Point centre, int side);
-void cover_draw_smooth(Canvas *canvas, CoverArt art, Point centre, int side);
+void cover_fade(Canvas *canvas, CoverFade fade);
 void cover_progress_draw(Canvas *canvas, Rect area, uint32_t position, uint32_t length,
                          ProgressStyle style);

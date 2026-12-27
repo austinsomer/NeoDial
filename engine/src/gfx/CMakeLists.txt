@@ -4,6 +4,7 @@ add_library(echo_gfx STATIC
     font.c
     font_pack.c
     frame_diff.c
+    block_image.c
     image.c
     rect.c
     strip_renderer.c

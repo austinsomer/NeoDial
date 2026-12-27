@@ -45,7 +45,7 @@ static int slot_of(int position)
     return position % COVER_CACHE_SLOTS;
 }
 
-static CoverState state_of(CoverState state, Image *image, Image loaded)
+static CoverState state_of(CoverState state, BlockImage *image, BlockImage loaded)
 {
     if (state == COVER_LOADED) {
         *image = loaded;
@@ -53,26 +53,27 @@ static CoverState state_of(CoverState state, Image *image, Image loaded)
     return state;
 }
 
-CoverState cover_cache_half(const CoverCache *cache, int position, uint16_t album, Image *image)
+CoverState cover_cache_half(const CoverCache *cache, int position, uint16_t album,
+                            BlockImage *image)
 {
     const CoverSlot *slot = &cache->halves[slot_of(position)];
     if (slot->position != position || slot->album != album) {
         return COVER_EMPTY;
     }
-    Image loaded = {.pixels = slot->pixels, .width = COVER_HALF_SIZE, .height = COVER_HALF_SIZE};
+    BlockImage loaded = {slot->blocks, COVER_HALF_SIZE};
     return state_of(slot->state, image, loaded);
 }
 
-CoverState cover_cache_full(const CoverCache *cache, uint16_t album, Image *image)
+CoverState cover_cache_full(const CoverCache *cache, uint16_t album, BlockImage *image)
 {
     if (cache->full_state == COVER_EMPTY || cache->full_album != album) {
         return COVER_EMPTY;
     }
-    Image loaded = {.pixels = cache->full, .width = COVER_FULL_SIZE, .height = COVER_FULL_SIZE};
+    BlockImage loaded = {cache->full, COVER_FULL_SIZE};
     return state_of(cache->full_state, image, loaded);
 }
 
-static CoverState read_cover(CoverCache *cache, uint16_t album, CoverSize size, Color *pixels)
+static CoverState read_cover(CoverCache *cache, uint16_t album, CoverSize size, uint8_t *blocks)
 {
     uint32_t record = 0;
     if (!cache->available) {
@@ -80,7 +81,7 @@ static CoverState read_cover(CoverCache *cache, uint16_t album, CoverSize size, 
     }
     uint32_t key = library_album_key(cache->library, album);
     bool found = covers_find(&cache->covers, key, &record) &&
-                 covers_read(&cache->covers, record, size, pixels);
+                 covers_read(&cache->covers, record, size, blocks);
     return found ? COVER_LOADED : COVER_MISSING;
 }
 
@@ -93,20 +94,20 @@ bool cover_cache_has_cover(CoverCache *cache, uint16_t album)
 
 bool cover_cache_load_half(CoverCache *cache, int position, uint16_t album)
 {
-    Image ignored;
+    BlockImage ignored;
     if (cover_cache_half(cache, position, album, &ignored) != COVER_EMPTY) {
         return false;
     }
     CoverSlot *slot = &cache->halves[slot_of(position)];
     slot->position = position;
     slot->album = album;
-    slot->state = read_cover(cache, album, COVER_HALF, slot->pixels);
+    slot->state = read_cover(cache, album, COVER_HALF, slot->blocks);
     return true;
 }
 
 bool cover_cache_load_full(CoverCache *cache, uint16_t album)
 {
-    Image ignored;
+    BlockImage ignored;
     if (cover_cache_full(cache, album, &ignored) != COVER_EMPTY) {
         return false;
     }

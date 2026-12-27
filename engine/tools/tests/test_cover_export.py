@@ -73,17 +73,29 @@ class AlbumKeyTest(unittest.TestCase):
 
 class PixelTest(unittest.TestCase):
     def test_colors_are_packed_as_rgb565(self):
-        self.assertEqual(0xF800, cover_export.rgb565(255, 0, 0))
-        self.assertEqual(0x07E0, cover_export.rgb565(0, 255, 0))
-        self.assertEqual(0x001F, cover_export.rgb565(0, 0, 255))
-        self.assertEqual(0xFFFF, cover_export.rgb565(255, 255, 255))
+        self.assertEqual(0xF800, cover_export.packed((255, 0, 0)))
+        self.assertEqual(0x07E0, cover_export.packed((0, 255, 0)))
+        self.assertEqual(0x001F, cover_export.packed((0, 0, 255)))
+        self.assertEqual(0xFFFF, cover_export.packed((255, 255, 255)))
+
+    def test_a_block_of_two_colors_is_kept_exactly(self):
+        red, blue = (255, 0, 0), (0, 0, 255)
+        pixels = [red if place % 3 == 0 else blue for place in range(16)]
+        high, low, indices = cover_export.BLOCK.unpack(cover_export.encode_block(pixels))
+        ends = {0: high, 3: low}
+        shown = [ends[indices >> 2 * place & 3] for place in range(16)]
+        self.assertEqual([0xF800 if pixel == red else 0x001F for pixel in pixels], shown)
+
+    def test_a_block_of_one_color_uses_its_first_end(self):
+        block = cover_export.encode_block([(255, 0, 0)] * 16)
+        self.assertEqual((0xF800, 0xF800, 0), cover_export.BLOCK.unpack(block))
 
     def test_covers_are_cropped_to_a_centred_square(self):
         image = Image.new("RGB", (30, 10), (0, 0, 255))
         image.paste((255, 0, 0), (10, 0, 20, 10))
         pixels = cover_export.cover_pixels(image, 4)
         self.assertEqual(16, len(pixels))
-        self.assertTrue(all(pixel == 0xF800 for pixel in pixels))
+        self.assertTrue(all(pixel == (255, 0, 0) for pixel in pixels))
 
 
 class ArtSearchTest(unittest.TestCase):
@@ -219,15 +231,15 @@ class EncodeCoversTest(unittest.TestCase):
         blue = Image.new("RGB", (8, 8), (0, 0, 255))
         data = cover_export.encode_covers({900: red, 100: blue})
         magic, version, count, full, half, reserved = HEADER.unpack_from(data, 0)
-        self.assertEqual((b"EMCV", 1, 2, 112, 56, 0), (magic, version, count, full, half, reserved))
+        self.assertEqual((b"EMCV", 2, 2, 240, 120, 0), (magic, version, count, full, half, reserved))
         first_key, first_offset = ENTRY.unpack_from(data, HEADER.size)
         second_key, second_offset = ENTRY.unpack_from(data, HEADER.size + ENTRY.size)
         self.assertEqual((100, 900), (first_key, second_key))
-        record = 112 * 112 * 2 + 56 * 56 * 2
+        record = 240 * 240 // 2 + 120 * 120 // 2
         self.assertEqual(record, second_offset - first_offset)
         self.assertEqual(len(data), second_offset + record)
         self.assertEqual(0x001F, struct.unpack_from("<H", data, first_offset)[0])
-        half_start = second_offset + 112 * 112 * 2
+        half_start = second_offset + 240 * 240 // 2
         self.assertEqual(0xF800, struct.unpack_from("<H", data, half_start)[0])
 
 
@@ -289,12 +301,12 @@ class ArtStampTest(unittest.TestCase):
 
 class EncodeStampedTest(unittest.TestCase):
     def test_records_sit_in_the_players_slots_with_a_stamp_each(self):
-        record = (bytes(range(256)) * 123)[:cover_export.RECORD_BYTES]
+        record = (bytes(range(256)) * 141)[:cover_export.RECORD_BYTES]
         capacity = cover_export.HEADER.size + 5 * cover_export.SLOT_BYTES + 100
         data = cover_export.encode_stamped({900: record, 100: record}, {900: 9, 100: 1}, capacity)
         slots, stamps_start, records_start = cover_export.stamped_layout(capacity)
         self.assertEqual(5, slots)
-        self.assertEqual((b"EMCV", 1, 2, 112, 56, stamps_start), HEADER.unpack_from(data, 0))
+        self.assertEqual((b"EMCV", 2, 2, 240, 120, stamps_start), HEADER.unpack_from(data, 0))
         self.assertEqual((100, records_start), ENTRY.unpack_from(data, HEADER.size))
         self.assertEqual((900, records_start + cover_export.RECORD_BYTES),
                          ENTRY.unpack_from(data, HEADER.size + ENTRY.size))

@@ -5,14 +5,19 @@ import struct
 import subprocess
 import sys
 import zlib
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from itertools import repeat
 from pathlib import Path
 
+import cover_export
 from PIL import Image, ImageDraw
 
-FULL = 112
-HALF = 56
-RECORD_BYTES = (FULL * FULL + HALF * HALF) * 2
+FULL = 240
+HALF = 120
+FULL_BYTES = FULL * FULL // 2
+RECORD_BYTES = FULL_BYTES + HALF * HALF // 2
+BLOCK = struct.Struct("<HHI")
 EXIT_BASE = 10
 RESULTS = {0: "ok", 1: "unsupported", 2: "corrupt", 3: "too big", 4: "no memory"}
 PASS_STARTS = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2),
@@ -25,9 +30,8 @@ class Case:
     name: str
     data: bytes
     reference: object
-    mean_limit: float = 0.0
-    max_limit: int = 0
-    p99_limit: int = 255
+    extra_limit: float = 0.0
+    p99_limit: int = 75
     expect: str = "ok"
 
 
@@ -61,11 +65,6 @@ def square_crop(image):
     return image.crop((left, top, left + side, top + side))
 
 
-def rgb565(pixel):
-    red, green, blue = pixel
-    return ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)
-
-
 def axis_weights(span, cells):
     weights = []
     for cell in range(cells):
@@ -96,20 +95,29 @@ def area_average(image, cells):
 
 def reference_record(image):
     cropped = square_crop(image.convert("RGB"))
-    pixels = [rgb565(pixel) for pixel in area_average(cropped, FULL)]
-    pixels += [rgb565(pixel) for pixel in area_average(cropped, HALF)]
-    return struct.pack(f"<{len(pixels)}H", *pixels)
+    return area_average(cropped, FULL) + area_average(cropped, HALF)
 
 
 def expand(value):
     return ((value >> 11) * 255 // 31, (value >> 5 & 0x3F) * 255 // 63, (value & 0x1F) * 255 // 31)
 
 
+def decode_blocks(data, size):
+    pixels = [None] * (size * size)
+    for number, (high, low, indices) in enumerate(BLOCK.iter_unpack(data)):
+        ends = expand(high), expand(low)
+        levels = [tuple((first * (3 - index) + last * index) // 3 for first, last in zip(*ends))
+                  for index in range(4)]
+        top, left = number // (size // 4) * 4, number % (size // 4) * 4
+        for place in range(16):
+            pixels[(top + place // 4) * size + left + place % 4] = levels[indices >> 2 * place & 3]
+    return pixels
+
+
 def compare(record, reference):
-    got = struct.unpack(f"<{len(record) // 2}H", record)
-    expected = struct.unpack(f"<{len(reference) // 2}H", reference)
-    differences = sorted(abs(a - b) for left, right in zip(got, expected)
-                         for a, b in zip(expand(left), expand(right)))
+    got = decode_blocks(record[:FULL_BYTES], FULL) + decode_blocks(record[FULL_BYTES:], HALF)
+    differences = sorted(abs(a - b) for left, right in zip(got, reference)
+                         for a, b in zip(left, right))
     p99 = differences[len(differences) * 99 // 100]
     return sum(differences) / len(differences), differences[-1], p99
 
@@ -124,7 +132,7 @@ def jpeg_case(name, image, **options):
     data = jpeg_bytes(image, **options)
     decoded = Image.open(io.BytesIO(data))
     decoded.load()
-    return Case(name, data, decoded, mean_limit=3.0, max_limit=128, p99_limit=40)
+    return Case(name, data, decoded, extra_limit=2.5, p99_limit=45)
 
 
 def chunk(kind, payload):
@@ -205,7 +213,7 @@ def gray_case(name, width, height, depth, interlace=False, alpha=False):
     samples = [[(value, 200) if alpha else (value,) for value in row] for row in levels]
     color = 4 if alpha else 0
     data = png_bytes(samples, width, height, depth, color, 2 if alpha else 1, interlace=interlace)
-    return Case(name, data, shown, 1.0, 9)
+    return Case(name, data, shown, 0.1)
 
 
 def rgb_case(name, width, height, depth=8, interlace=False, alpha=False):
@@ -216,7 +224,7 @@ def rgb_case(name, width, height, depth=8, interlace=False, alpha=False):
     channels = 4 if alpha else 3
     data = png_bytes(samples, width, height, depth, 6 if alpha else 2, channels,
                      interlace=interlace)
-    return Case(name, data, image, 1.0, 9)
+    return Case(name, data, image, 1.75)
 
 
 def palette_case(name, width, height, depth, interlace=False):
@@ -225,14 +233,14 @@ def palette_case(name, width, height, depth, interlace=False):
     entries = [tuple(palette[index:index + 3]) for index in range(0, len(palette), 3)]
     samples = [[(image.getpixel((x, y)),) for x in range(width)] for y in range(height)]
     data = png_bytes(samples, width, height, depth, 3, 1, palette=entries, interlace=interlace)
-    return Case(name, data, image.convert("RGB"), 1.0, 9)
+    return Case(name, data, image.convert("RGB"), 1.75)
 
 
 def pillow_png_case(name, width, height):
     image = synthetic(width, height, 77)
     buffer = io.BytesIO()
     image.save(buffer, "PNG", optimize=True)
-    return Case(name, buffer.getvalue(), image, 1.0, 9)
+    return Case(name, buffer.getvalue(), image, 2.5)
 
 
 def failing_case(name, data, expect):
@@ -307,6 +315,12 @@ def run_tool(tool, image_path, record_path):
     return RESULTS.get(result.returncode - EXIT_BASE, f"exit {result.returncode}")
 
 
+def block_loss(reference):
+    full, half = reference[:FULL * FULL], reference[FULL * FULL:]
+    record = cover_export.pixel_blocks(full, FULL) + cover_export.pixel_blocks(half, HALF)
+    return compare(record, reference)[0]
+
+
 def check_case(tool, work, case):
     image_path = work / case.name
     record_path = work / f"{case.name}.record"
@@ -320,11 +334,13 @@ def check_case(tool, work, case):
     record = record_path.read_bytes()
     if len(record) != RECORD_BYTES:
         return f"{case.name}: record is {len(record)} bytes"
-    mean, worst, p99 = compare(record, reference_record(case.reference))
-    passed = mean <= case.mean_limit and worst <= case.max_limit and p99 <= case.p99_limit
-    print(f"{'ok  ' if passed else 'FAIL'} {case.name}: mean {mean:.2f} (limit {case.mean_limit}), "
-          f"99% {p99} (limit {case.p99_limit}), worst {worst} (limit {case.max_limit})")
-    return None if passed else f"{case.name}: mean {mean:.2f}, 99% {p99}, worst {worst}"
+    reference = reference_record(case.reference)
+    mean, _, p99 = compare(record, reference)
+    extra = mean - block_loss(reference)
+    passed = extra <= case.extra_limit and p99 <= case.p99_limit
+    print(f"{'ok  ' if passed else 'FAIL'} {case.name}: mean {mean:.2f}, {extra:.2f} of it from "
+          f"decoding (limit {case.extra_limit}), 99% {p99} (limit {case.p99_limit})")
+    return None if passed else f"{case.name}: mean {mean:.2f}, {extra:.2f} from decoding, 99% {p99}"
 
 
 def fuzz(tool, work, cases):
@@ -350,8 +366,10 @@ def main(argv=None):
     arguments = parse_arguments(argv)
     arguments.work.mkdir(parents=True, exist_ok=True)
     good = jpeg_cases() + png_cases()
-    failures = [failure for case in good + failing_cases()
-                if (failure := check_case(arguments.tool, arguments.work, case)) is not None]
+    cases = good + failing_cases()
+    with ProcessPoolExecutor() as workers:
+        outcomes = workers.map(check_case, repeat(arguments.tool), repeat(arguments.work), cases)
+        failures = [failure for failure in outcomes if failure is not None]
     if not arguments.no_fuzz:
         failures += fuzz(arguments.tool, arguments.work, good)
     for failure in failures:

@@ -222,7 +222,7 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 - **Pointer**: an orange triangle (12 × 7 px) or a 2.5 px orange needle. Lists use a 7 px orange triangle at the left edge, centred on the selected row band.
 - **Toast**: a pill in `selBg` with `selInk` text, centred near the top, 1.1 s.
 - **Volume overlay**: a pill near the bottom, "VOL" and a bar showing 0–50, 1.2 s after the last change. On Now Playing the volume shows on the arc instead.
-- **Covers**: square everywhere, drawn from EchoPod's 112 px and 56 px covers at their own size where possible (Now Playing 174 scaled from 112 with smooth scaling, `docs/now-playing.md` 2.1; Home readouts and the Radio card 46–56, the track list header 44). Round covers looked rough on the Neo's screen and were dropped.
+- **Covers**: square everywhere, drawn from the 240 px and 120 px covers stored by the rescan (Now Playing 240 at its own size, `docs/now-playing.md` 2.1; the lock screen 140; Home readouts and the Radio card 46–56, the track list header 44). Round covers looked rough on the Neo's screen and were dropped.
 - **Progress bar**: a 2 px line, played part `ink`, the rest `faint`, with a 2 × 8 px `acc` playhead.
 
 ---
@@ -271,7 +271,7 @@ Home is the root. Every other screen is pushed from Home or from a screen above 
 
 ### 7.3 Now Playing
 
-Specified in `docs/now-playing.md`: a plain resting screen with a 174 px square cover, and a function dial that rises from the bottom when you turn the wheel (Play/Pause, Position, Queue, Shuffle/Repeat, View, Favourite). It replaces the earlier cover preview and seeking by holding vol ±.
+Specified in `docs/now-playing.md`: a plain resting screen with a cover across the full width of the screen that fades into the theme, and a function dial that rises from the bottom when you turn the wheel (Play/Pause, Position, Queue, Shuffle/Repeat, View, Favourite). It replaces the earlier cover preview and seeking by holding vol ±.
 
 ### 7.4 Shelf
 

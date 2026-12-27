@@ -15,7 +15,7 @@ enum {
 static FixtureLibrary fixture;
 static uint8_t bytes[FIXTURE_COVERS_CAPACITY];
 static MemorySource memory;
-static uint16_t pixels[COVER_FULL_PIXELS];
+static uint8_t blocks[COVER_FULL_BYTES];
 
 static uint32_t load_covers(void)
 {
@@ -34,11 +34,13 @@ static Covers open_covers(void)
     return covers;
 }
 
-static bool all_pixels_are(int count, uint16_t color)
+static bool all_blocks_are(int bytes_read, uint16_t color)
 {
-    for (int index = 0; index < count; index++) {
-        if (pixels[index] != color) {
-            return false;
+    for (int index = 0; index < bytes_read; index += 8) {
+        for (int byte = 0; byte < 4; byte += 2) {
+            if ((blocks[index + byte] | blocks[index + byte + 1] << 8) != color) {
+                return false;
+            }
         }
     }
     return true;
@@ -60,13 +62,13 @@ static void a_cover_is_found_by_album_key_in_both_sizes(void)
     Covers covers = open_covers();
     uint32_t record = 0;
     CHECK(covers_find(&covers, key_of(RED_ALBUM), &record));
-    CHECK(covers_read(&covers, record, COVER_FULL, pixels));
-    CHECK(all_pixels_are(COVER_FULL_PIXELS, RED));
-    CHECK(covers_read(&covers, record, COVER_HALF, pixels));
-    CHECK(all_pixels_are(COVER_HALF_PIXELS, RED));
+    CHECK(covers_read(&covers, record, COVER_FULL, blocks));
+    CHECK(all_blocks_are(COVER_FULL_BYTES, RED));
+    CHECK(covers_read(&covers, record, COVER_HALF, blocks));
+    CHECK(all_blocks_are(COVER_HALF_BYTES, RED));
     CHECK(covers_find(&covers, key_of(BLUE_ALBUM), &record));
-    CHECK(covers_read(&covers, record, COVER_HALF, pixels));
-    CHECK(all_pixels_are(COVER_HALF_PIXELS, BLUE));
+    CHECK(covers_read(&covers, record, COVER_HALF, blocks));
+    CHECK(all_blocks_are(COVER_HALF_BYTES, BLUE));
 }
 
 static void an_album_without_art_is_not_found(void)
@@ -106,12 +108,11 @@ static void a_failing_read_is_reported(void)
     uint32_t record = 0;
     CHECK(covers_find(&covers, key_of(RED_ALBUM), &record));
     memory.failing = true;
-    CHECK(!covers_read(&covers, record, COVER_FULL, pixels));
+    CHECK(!covers_read(&covers, record, COVER_FULL, blocks));
 }
 
 enum {
     MANY_COVERS = 200,
-    COVER_RECORD_BYTES = 31360,
     MANY_INDEX_BYTES = MANY_COVERS * COVERS_ENTRY_SIZE
 };
 

@@ -531,7 +531,7 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(expected, library[:len(expected)])
         covers = (self.echo / "covers.bin").read_bytes()
         self.assertEqual(MEBIBYTE, len(covers))
-        self.assertEqual((b"EMCV", 1, 1), struct.unpack_from("<4sHH", covers))
+        self.assertEqual((b"EMCV", 2, 1), struct.unpack_from("<4sHH", covers))
         scan = (self.echo / "scan.bin").read_bytes()
         self.assertEqual(4096, len(scan))
         volume = echo_sync.detect_volume(self.card)
@@ -630,7 +630,7 @@ class SyncTest(unittest.TestCase):
         self.assertIn(b":internal/Band/Live/01 - Tune.flac", library)
         self.assertNotIn(b"HIFIEC", library)
         covers = (self.echo / "covers.bin").read_bytes()
-        self.assertEqual((b"EMCV", 1, 2), struct.unpack_from("<4sHH", covers))
+        self.assertEqual((b"EMCV", 2, 2), struct.unpack_from("<4sHH", covers))
         self.assertEqual(echo_sync.card_fingerprint(self.card, echo_sync.detect_volume(self.card),
                                                     self.internal_drive()),
                          echo_sync.stored_fingerprint((self.echo / "scan.bin").read_bytes()))

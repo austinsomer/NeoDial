@@ -1,4 +1,5 @@
 import argparse
+import functools
 import json
 import math
 import sys
@@ -110,12 +111,18 @@ def tracks_and_covers():
     return tracks, covers
 
 
-def build(output):
+@functools.cache
+def library_and_covers():
     tracks, covers = tracks_and_covers()
-    output.mkdir(parents=True, exist_ok=True)
     library = library_index.encode_library(library_index.build_library(tracks, []))
+    return library, cover_export.encode_covers(covers)
+
+
+def build(output):
+    library, covers = library_and_covers()
+    output.mkdir(parents=True, exist_ok=True)
     (output / "library.db").write_bytes(library)
-    (output / "covers.bin").write_bytes(cover_export.encode_covers(covers))
+    (output / "covers.bin").write_bytes(covers)
     (output / "lyrics.lrc").write_bytes(lyrics_file())
     files = [
         {"path": "/.echo/library.db", "file": "library.db"},

@@ -51,4 +51,16 @@ target_link_libraries(echo_library_scan
     PUBLIC echo_core echo_image echo_library
     PRIVATE echo_options
 )
+if(CMAKE_CROSSCOMPILING)
+    set_source_files_properties(
+        library_builder_encode.c
+        tags_ape.c
+        tags_asf.c
+        tags_id3.c
+        tags_mp4.c
+        tags_riff.c
+        tags_vorbis.c
+        PROPERTIES COMPILE_OPTIONS -Os
+    )
+endif()
 target_link_libraries(echo_library PRIVATE echo_lto)

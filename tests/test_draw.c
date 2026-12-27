@@ -21,6 +21,7 @@ static void check_color(const char *name, Color actual, Color expected)
 enum {
     WIDE = 240,
     TALL = 320,
+    COVER_SOURCE = 120,
     STRIP = 32
 };
 
@@ -287,6 +288,79 @@ static void shapes_match_dot_by_dot_drawing_in_every_strip(void)
     }
 }
 
+static uint8_t cover_blocks[COVER_SOURCE * COVER_SOURCE / 2];
+
+static BlockImage patterned_cover(void)
+{
+    uint32_t state = 1;
+    for (uint32_t index = 0; index < sizeof cover_blocks; index++) {
+        state = state * 1103515245u + 12345u;
+        cover_blocks[index] = (uint8_t)(state >> 16);
+    }
+    return (BlockImage){cover_blocks, COVER_SOURCE};
+}
+
+static void draw_one_cover(Canvas *canvas, int side)
+{
+    CoverArt art = {.image = {cover_blocks, COVER_SOURCE}, .present = true};
+    cover_draw(canvas, art, (Point){131, 147}, side);
+}
+
+static void draw_one_fade(Canvas *canvas, int clear_y)
+{
+    draw_one_cover(canvas, COVER_SOURCE);
+    cover_fade(
+        canvas,
+        (CoverFade){.clear_y = clear_y, .solid_y = 200, .strength = DRAW_OPAQUE, .color = 0x1234});
+}
+
+static void covers_join_up_between_strips(void)
+{
+    static const int SIDES[] = {40, 60, 91, 120, 140, 200, 240, 262};
+    Canvas whole = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    patterned_cover();
+    for (uint32_t index = 0; index < sizeof SIDES / sizeof SIDES[0]; index++) {
+        canvas_clear(&whole, 0);
+        draw_one_cover(&whole, SIDES[index]);
+        compare_strips("cover", draw_one_cover, SIDES[index]);
+    }
+    canvas_clear(&whole, 0);
+    draw_one_fade(&whole, 150);
+    compare_strips("fade", draw_one_fade, 150);
+}
+
+static void a_cover_at_its_own_size_is_copied(void)
+{
+    BlockImage image = patterned_cover();
+    Color row[COVER_SOURCE];
+    Canvas canvas = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    cover_draw(&canvas, (CoverArt){.image = image, .present = true},
+               (Point){COVER_SOURCE / 2, COVER_SOURCE / 2}, COVER_SOURCE);
+    for (int y = 0; y < COVER_SOURCE; y++) {
+        block_image_row(image, y, 0, COVER_SOURCE, row);
+        for (int x = 0; x < COVER_SOURCE; x++) {
+            check_color("a copied cover", canvas_pixel_at(&canvas, x, y), row[x]);
+        }
+    }
+}
+
+static void a_fade_ends_in_the_background(void)
+{
+    Canvas canvas = canvas_make(expected_pixels, (Rect){0, 0, WIDE, TALL});
+    canvas_fill_rect(&canvas, (Rect){0, 0, WIDE, TALL}, 0xFFFF);
+    cover_fade(
+        &canvas,
+        (CoverFade){.clear_y = 100, .solid_y = 140, .strength = DRAW_OPAQUE, .color = 0x1234});
+    for (int x = 0; x < WIDE; x++) {
+        check_color("above a fade", canvas_pixel_at(&canvas, x, 99), 0xFFFF);
+        check_color("below a fade", canvas_pixel_at(&canvas, x, 140), 0xFFFF);
+        Color last = canvas_pixel_at(&canvas, x, 139);
+        if (last >> 11 > (0x1234 >> 11) + 3) {
+            check_color("the last row of a fade", last, 0x1234);
+        }
+    }
+}
+
 int main(void)
 {
     shapes_match_dot_by_dot_drawing_in_every_strip();
@@ -297,6 +371,9 @@ int main(void)
     icons_stay_in_their_square_and_join_up();
     long_titles_fade_where_they_go_on();
     a_missing_cover_is_a_record_inside_its_square();
+    covers_join_up_between_strips();
+    a_cover_at_its_own_size_is_copied();
+    a_fade_ends_in_the_background();
     check_color("none keeps the background", draw_fade(0x0000, 0xFFFF, 0), 0x0000);
     check_color("opaque takes the colour", draw_fade(0x0000, 0xFFFF, DRAW_OPAQUE), 0xFFFF);
     check_color("half mixes", draw_fade(0x0000, 0xFFFF, 128), color_blend(0x0000, 0xFFFF, 8));

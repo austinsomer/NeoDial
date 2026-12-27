@@ -58,7 +58,7 @@ No arc and no hint. Sizes are pixels on the 240 × 320 screen.
 | Element | Spec |
 |---|---|
 | Status bar | As every screen (SPEC 6.3): ALBUM · {TITLE}, PLAYLIST · {NAME}, or {STATION} · LIVE / TIME-SHIFTED with the orange dot while live and playing. Battery on the right. |
-| Cover | **Square**, 174 × 174, centred at (120, 117), so x 33–207 and y 30–204. No rounding, no rotation. |
+| Cover | **Square**, 240 × 240, from the top of the screen and across its full width. Its lower edge fades into the theme's background from y 176 to 240. The status row is hidden until the arc rises or the battery is at 10% or less; then the top of the cover fades too. No rounding, no rotation. |
 | Progress bar | x 14 to 226 (212 px), centred on y 222, 3 px tall. Unplayed in `faint`, played in `ink`. Playhead: a 2 × 12 orange line at the played end. |
 | Title | Medium 15, `ink`, centred, baseline 268, ellipsis past 222 px. |
 | Artist · album | Regular 12, `mute`, centred, baseline 285, ellipsis past 222 px. |
@@ -67,6 +67,8 @@ No arc and no hint. Sizes are pixels on the 240 × 320 screen.
 **Discovery (Agreed):** nothing on the resting screen hints at the arc. It's a wheel; people will turn it.
 
 ### 2.1 Cover (Agreed: scale up, judge on the device)
+
+This fork stores covers at 240 px and 120 px (`engine/docs/library-format.md`) and draws the playing song's cover at its own size, unscaled. The notes below are the original design.
 
 - The cover is EchoPod's 112 px cover scaled to 174 px with smooth (bilinear) scaling.
 - Scale while drawing the strips, from the cover in the cover cache. **Don't keep a 174 px copy**: it would be 60,552 bytes, nearly half of the app's 128 KB RAM budget (SPEC 12). The cover only redraws when it changes or slides.
@@ -166,7 +168,7 @@ With the pointer on Play/Pause, the name line says what the player is doing: PLA
 - **Start mark:** the current song (PLAYING NOW).
 - **In an album (Agreed):** the arc shows track numbers (01, 02, …) instead of covers, 9° apart, and the big cover stays still. Every cover in an album is the same art, so a cover slide would show nothing new.
 - **In a playlist or on a station:**
-  - The big covers slide sideways, 150 px per step, with neighbours at 60% size.
+  - The big covers slide sideways, a full screen (240 px) per step, edge to edge.
   - While Queue is grabbed, slices of the neighbouring covers show at the screen edges.
   - Neighbours are drawn only while Queue is grabbed or a slide is moving.
   - The arc shows a small square cover for each song, 9° apart: 18 px under the pointer, down to 12 px.
@@ -361,8 +363,8 @@ Use these as they are. Name and hint lines are in capitals.
 | `SKIP_SHOW_MS`, hold pill shows and volume goes back | 250 ms |
 | Back restarts the song after | 3 s (the engine's `PLAYER_RESTART_THRESHOLD_MS`) |
 | Volume shown after a tap | 1200 ms |
-| Cover | 174 px, scaled from 112 px while drawing |
-| Cover slide | 150 px per step, neighbours at 60% |
+| Cover | 240 px, drawn at its own size |
+| Cover slide | 240 px per step, edge to edge |
 | Hold-to-skip cover nudge | up to 25% of a step |
 | OK hold | 450 ms (unchanged) |
 

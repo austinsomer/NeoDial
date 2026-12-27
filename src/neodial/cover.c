@@ -19,10 +19,20 @@ enum {
     GROOVES_FROM_SIDE = 40,
     RECORD_SHADE = 200,
     GROOVE_SHADE = 160,
-    LABEL_TINT = 72
+    LABEL_TINT = 72,
+    HALVINGS_MOST = 2,
+    FADE_ONE = 256
 };
 
 #define SPREAD_MASK 0x07E0F81Fu
+#define SPREAD_HALF 0x02008010u
+#define SPREAD_ONES 0x00200801u
+
+typedef struct Shrunk {
+    BlockImage image;
+    int size;
+    int halvings;
+} Shrunk;
 
 static const Color PLACEHOLDER_COLORS[] = {
     COLOR_RGB(0xB9, 0x47, 0x2F), COLOR_RGB(0x2F, 0x4A, 0x5C), COLOR_RGB(0xD9, 0xB4, 0x4A),
@@ -39,6 +49,12 @@ Color cover_placeholder_color(uint32_t seed)
     seed *= 0x5BD1E995u;
     seed ^= seed >> 15;
     return PLACEHOLDER_COLORS[seed % (sizeof PLACEHOLDER_COLORS / sizeof PLACEHOLDER_COLORS[0])];
+}
+
+static Color *pixel_at(const Canvas *canvas, int x, int y)
+{
+    return canvas->pixels + (size_t)(y - canvas->bounds.y) * (size_t)canvas->bounds.width +
+           (x - canvas->bounds.x);
 }
 
 static void draw_record(Canvas *canvas, Color color, Point centre, int side)
@@ -59,66 +75,130 @@ static void draw_record(Canvas *canvas, Color color, Point centre, int side)
     draw_round(canvas, edge, dark);
 }
 
-void cover_draw(Canvas *canvas, CoverArt art, Point centre, int side)
-{
-    int left = centre.x - side / 2;
-    int top = centre.y - side / 2;
-    if (!art.present || art.image.width <= 0 || art.image.height <= 0) {
-        canvas_fill_rect(canvas, (Rect){left, top, side, side}, art.placeholder);
-        draw_record(canvas, art.placeholder, centre, side);
-        return;
-    }
-    image_draw_quad(canvas, art.image, (Quad){left, side, top, side, top, side});
-}
-
 static uint32_t spread(Color color)
 {
     return ((uint32_t)color | (uint32_t)color << 16) & SPREAD_MASK;
 }
 
-static uint32_t mix(uint32_t from, uint32_t to, uint32_t weight)
+static Color gathered(uint32_t both)
 {
-    return (from * (SMOOTH_ONE - weight) + to * weight) >> SMOOTH_BITS & SPREAD_MASK;
-}
-
-static Color sample(const Image *image, uint32_t fx, uint32_t fy)
-{
-    int x = (int)(fx >> FIXED_BITS);
-    int y = (int)(fy >> FIXED_BITS);
-    int right = x + 1 < image->width ? x + 1 : x;
-    int below = y + 1 < image->height ? y + 1 : y;
-    const Color *upper = image->pixels + (size_t)y * (size_t)image->width;
-    const Color *lower = image->pixels + (size_t)below * (size_t)image->width;
-    uint32_t wx = fx >> (FIXED_BITS - SMOOTH_BITS) & (SMOOTH_ONE - 1);
-    uint32_t wy = fy >> (FIXED_BITS - SMOOTH_BITS) & (SMOOTH_ONE - 1);
-    uint32_t top = mix(spread(upper[x]), spread(upper[right]), wx);
-    uint32_t bottom = mix(spread(lower[x]), spread(lower[right]), wx);
-    uint32_t both = mix(top, bottom, wy);
+    both &= SPREAD_MASK;
     return (Color)(both | both >> 16);
 }
 
-void cover_draw_smooth(Canvas *canvas, CoverArt art, Point centre, int side)
+static uint32_t mix(uint32_t from, uint32_t to, uint32_t weight)
 {
-    if (!art.present || side <= 1 || art.image.width < 2 || art.image.height < 2 ||
-        side <= art.image.width) {
-        cover_draw(canvas, art, centre, side);
+    return (from * (SMOOTH_ONE - weight) + to * weight + SPREAD_HALF) >> SMOOTH_BITS & SPREAD_MASK;
+}
+
+static void load_row(const Shrunk *shrunk, int y, Color *row)
+{
+    int block = 1 << shrunk->halvings;
+    if (block == 1) {
+        block_image_row(shrunk->image, y, 0, shrunk->size, row);
         return;
     }
+    Color wide[BLOCK_IMAGE_MOST];
+    uint32_t sums[BLOCK_IMAGE_MOST / 2] = {0};
+    for (int line = 0; line < block; line++) {
+        block_image_row(shrunk->image, y * block + line, 0, shrunk->size * block, wide);
+        for (int x = 0; x < shrunk->size * block; x++) {
+            sums[x >> shrunk->halvings] += spread(wide[x]);
+        }
+    }
+    for (int x = 0; x < shrunk->size; x++) {
+        row[x] = gathered(sums[x] >> (2 * shrunk->halvings));
+    }
+}
+
+static Shrunk shrink_towards(BlockImage image, int side)
+{
+    Shrunk shrunk = {image, image.size, 0};
+    while (shrunk.halvings < HALVINGS_MOST && shrunk.size / 2 >= side) {
+        shrunk.size /= 2;
+        shrunk.halvings++;
+    }
+    return shrunk;
+}
+
+static void draw_smooth(Canvas *canvas, const Shrunk *shrunk, Rect area, Rect visible)
+{
+    Color rows[2][BLOCK_IMAGE_MOST];
+    int held[2] = {-1, -1};
+    int last = shrunk->size - 1;
+    uint32_t step = ((uint32_t)last << FIXED_BITS) / (uint32_t)(area.width - 1);
+    for (int y = visible.y; y < visible.y + visible.height; y++) {
+        uint32_t fy = (uint32_t)(y - area.y) * step;
+        int lines[2] = {(int)(fy >> FIXED_BITS), 0};
+        lines[1] = lines[0] < last ? lines[0] + 1 : last;
+        for (int side = 0; side < 2; side++) {
+            if (held[lines[side] & 1] != lines[side]) {
+                held[lines[side] & 1] = lines[side];
+                load_row(shrunk, lines[side], rows[lines[side] & 1]);
+            }
+        }
+        const Color *upper = rows[lines[0] & 1];
+        const Color *lower = rows[lines[1] & 1];
+        uint32_t down = fy >> (FIXED_BITS - SMOOTH_BITS) & (SMOOTH_ONE - 1);
+        Color *target = pixel_at(canvas, visible.x, y);
+        uint32_t fx = (uint32_t)(visible.x - area.x) * step;
+        for (int x = 0; x < visible.width; x++, fx += step) {
+            int left = (int)(fx >> FIXED_BITS);
+            int right = left < last ? left + 1 : last;
+            uint32_t along = fx >> (FIXED_BITS - SMOOTH_BITS) & (SMOOTH_ONE - 1);
+            target[x] = gathered(mix(mix(spread(upper[left]), spread(upper[right]), along),
+                                     mix(spread(lower[left]), spread(lower[right]), along), down));
+        }
+    }
+}
+
+void cover_draw(Canvas *canvas, CoverArt art, Point centre, int side)
+{
     Rect area = {centre.x - side / 2, centre.y - side / 2, side, side};
+    if (!art.present || side <= 1) {
+        canvas_fill_rect(canvas, area, art.placeholder);
+        draw_record(canvas, art.placeholder, centre, side);
+        return;
+    }
     Rect visible = rect_intersection(canvas->clip, area);
     if (rect_is_empty(visible)) {
         return;
     }
-    uint32_t step_x = ((uint32_t)(art.image.width - 1) << FIXED_BITS) / (uint32_t)(side - 1);
-    uint32_t step_y = ((uint32_t)(art.image.height - 1) << FIXED_BITS) / (uint32_t)(side - 1);
+    if (side == art.image.size) {
+        for (int y = visible.y; y < visible.y + visible.height; y++) {
+            block_image_row(art.image, y - area.y, visible.x - area.x, visible.width,
+                            pixel_at(canvas, visible.x, y));
+        }
+        return;
+    }
+    Shrunk shrunk = shrink_towards(art.image, side);
+    if (side == shrunk.size && visible.width == side) {
+        for (int y = visible.y; y < visible.y + visible.height; y++) {
+            load_row(&shrunk, y - area.y, pixel_at(canvas, visible.x, y));
+        }
+        return;
+    }
+    draw_smooth(canvas, &shrunk, area, visible);
+}
+
+void cover_fade(Canvas *canvas, CoverFade fade)
+{
+    static const uint8_t DITHER[4][4] = {
+        {0, 16, 4, 20}, {24, 8, 28, 12}, {6, 22, 2, 18}, {30, 14, 26, 10}};
+    int span = fade.solid_y - fade.clear_y;
+    int length = span < 0 ? -span : span;
+    int top = span < 0 ? fade.solid_y : fade.clear_y;
+    Rect visible = rect_intersection(canvas->clip, (Rect){0, top, canvas->bounds.width, length});
+    uint32_t color = spread(fade.color);
     for (int y = visible.y; y < visible.y + visible.height; y++) {
-        uint32_t fy = (uint32_t)(y - area.y) * step_y;
-        Color *row = canvas->pixels +
-                     (size_t)(y - canvas->bounds.y) * (size_t)canvas->bounds.width +
-                     (visible.x - canvas->bounds.x);
-        uint32_t fx = (uint32_t)(visible.x - area.x) * step_x;
-        for (int x = 0; x < visible.width; x++, fx += step_x) {
-            row[x] = sample(&art.image, fx, fy);
+        uint32_t gone = (uint32_t)((y - fade.clear_y) * FADE_ONE / span);
+        uint32_t weight = gone * (3 * FADE_ONE + gone) / (4 * FADE_ONE) * (uint32_t)fade.strength /
+                          (FADE_ONE * DRAW_OPAQUE / SMOOTH_ONE);
+        Color *row = pixel_at(canvas, visible.x, y);
+        for (int x = 0; x < visible.width; x++) {
+            uint32_t round = DITHER[y & 3][x & 3] * SPREAD_ONES;
+            row[x] = gathered((spread(row[x]) * (SMOOTH_ONE - weight) + color * weight + round) >>
+                              SMOOTH_BITS);
         }
     }
 }

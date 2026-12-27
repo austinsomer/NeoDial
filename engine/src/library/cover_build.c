@@ -15,8 +15,6 @@ enum {
     STEM_COUNT = 4,
     SUFFIX_COUNT = 3,
     MATCH_CAPACITY = 16,
-    FULL_BYTES = COVER_FULL_PIXELS * 2,
-    HALF_BYTES = COVER_HALF_PIXELS * 2,
     INDEX_CHUNK = 64,
     STAMP_FIELD = 12,
     STAMP_BYTES = 4,
@@ -63,8 +61,7 @@ typedef struct CoverState {
     uint32_t key;
     char path[SCAN_PATH_CAPACITY + 2];
     CoverMatch matches[STEM_COUNT];
-    uint16_t full[COVER_FULL_PIXELS];
-    uint16_t half[COVER_HALF_PIXELS];
+    uint8_t blocks[COVER_RECORD_BYTES];
     uint16_t folders[MAX_FOLDERS];
     uint32_t folder_count;
     CoverLayout layout;
@@ -533,25 +530,8 @@ static bool open_art(CoverState *state, const CoverJob *job, ArtFile *art)
 static bool decode_art(CoverState *state, const ArtFile *art)
 {
     ImageSource image = {art->source.read, art->source.context, art->offset, art->length};
-    return cover_image_decode(image, state->decode_memory, state->decode_size, state->full,
-                              state->half) == COVER_IMAGE_OK;
-}
-
-static void pack_pixels(uint16_t *pixels, uint32_t count)
-{
-    uint8_t *bytes = (uint8_t *)pixels;
-    for (uint32_t index = 0; index < count; index++) {
-        uint16_t value = pixels[index];
-        put16(bytes + index * 2, value);
-    }
-}
-
-static bool write_record(CoverState *state, const CoverJob *job, uint32_t offset)
-{
-    pack_pixels(state->full, COVER_FULL_PIXELS);
-    pack_pixels(state->half, COVER_HALF_PIXELS);
-    return write_bytes(job, offset, state->full, FULL_BYTES) &&
-           write_bytes(job, offset + FULL_BYTES, state->half, HALF_BYTES);
+    return cover_image_decode(image, state->decode_memory, state->decode_size, state->blocks,
+                              state->blocks + COVER_FULL_BYTES) == COVER_IMAGE_OK;
 }
 
 static bool record_slot(CoverState *state, bool known, uint32_t position, uint32_t *slot)
@@ -587,7 +567,8 @@ static ScanResult place_cover(CoverState *state, const CoverJob *job, const ArtF
         stats->missing++;
         return SCAN_OK;
     }
-    if (!write_record(state, job, state->layout.records_start + slot * COVER_BUILD_RECORD_BYTES)) {
+    if (!write_bytes(job, state->layout.records_start + slot * COVER_BUILD_RECORD_BYTES,
+                     state->blocks, sizeof state->blocks)) {
         return SCAN_WRITE_FAILED;
     }
     position = known ? position : append_entry(state, slot);

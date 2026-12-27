@@ -11,7 +11,7 @@
 enum {
     MAX_FILES = 24,
     PATH_CAPACITY = 64,
-    COVER_SIDE = 112,
+    COVER_SIDE = 120,
     PNG_ROW = 1 + COVER_SIDE * 3,
     PNG_RAW = COVER_SIDE * PNG_ROW,
     PNG_CAPACITY = PNG_RAW + 128,
@@ -512,15 +512,15 @@ static uint32_t album_key(const char *title)
 
 static uint16_t cover_pixel(const char *title)
 {
-    static uint16_t pixels[COVER_FULL_PIXELS];
+    static uint8_t blocks[COVER_FULL_BYTES];
     Covers covers;
     uint32_t record = 0;
     CHECK(covers_open(&covers, (ByteSource){buffer_read, &covers_file}, covers_capacity));
     if (!covers_find(&covers, album_key(title), &record)) {
         return 0;
     }
-    CHECK(covers_read(&covers, record, COVER_FULL, pixels));
-    return pixels[COVER_FULL_PIXELS / 2];
+    CHECK(covers_read(&covers, record, COVER_FULL, blocks));
+    return (uint16_t)(blocks[COVER_FULL_BYTES / 2] | blocks[COVER_FULL_BYTES / 2 + 1] << 8);
 }
 
 static void three_albums(void)

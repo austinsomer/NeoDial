@@ -6,10 +6,6 @@ enum {
     COUNT_FIELD = 6,
     FULL_FIELD = 8,
     HALF_FIELD = 10,
-    BYTES_PER_PIXEL = 2,
-    FULL_BYTES = COVER_FULL_PIXELS * BYTES_PER_PIXEL,
-    HALF_BYTES = COVER_HALF_PIXELS * BYTES_PER_PIXEL,
-    RECORD_BYTES = FULL_BYTES + HALF_BYTES,
     BITS_PER_BYTE = 8
 };
 
@@ -46,7 +42,8 @@ bool covers_open(Covers *covers, ByteSource source, uint32_t size)
         return false;
     }
     uint32_t count = u16_at(header, COUNT_FIELD);
-    uint64_t needed = COVERS_HEADER_SIZE + (uint64_t)count * (COVERS_ENTRY_SIZE + RECORD_BYTES);
+    uint64_t needed =
+        COVERS_HEADER_SIZE + (uint64_t)count * (COVERS_ENTRY_SIZE + COVER_RECORD_BYTES);
     if (needed > size) {
         return false;
     }
@@ -68,7 +65,7 @@ static bool read_entry(const Covers *covers, uint32_t position, uint32_t *key, u
 
 static bool record_fits(const Covers *covers, uint32_t record)
 {
-    return record <= covers->size && covers->size - record >= RECORD_BYTES;
+    return record <= covers->size && covers->size - record >= COVER_RECORD_BYTES;
 }
 
 static bool entry_key(Covers *covers, uint32_t position, uint32_t node, uint32_t *key)
@@ -143,23 +140,9 @@ bool covers_find(Covers *covers, uint32_t key, uint32_t *record)
     return find_in_chunk(covers, low, high, key, record);
 }
 
-static void unpack_pixels(uint16_t *pixels, uint32_t count)
-{
-    const uint8_t *bytes = (const uint8_t *)pixels;
-    for (uint32_t index = 0; index < count; index++) {
-        uint16_t value = u16_at(bytes, index * BYTES_PER_PIXEL);
-        pixels[index] = value;
-    }
-}
-
-bool covers_read(const Covers *covers, uint32_t record, CoverSize size, uint16_t *pixels)
+bool covers_read(const Covers *covers, uint32_t record, CoverSize size, uint8_t *blocks)
 {
     bool full = size == COVER_FULL;
-    uint32_t offset = full ? record : record + FULL_BYTES;
-    uint32_t length = full ? FULL_BYTES : HALF_BYTES;
-    if (!covers->source.read(covers->source.context, offset, pixels, length)) {
-        return false;
-    }
-    unpack_pixels(pixels, full ? COVER_FULL_PIXELS : COVER_HALF_PIXELS);
-    return true;
+    return covers->source.read(covers->source.context, full ? record : record + COVER_FULL_BYTES,
+                               blocks, full ? COVER_FULL_BYTES : COVER_HALF_BYTES);
 }

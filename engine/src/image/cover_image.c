@@ -22,8 +22,8 @@ static CoverImageResult decode_any(ImageReader *reader, ImageArena *arena, Cover
     return reader->failed ? COVER_IMAGE_CORRUPT : COVER_IMAGE_UNSUPPORTED;
 }
 
-CoverImageResult cover_image_decode(ImageSource source, void *memory, uint32_t size, uint16_t *full,
-                                    uint16_t *half)
+CoverImageResult cover_image_decode(ImageSource source, void *memory, uint32_t size, uint8_t *full,
+                                    uint8_t *half)
 {
     ImageArena arena = image_arena_make(memory, size);
     ImageReader reader;

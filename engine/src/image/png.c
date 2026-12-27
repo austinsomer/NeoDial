@@ -456,6 +456,6 @@ CoverImageResult png_decode(ImageReader *reader, ImageArena *arena, CoverImage *
         result = decode_data(decoder, arena);
     }
     bool gray = header->color == COLOR_GRAY || header->color == COLOR_GRAY_ALPHA;
-    image->color = gray ? COVER_COLOR_GRAY : COVER_COLOR_RGB;
+    image->color = gray ? COVER_COLOR_GRAY : COVER_COLOR_YCBCR;
     return result;
 }

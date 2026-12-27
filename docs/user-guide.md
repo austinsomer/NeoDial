@@ -68,7 +68,7 @@ Playlists and Songs also have a **Shuffle** row, one step up from the first song
 
 ## Now Playing
 
-The cover, the song, the artist and album, and the time. In the cover view, holding Vol + or Vol − moves the cover toward the song it will skip to, and the skip slides that song's cover in; it stays still within an album. Turning raises a dial of controls along the bottom:
+The cover, the song, the artist and album, and the time. The cover fills the width of the screen and fades into the theme; the battery and play signs appear over it while you turn the wheel, and stay when the battery is at 10% or less. In the cover view, holding Vol + or Vol − moves the cover toward the song it will skip to, and the skip slides that song's cover in; it stays still within an album. Turning raises a dial of controls along the bottom:
 
 - **Play/Pause**, where it rests.
 - **Position**: OK grabs it, turning moves the marker while the music plays, and OK jumps there.
@@ -181,5 +181,6 @@ FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedd
 | What you see | What to do |
 |---|---|
 | "Update not installed" | The file isn't a NeoDial image for the Neo. Download it again and copy it again. |
+| Covers are missing after an update | NeoDial 1.2.16 stores larger covers. Run Settings → System → Rescan music once. |
 | The player doesn't start | Recovery mode: [Going back to the stock firmware](going-back-to-stock.md), which also covers writing NeoDial directly. |
 | Something else | Open an issue with a photo of the screen and what you did just before. |

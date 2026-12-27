@@ -13,14 +13,15 @@ enum {
     SCREEN_WIDTH = 240,
     SCREEN_HEIGHT = 320,
     CENTRE_X = 120,
-    COVER_Y = 117,
-    COVER_SIDE = 174,
+    COVER_SIDE = 240,
+    FADE_TOP = 176,
+    FADE_BOTTOM = 240,
+    FADE_LIFT = 20,
     METER_TOP = 40,
-    NEIGHBOUR_SIDE = 104,
-    SLIDE_PIXELS = 150,
     BAR_LEFT = 14,
     BAR_WIDTH = 212,
-    BAR_Y = 221,
+    BAR_Y = 244,
+    BAR_LIFT = 23,
     BAR_HEIGHT = 3,
     TEXT_WIDTH = 222,
     TITLE_Y = 268,
@@ -49,6 +50,8 @@ enum {
     ICON_SMALL = 13,
     QUEUE_BIG = 18,
     QUEUE_SMALL = 12,
+    STATUS_FADE = 60,
+    LOW_BATTERY = 10,
     FADE_START = 357,
     FADE_SPAN = 90,
     DISABLED_PERCENT = 35,
@@ -455,28 +458,40 @@ static void draw_dial(Canvas *canvas, const NowPlaying *screen, NowPlayingLook l
     draw_lines(&arc, screen, look, dy);
 }
 
-static void draw_covers(Canvas *canvas, const NowPlaying *screen, NowPlayingState state)
+static void draw_slide(Canvas *canvas, const NowPlaying *screen)
 {
-    if (!now_playing_sliding(screen, state.single_album)) {
-        cover_draw_smooth(canvas, screen->now.art, (Point){CENTRE_X, COVER_Y}, COVER_SIDE);
-        return;
-    }
     int32_t shown = screen->dial.queue_shown + screen->drift;
-    for (int pass = 0; pass < 2; pass++) {
-        for (int offset = screen->centre - NOW_PLAYING_REACH;
-             offset <= screen->centre + NOW_PLAYING_REACH; offset++) {
-            const NowPlayingEntry *entry = entry_at(screen, offset);
-            int32_t away = offset * MOTION_ONE - shown;
-            int32_t distance = away < 0 ? -away : away;
-            bool near = distance < MOTION_ONE / 2;
-            if (entry == NULL || distance > 2 * MOTION_ONE || near != (pass == 1)) {
-                continue;
-            }
-            int32_t shrink = distance > MOTION_ONE ? MOTION_ONE : distance;
-            int side = COVER_SIDE - (int)((COVER_SIDE - NEIGHBOUR_SIDE) * shrink / MOTION_ONE);
-            int x = CENTRE_X + (int)(away * SLIDE_PIXELS / MOTION_ONE);
-            cover_draw_smooth(canvas, entry->art, (Point){x, COVER_Y}, side);
+    for (int offset = screen->centre - NOW_PLAYING_REACH;
+         offset <= screen->centre + NOW_PLAYING_REACH; offset++) {
+        const NowPlayingEntry *entry = entry_at(screen, offset);
+        int away = (int)((int64_t)(offset * MOTION_ONE - shown) * SCREEN_WIDTH / MOTION_ONE);
+        if (entry != NULL && magnitude(away) < SCREEN_WIDTH) {
+            cover_draw(canvas, entry->art, (Point){CENTRE_X + away, COVER_SIDE / 2}, COVER_SIDE);
         }
+    }
+}
+
+static void draw_covers(Canvas *canvas, const NowPlaying *screen, NowPlayingLook look, int32_t lift)
+{
+    if (now_playing_sliding(screen, look.state.single_album)) {
+        draw_slide(canvas, screen);
+    } else {
+        cover_draw(canvas, screen->now.art, (Point){CENTRE_X, COVER_SIDE / 2}, COVER_SIDE);
+    }
+    Color bg = look.palette->bg;
+    int raised = (int)(lift * FADE_LIFT / MOTION_ONE);
+    int solid = FADE_BOTTOM - raised;
+    cover_fade(canvas, (CoverFade){FADE_TOP - raised, solid, DRAW_OPAQUE, bg});
+    canvas_fill_rect(canvas, (Rect){0, solid, SCREEN_WIDTH, SCREEN_HEIGHT - solid}, bg);
+    bool low = look.battery_percent >= 0 && look.battery_percent <= LOW_BATTERY;
+    int strength = low ? DRAW_OPAQUE : (int)(lift * DRAW_OPAQUE / MOTION_ONE);
+    if (strength > 0) {
+        cover_fade(canvas, (CoverFade){STATUS_FADE, 0, strength, bg});
+    }
+    if (strength > DRAW_OPAQUE / 2) {
+        Palette over_cover = *look.palette;
+        over_cover.mute = over_cover.ink;
+        chrome_status(canvas, &over_cover, look.state.context, look.battery_percent);
     }
 }
 
@@ -486,29 +501,29 @@ static int bar_x(uint32_t position, uint32_t duration)
     return BAR_LEFT + (duration > 0 ? (int)((uint64_t)reached * BAR_WIDTH / duration) : 0);
 }
 
-static void draw_progress(Canvas *canvas, const Dial *dial, NowPlayingLook look)
+static void draw_progress(Canvas *canvas, const Dial *dial, NowPlayingLook look, int bar_y)
 {
     const Palette *palette = look.palette;
     int played = bar_x(look.state.position_ms, look.state.duration_ms);
     if (palette->meter != 0) {
-        meter_draw_progress(canvas, (Rect){BAR_LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT}, played,
+        meter_draw_progress(canvas, (Rect){BAR_LEFT, bar_y, BAR_WIDTH, BAR_HEIGHT}, played,
                             palette);
     } else {
-        canvas_fill_rect(canvas, (Rect){BAR_LEFT, BAR_Y, BAR_WIDTH, BAR_HEIGHT}, palette->faint);
-        canvas_fill_rect(canvas, (Rect){BAR_LEFT, BAR_Y, played - BAR_LEFT, BAR_HEIGHT},
+        canvas_fill_rect(canvas, (Rect){BAR_LEFT, bar_y, BAR_WIDTH, BAR_HEIGHT}, palette->faint);
+        canvas_fill_rect(canvas, (Rect){BAR_LEFT, bar_y, played - BAR_LEFT, BAR_HEIGHT},
                          palette->ink);
     }
     if (dial->grab != DIAL_GRAB_POSITION) {
-        canvas_fill_rect(canvas, (Rect){played - 1, BAR_Y - 5, 2, 12}, palette->acc);
+        canvas_fill_rect(canvas, (Rect){played - 1, bar_y - 5, 2, 12}, palette->acc);
         return;
     }
-    canvas_fill_rect(canvas, (Rect){played - 1, BAR_Y - 4, 2, 10}, palette->ink);
+    canvas_fill_rect(canvas, (Rect){played - 1, bar_y - 4, 2, 10}, palette->ink);
     int64_t moved = (int64_t)dial->marker_shown * dial->step_ms / MOTION_ONE;
     int64_t at = (int64_t)dial->marker_start_ms + moved;
     at = at < 0 ? 0 : (at > dial->last_ms ? dial->last_ms : at);
     int marker = bar_x((uint32_t)at, look.state.duration_ms);
-    canvas_fill_rect(canvas, (Rect){marker - 1, BAR_Y - 6, 3, 14}, palette->acc);
-    draw_pointer_down(canvas, (Point){marker, BAR_Y - 8}, 5, palette->acc);
+    canvas_fill_rect(canvas, (Rect){marker - 1, bar_y - 6, 3, 14}, palette->acc);
+    draw_pointer_down(canvas, (Point){marker, bar_y - 8}, 5, palette->acc);
 }
 
 static DrawText details_style(const Font *font, Color color, int glide)
@@ -565,19 +580,21 @@ static void draw_details(Canvas *canvas, const NowPlaying *screen, NowPlayingLoo
 void now_playing_draw(Canvas *canvas, const NowPlaying *screen, NowPlayingLook look)
 {
     canvas_clear(canvas, look.palette->bg);
-    chrome_status(canvas, look.palette, look.state.context, look.battery_percent);
     if (!screen->now.valid) {
+        chrome_status(canvas, look.palette, look.state.context, look.battery_percent);
         DrawText empty = {
             .font = &FONT_NEODIAL_REGULAR_12, .color = look.palette->mute, .align = DRAW_CENTER};
         draw_text(canvas, empty, (Point){CENTRE_X, 160}, "Nothing playing");
         return;
     }
+    int32_t lift = look.state.spectrum ? MOTION_ONE : screen->dial.rise;
     if (look.state.spectrum && !now_playing_sliding(screen, look.state.single_album)) {
+        chrome_status(canvas, look.palette, look.state.context, look.battery_percent);
         meter_draw(canvas, look.meter, look.palette, (MeterPlace){METER_TOP, METER_ROWS});
     } else {
-        draw_covers(canvas, screen, look.state);
+        draw_covers(canvas, screen, look, lift);
     }
-    draw_progress(canvas, &screen->dial, look);
+    draw_progress(canvas, &screen->dial, look, BAR_Y - (int)(lift * BAR_LIFT / MOTION_ONE));
     draw_details(canvas, screen, look);
     if (screen->dial.rise > 0) {
         draw_dial(canvas, screen, look);

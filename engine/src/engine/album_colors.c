@@ -4,6 +4,7 @@
 
 enum {
     BATCH = 64,
+    COLORS_PER_BLOCK = 4,
     MAGIC = 0x4C4F4345
 };
 
@@ -31,10 +32,15 @@ static Color color_of(AlbumColorsBuild build, Covers *covers, uint16_t album)
 {
     uint32_t record;
     if (!covers_find(covers, library_album_key(build.library, album), &record) ||
-        !covers_read(covers, record, COVER_HALF, build.scratch)) {
+        !covers_read(covers, record, COVER_HALF, (uint8_t *)build.scratch)) {
         return ALBUM_COLORS_NONE;
     }
-    return album_colors_main(build.scratch, ALBUM_COLORS_SCRATCH_PIXELS);
+    uint32_t count = 0;
+    for (uint32_t index = 0; index < ALBUM_COLORS_SCRATCH_PIXELS; index += COLORS_PER_BLOCK) {
+        build.scratch[count++] = build.scratch[index];
+        build.scratch[count++] = build.scratch[index + 1];
+    }
+    return album_colors_main(build.scratch, count);
 }
 
 static bool make_room(uint32_t size)

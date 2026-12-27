@@ -4,11 +4,12 @@
 #include <stdint.h>
 
 #include "library/byte_source.h"
+#include "library/covers.h"
 #include "library/library_builder.h"
 #include "library/library_scan.h"
 
 enum {
-    COVER_BUILD_RECORD_BYTES = (112 * 112 + 56 * 56) * 2,
+    COVER_BUILD_RECORD_BYTES = COVER_RECORD_BYTES,
     COVER_BUILD_MAX_COVERS = 0xFFFF
 };
 

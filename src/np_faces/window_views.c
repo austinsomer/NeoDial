@@ -127,7 +127,7 @@ ECHO_NP_FACES_CODE void window_draw_lock(Canvas *canvas, const LockLook *look)
     if (look->spectrum) {
         window_draw_meter(canvas, look->meter, palette, (MeterPlace){METER_TOP, LOCK_ROWS});
     } else {
-        cover_draw_smooth(canvas, look->art, (Point){CENTRE_X, COVER_Y}, COVER_SIDE);
+        cover_draw(canvas, look->art, (Point){CENTRE_X, COVER_Y}, COVER_SIDE);
     }
     DrawText text = {.font = &FONT_NEODIAL_MEDIUM_15,
                      .color = palette->ink,

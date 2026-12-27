@@ -29,7 +29,7 @@ static void without_a_covers_file_every_cover_is_missing(void)
     fake_hal_reset();
     cover_cache_open(&cache, fixture_library_open(&fixture));
     CHECK(!cache.available);
-    Image image;
+    BlockImage image;
     cover_cache_load_half(&cache, 0, RED_ALBUM);
     CHECK_EQUAL(COVER_MISSING, cover_cache_half(&cache, 0, RED_ALBUM, &image));
 }
@@ -48,7 +48,7 @@ static void without_a_covers_file_loading_reads_nothing_from_the_library(void)
 static void an_album_has_a_cover_only_when_the_covers_file_holds_one(void)
 {
     CoverCache *covers = cache_with_covers();
-    Image image;
+    BlockImage image;
     CHECK(cover_cache_has_cover(covers, RED_ALBUM));
     CHECK(cover_cache_has_cover(covers, BLUE_ALBUM));
     CHECK(!cover_cache_has_cover(covers, BARE_ALBUM));
@@ -58,7 +58,7 @@ static void an_album_has_a_cover_only_when_the_covers_file_holds_one(void)
 static void an_unloaded_cover_is_empty(void)
 {
     CoverCache *covers = cache_with_covers();
-    Image image;
+    BlockImage image;
     CHECK(covers->available);
     CHECK_EQUAL(COVER_EMPTY, cover_cache_half(covers, 0, RED_ALBUM, &image));
     CHECK_EQUAL(COVER_EMPTY, cover_cache_full(covers, RED_ALBUM, &image));
@@ -67,29 +67,33 @@ static void an_unloaded_cover_is_empty(void)
 static void a_loaded_half_cover_has_its_pixels(void)
 {
     CoverCache *covers = cache_with_covers();
-    Image image;
+    BlockImage image;
     CHECK(cover_cache_load_half(covers, 3, BLUE_ALBUM));
     CHECK_EQUAL(COVER_LOADED, cover_cache_half(covers, 3, BLUE_ALBUM, &image));
-    CHECK_EQUAL(COVER_HALF_SIZE, image.width);
-    CHECK_EQUAL(BLUE, image.pixels[0]);
+    CHECK_EQUAL(COVER_HALF_SIZE, image.size);
+    Color color = 0;
+    block_image_row(image, 0, 0, 1, &color);
+    CHECK_EQUAL(BLUE, color);
     CHECK(!cover_cache_load_half(covers, 3, BLUE_ALBUM));
 }
 
 static void a_loaded_full_cover_has_its_pixels(void)
 {
     CoverCache *covers = cache_with_covers();
-    Image image;
+    BlockImage image;
     CHECK(cover_cache_load_full(covers, RED_ALBUM));
     CHECK_EQUAL(COVER_LOADED, cover_cache_full(covers, RED_ALBUM, &image));
-    CHECK_EQUAL(COVER_FULL_SIZE, image.height);
-    CHECK_EQUAL(RED, image.pixels[COVER_FULL_PIXELS - 1]);
+    CHECK_EQUAL(COVER_FULL_SIZE, image.size);
+    Color color = 0;
+    block_image_row(image, COVER_FULL_SIZE - 1, COVER_FULL_SIZE - 1, 1, &color);
+    CHECK_EQUAL(RED, color);
     CHECK_EQUAL(COVER_EMPTY, cover_cache_full(covers, BLUE_ALBUM, &image));
 }
 
 static void an_album_without_art_is_missing(void)
 {
     CoverCache *covers = cache_with_covers();
-    Image image;
+    BlockImage image;
     CHECK(cover_cache_load_half(covers, 1, BARE_ALBUM));
     CHECK_EQUAL(COVER_MISSING, cover_cache_half(covers, 1, BARE_ALBUM, &image));
 }
@@ -97,7 +101,7 @@ static void an_album_without_art_is_missing(void)
 static void a_position_reuses_the_slot_of_one_a_window_away(void)
 {
     CoverCache *covers = cache_with_covers();
-    Image image;
+    BlockImage image;
     cover_cache_load_half(covers, 0, RED_ALBUM);
     cover_cache_load_half(covers, COVER_CACHE_SLOTS, BLUE_ALBUM);
     CHECK_EQUAL(COVER_EMPTY, cover_cache_half(covers, 0, RED_ALBUM, &image));
