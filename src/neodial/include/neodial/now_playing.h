@@ -52,6 +52,9 @@ typedef struct NowPlayingLook {
     int battery_percent;
     uint32_t now_ms;
     int glide;
+    int32_t home;
+    int dim;
+    const char *clock;
     NowPlayingState state;
 } NowPlayingLook;
 

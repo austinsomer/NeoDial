@@ -21,7 +21,9 @@ enum {
     GROOVE_SHADE = 160,
     LABEL_TINT = 72,
     HALVINGS_MOST = 2,
-    FADE_ONE = 256
+    FADE_ONE = 256,
+    STATUS_CLEAR = 62,
+    STATUS_SOLID = 6
 };
 
 #define SPREAD_MASK 0x07E0F81Fu
@@ -201,6 +203,34 @@ void cover_fade(Canvas *canvas, CoverFade fade)
                               SMOOTH_BITS);
         }
     }
+}
+
+void cover_dim(Canvas *canvas, Color color, int strength)
+{
+    int most = strength < DRAW_OPAQUE ? strength : DRAW_OPAQUE;
+    uint32_t weight = (uint32_t)most * SMOOTH_ONE / DRAW_OPAQUE;
+    if (weight == 0) {
+        return;
+    }
+    Rect visible = rect_intersection(canvas->clip, canvas->bounds);
+    if (weight == SMOOTH_ONE) {
+        canvas_fill_rect(canvas, visible, color);
+        return;
+    }
+    uint32_t added = spread(color) * weight + SPREAD_HALF;
+    for (int y = visible.y; y < visible.y + visible.height; y++) {
+        Color *row = pixel_at(canvas, visible.x, y);
+        for (int x = 0; x < visible.width; x++) {
+            row[x] = gathered((spread(row[x]) * (SMOOTH_ONE - weight) + added) >> SMOOTH_BITS);
+        }
+    }
+}
+
+void cover_fade_status(Canvas *canvas, Color color, int strength)
+{
+    cover_fade(canvas, (CoverFade){STATUS_CLEAR, STATUS_SOLID, strength, color});
+    Canvas edge = canvas_clipped(canvas, (Rect){0, 0, canvas->bounds.width, STATUS_SOLID});
+    cover_dim(&edge, color, strength);
 }
 
 void cover_progress_draw(Canvas *canvas, Rect area, uint32_t position, uint32_t length,

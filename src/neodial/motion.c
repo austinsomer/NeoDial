@@ -41,16 +41,22 @@ void slide_start(Slide *slide, int direction, uint32_t now_ms, bool reduced)
     *slide = (Slide){.active = !reduced, .direction = direction, .started_ms = now_ms};
 }
 
+void slide_rise(Slide *slide)
+{
+    slide->rising = slide->active;
+}
+
 int slide_offset(Slide *slide, int width, uint32_t now_ms)
 {
+    int64_t lasts = slide->rising ? MOTION_RISE_MS : MOTION_SLIDE_MS;
     uint32_t elapsed = now_ms - slide->started_ms;
-    if (!slide->active || elapsed >= MOTION_SLIDE_MS) {
+    if (!slide->active || elapsed >= lasts) {
         slide->active = false;
         return 0;
     }
-    int64_t left = MOTION_SLIDE_MS - elapsed;
+    int64_t left = lasts - elapsed;
     int64_t cube = left * left * left;
-    int64_t whole = (int64_t)MOTION_SLIDE_MS * MOTION_SLIDE_MS * MOTION_SLIDE_MS;
+    int64_t whole = lasts * lasts * lasts;
     int64_t travelled = width - width * cube / whole;
     return (int)(width - travelled);
 }

@@ -53,6 +53,19 @@ static void a_slide_starts_a_screen_away_and_ends_at_zero(void)
     CHECK(!slide.active);
 }
 
+static void a_rise_lasts_longer_than_a_slide(void)
+{
+    Slide slide;
+    slide_start(&slide, 1, 1000, false);
+    slide_rise(&slide);
+    CHECK_EQUAL(MOTION_ONE, slide_offset(&slide, MOTION_ONE, 1000));
+    CHECK(slide_offset(&slide, MOTION_ONE, 1000 + MOTION_SLIDE_MS) > 0);
+    CHECK_EQUAL(0, slide_offset(&slide, MOTION_ONE, 1000 + MOTION_RISE_MS));
+    slide_start(&slide, 1, 1000, true);
+    slide_rise(&slide);
+    CHECK(!slide.active && !slide.rising);
+}
+
 static void reduced_motion_has_no_slide(void)
 {
     Slide slide;
@@ -65,5 +78,6 @@ int main(void)
     CHECK_RUN(a_16_ms_frame_moves_about_a_fifth_of_the_way, a_long_pause_moves_most_of_the_way,
               reduced_motion_jumps_straight_there, a_glide_goes_as_far_as_two_eases,
               a_position_snaps_when_close, approaching_never_overshoots,
-              a_slide_starts_a_screen_away_and_ends_at_zero, reduced_motion_has_no_slide);
+              a_slide_starts_a_screen_away_and_ends_at_zero, a_rise_lasts_longer_than_a_slide,
+              reduced_motion_has_no_slide);
 }

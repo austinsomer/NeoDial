@@ -82,7 +82,6 @@ enum {
     STACK_DEPTH = 14,
     LIBRARY_FAST_STEPS = 4,
     LIBRARY_LETTER_MS = 700,
-    HOME_PLAYING_SLOT = 8,
     RADIO_SLOT = 10,
     QUEUE_COUNT_MOST = 99,
     VOLUME_FAST_STEPS = 3,
@@ -90,6 +89,7 @@ enum {
     STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
     MOVING_LISTS = 14,
     MARKER_MS = 900,
+    HOME_REST_MS = 5000,
     MARKER_FADE_MS = 300,
     NO_ALBUM = -1,
     HUSH_MS = 1000,
@@ -236,6 +236,8 @@ typedef struct NeoDialApp {
     bool intro;
     uint32_t intro_started_ms;
     Slide slide;
+    bool opened_by_rest;
+    uint32_t rest_since_ms;
     ToastNote toast;
     uint32_t volume_until_ms;
     uint32_t now_ms;
@@ -415,7 +417,6 @@ static void refresh_playing(void)
     playing->playing = status.state == PLAYER_PLAYING;
     playing->position_ms = status.position_ms;
     playing->duration_ms = status.duration_ms;
-    describe_format(status.format, playing->format, sizeof playing->format);
     describe_format(status.format, app.format, sizeof app.format);
     CatalogTrack track;
     if (!status.has_track || !catalog_track(library(), status.track, &track)) {
@@ -513,6 +514,16 @@ static void refresh_view(void)
     refresh_settings();
 }
 
+static void rise_with_playing(void)
+{
+    ScreenKind from = app.leaving;
+    ScreenKind to = top();
+    if (app.home.selected == HOME_PLAYING && ((from == SCREEN_HOME && to == SCREEN_NOW_PLAYING) ||
+                                              (from == SCREEN_NOW_PLAYING && to == SCREEN_HOME))) {
+        slide_rise(&app.slide);
+    }
+}
+
 static void push(ScreenKind screen)
 {
     if (app.depth >= STACK_DEPTH) {
@@ -529,6 +540,8 @@ static void open_now_playing(void)
     now_playing_open(&app.now_playing);
     app.around_track = -1;
     push(SCREEN_NOW_PLAYING);
+    app.opened_by_rest = false;
+    rise_with_playing();
 }
 
 static ScreenKind screen_of(HomeSource source)
@@ -1436,6 +1449,10 @@ static void go_home(void)
     app.summaries_stale = true;
     home_point_at(&app.home, app.opened, app.now_ms);
     slide_start(&app.slide, -1, app.now_ms, app.reduce_motion);
+    rise_with_playing();
+    if (app.slide.rising) {
+        app.home.readout_since_ms = app.now_ms - HOME_FADE_MS;
+    }
 }
 
 static void library_back(void)
@@ -2184,10 +2201,22 @@ static void act_in_the_dark(InputAction action)
     }
 }
 
+static bool lowering_by_itself(void)
+{
+    return app.slide.active && app.slide.rising && app.opened_by_rest &&
+           top() == SCREEN_NOW_PLAYING;
+}
+
 static void turn(InputAction action)
 {
     if (app.slide.active && app.leaving == SCREEN_LOCK) {
         return;
+    }
+    if (lowering_by_itself()) {
+        go_home();
+    }
+    if (app.slide.rising && top() == SCREEN_HOME) {
+        app.slide.active = false;
     }
     switch (top()) {
     case SCREEN_HOME:
@@ -2262,6 +2291,10 @@ static void turn(InputAction action)
 
 static void press_ok(void)
 {
+    if (lowering_by_itself()) {
+        play_if_paused();
+        return;
+    }
     switch (top()) {
     case SCREEN_HOME:
         open_source(app.home.selected);
@@ -2372,6 +2405,7 @@ static void read_input(void)
     InputAction action;
     while (input_next(&app.input, &action)) {
         awake_touch(&app.awake, app.now_ms);
+        app.rest_since_ms = app.now_ms;
         set_dimmed(false);
         app.dirty = true;
         if (!hal_system_load_extras()) {
@@ -2403,12 +2437,14 @@ static NowPlayingLook now_playing_look(void)
                              .duration_ms = status.duration_ms,
                              .context = app.context[0] != '\0' ? app.context : "NOW PLAYING",
                              .format = app.format};
-    return (NowPlayingLook){.palette = app.palette,
-                            .meter = &app.meter,
-                            .battery_percent = app.view.battery_percent,
-                            .now_ms = app.now_ms,
-                            .glide = top() == SCREEN_NOW_PLAYING ? app.glide.shown : 0,
-                            .state = state};
+    return (NowPlayingLook){
+        .palette = app.palette,
+        .meter = &app.meter,
+        .battery_percent = app.view.battery_percent,
+        .now_ms = app.now_ms,
+        .glide = top() == SCREEN_NOW_PLAYING || top() == SCREEN_HOME ? app.glide.shown : 0,
+        .clock = app.view.clock,
+        .state = state};
 }
 
 static void count_label(char *label, size_t capacity, const char *name, uint32_t count,
@@ -2459,6 +2495,7 @@ static const RowList *rows_of(ScreenKind screen)
 
 static void follow_glide(void)
 {
+    static const uint32_t PLAYING_GLIDE = 0xFFu << 24;
     const RowList *rows = rows_of(top());
     uint32_t key = (uint32_t)app.depth << 24 | (uint32_t)top() << 16;
     int travel = 0;
@@ -2466,10 +2503,14 @@ static void follow_glide(void)
         key |= (uint32_t)rows->list.selected & 0xFFFFu;
         travel = row_list_hidden(rows);
     } else if (top() == SCREEN_NOW_PLAYING && app.now_playing.now.valid) {
-        key |= app.now_playing.now.track.index;
+        key = PLAYING_GLIDE | app.now_playing.now.track.index;
         travel = now_playing_hidden(&app.now_playing);
+    } else if (top() == SCREEN_HOME && !home_moving(&app.home)) {
+        travel = home_view_hidden(&app.home, &app.view);
+        key = travel > 0 ? PLAYING_GLIDE | (uint32_t)playback().track : key;
     }
     glide_follow(&app.glide, key, app.reduce_motion ? 0 : travel, app.now_ms);
+    app.view.glide = top() == SCREEN_HOME ? app.glide.shown : 0;
 }
 
 static uint8_t marker_alpha(void)
@@ -2614,6 +2655,16 @@ static void draw_shifted(Canvas *canvas, ScreenKind screen, int dx)
     draw_screen(&shifted, screen);
 }
 
+static void draw_rising(Canvas *canvas, int32_t risen)
+{
+    NowPlayingLook look = now_playing_look();
+    look.home = risen;
+    int seen = app.home.readout == HOME_PLAYING ? home_readout_alpha(&app.home, app.now_ms) : 0;
+    look.dim = (int)(risen * (DRAW_OPAQUE - seen) / MOTION_ONE);
+    now_playing_draw(canvas, &app.now_playing, look);
+    home_view_draw_rising(canvas, &app.home, app.palette, risen);
+}
+
 static void draw_overlays(Canvas *canvas)
 {
     if (app.hold.active) {
@@ -2660,9 +2711,12 @@ static void draw_frame(void *context, Canvas *canvas)
         draw_overlays(canvas);
         return;
     }
-    int offset = slide_offset(&app.slide, SCREEN_WIDTH, app.now_ms);
+    bool rising = app.slide.rising;
+    int offset = slide_offset(&app.slide, rising ? MOTION_ONE : SCREEN_WIDTH, app.now_ms);
     if (offset == 0) {
         draw_screen(canvas, top());
+    } else if (rising) {
+        draw_rising(canvas, top() == SCREEN_HOME ? MOTION_ONE - offset : offset);
     } else {
         int direction = app.slide.direction;
         draw_shifted(canvas, app.leaving, (offset - SCREEN_WIDTH) * direction);
@@ -2989,7 +3043,7 @@ static void prepare_home(void)
     PlayerStatus status = playback();
     CatalogTrack track;
     if (status.has_track && catalog_track(library(), status.track, &track)) {
-        app.view.playing.art = half_art(HOME_PLAYING_SLOT, track.album);
+        app.view.playing.art = full_art(track.album);
     }
 }
 
@@ -3092,6 +3146,25 @@ static void update_screens(uint32_t elapsed_ms)
     DialContext context = dial_context();
     act_on_dial(dial_update(&app.now_playing.dial, &context, fraction));
     tuner_update(&app.tuner, app.now_ms, fraction);
+}
+
+static bool resting_on_playing(void)
+{
+    return app.display_on && top() == SCREEN_HOME && !app.slide.active && !app.intro &&
+           !app.hold.active && has_track() && app.home.selected == HOME_PLAYING &&
+           app.home.readout == HOME_PLAYING && !home_moving(&app.home);
+}
+
+static void follow_rest(void)
+{
+    if (!resting_on_playing()) {
+        app.rest_since_ms = app.now_ms;
+    } else if (app.now_ms - app.rest_since_ms >= HOME_REST_MS) {
+        app.opened = HOME_PLAYING;
+        open_now_playing();
+        app.opened_by_rest = true;
+        app.dirty = true;
+    }
 }
 
 static void follow_awake(void)
@@ -3437,6 +3510,7 @@ void app_step(void)
         app.intro = false;
         app.dirty = true;
     }
+    follow_rest();
     follow_meter();
     if (app.display_on && (app.dirty || animating())) {
         app.dirty = false;

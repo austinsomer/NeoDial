@@ -148,3 +148,14 @@ void meter_draw_progress(Canvas *canvas, Rect area, int played, const Palette *p
                          x < played ? palette->ink : palette->faint);
     }
 }
+
+void meter_draw_bar(Canvas *canvas, Rect area, int played, const Palette *palette)
+{
+    if (palette->meter != 0) {
+        meter_draw_progress(canvas, area, played, palette);
+        return;
+    }
+    canvas_fill_rect(canvas, area, palette->faint);
+    area.width = played - area.x;
+    canvas_fill_rect(canvas, area, palette->ink);
+}

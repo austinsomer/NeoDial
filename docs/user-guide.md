@@ -56,6 +56,8 @@ Home is a dial of sources. Each click of the wheel moves to the next source. The
 
 The sources are Library, Playlists (when the card has some), Playing (while something is loaded), Radio, Books and Podcasts (when the card has some), and Settings.
 
+Leave the pointer on Playing for five seconds and the dial sinks away to show Now Playing. A paused song stays paused. Hold OK to bring the dial back.
+
 The bar along the top of every screen shows the battery, with its percentage beside it, and a play or pause mark while a song is loaded. Home shows the time on the left.
 
 ## Library
@@ -229,7 +231,7 @@ FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedd
 | "Update not installed" | The file isn't a NeoDial image for the Neo. Download it again and copy it again. |
 | Covers are missing after an update | NeoDial 1.2.16 stores larger covers. Run Settings → System → Rescan music once. |
 | The screen stays black, even on a charger | Unplug it and press the reset button (the pinhole between the USB-C port and the headphone jack) with a pin, then hold Power for 2 seconds. If a computer lists it as `2207:262d`, it is in recovery mode; the reset button leaves that too |
+| The screen stays black after an update | Press the reset button (the pinhole between the USB-C port and the headphone jack) with a pin, then hold Power for 2 seconds |
 | "Battery too low to update" | Charge the player to 20% or more, then connect it and eject it again. The update file stays where it is |
 | The player doesn't start | Recovery mode: [Going back to the stock firmware](going-back-to-stock.md), which also covers writing NeoDial directly. |
-| The screen stays black after an update | Press the reset button (the pinhole between the USB-C port and the headphone jack) with a pin, then hold Power for 2 seconds |
 | Something else | Open an issue with a photo of the screen and what you did just before. |

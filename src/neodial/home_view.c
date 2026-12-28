@@ -5,13 +5,23 @@
 #include "neodial/draw.h"
 #include "neodial/fonts.h"
 #include "neodial/home_dial.h"
+#include "neodial/home_playing.h"
+#include "neodial/meter.h"
+#include "neodial/motion.h"
 #include "radio/band.h"
 
 enum {
-    READOUT_BOTTOM = 192,
+    READOUT_BOTTOM = 208,
     LABEL_X = 16,
     ROW_NAME_WIDTH = 174,
     LABEL_BASELINE = 49,
+    CENTRE_X = 120,
+    COVER_SIDE = 240,
+    BAR_LEFT = 14,
+    BAR_WIDTH = 212,
+    BAR_HEIGHT = 3,
+    DIAL_TRAVEL = 114,
+    PLAYING_WIDTH = 222,
     RADIO_BAND_Y = 140,
     RADIO_PIXELS = 8,
     RADIO_REACH = 13
@@ -24,6 +34,7 @@ static const char *const SOURCE_NAMES[HOME_SOURCE_COUNT] = {
 };
 
 typedef struct Readout {
+    const Canvas *screen;
     Canvas *canvas;
     const HomeView *view;
     uint8_t alpha;
@@ -52,36 +63,63 @@ static void label(const Readout *readout, const char *value)
     text(readout, style, (Point){LABEL_X, LABEL_BASELINE}, value);
 }
 
-static void cover(const Readout *readout, CoverArt art, Point centre, int side)
+static void playing_cover(const Readout *readout)
 {
-    if (readout->alpha < 128) {
-        return;
+    Color bg = readout->view->palette->bg;
+    Canvas canvas = canvas_clipped(readout->screen, (Rect){0, 0, COVER_SIDE, HOME_PLAYING_SOLID});
+    cover_draw(&canvas, readout->view->playing.art, (Point){CENTRE_X, COVER_SIDE / 2}, COVER_SIDE);
+    cover_fade(&canvas, (CoverFade){HOME_PLAYING_CLEAR, HOME_PLAYING_SOLID, DRAW_OPAQUE, bg});
+    cover_fade_status(&canvas, bg, DRAW_OPAQUE);
+    cover_dim(&canvas, bg, DRAW_OPAQUE - readout->alpha);
+}
+
+static void playing_bar(const Readout *readout)
+{
+    const HomePlaying *playing = &readout->view->playing;
+    Palette palette = *readout->view->palette;
+    palette.ink = faded(readout, palette.ink);
+    palette.faint = faded(readout, palette.faint);
+    int played = BAR_LEFT;
+    if (playing->duration_ms > 0) {
+        uint32_t position = playing->position_ms < playing->duration_ms ? playing->position_ms
+                                                                        : playing->duration_ms;
+        played += (int)((uint64_t)position * BAR_WIDTH / playing->duration_ms);
     }
-    cover_draw(readout->canvas, art, centre, side);
+    meter_draw_bar(readout->canvas, (Rect){BAR_LEFT, HOME_PLAYING_BAR_Y, BAR_WIDTH, BAR_HEIGHT},
+                   played, &palette);
+    canvas_fill_rect(readout->canvas, (Rect){played - 1, HOME_PLAYING_BAR_Y - 5, 2, 12},
+                     faded(readout, palette.acc));
+}
+
+static DrawText playing_style(const Font *font, Color color, int glide)
+{
+    return (DrawText){.font = font,
+                      .color = color,
+                      .align = DRAW_CENTER,
+                      .max_width = PLAYING_WIDTH,
+                      .glide = glide};
+}
+
+int home_view_hidden(const Home *home, const HomeView *view)
+{
+    if (home->readout != HOME_PLAYING || home->selected != HOME_PLAYING) {
+        return 0;
+    }
+    int title = draw_text_hidden(playing_style(&FONT_NEODIAL_MEDIUM_15, 0, 0), view->playing.title);
+    int detail =
+        draw_text_hidden(playing_style(&FONT_NEODIAL_REGULAR_12, 0, 0), view->playing.detail);
+    return title > detail ? title : detail;
 }
 
 static void playing_readout(const Readout *readout)
 {
-    const HomePlaying *playing = &readout->view->playing;
-    const Palette *palette = readout->view->palette;
-    label(readout, playing->playing ? "NOW PLAYING" : "PAUSED");
-    cover(readout, playing->art, (Point){50, 98}, 60);
-    DrawText title = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .max_width = 124};
-    text(readout, title, (Point){100, 90}, playing->title);
-    DrawText detail = {.font = &FONT_NEODIAL_REGULAR_12, .color = palette->mute, .max_width = 124};
-    text(readout, detail, (Point){100, 107}, playing->detail);
-    char elapsed[12];
-    char length[12];
-    char times[28];
-    chrome_minutes_seconds(elapsed, playing->position_ms);
-    chrome_minutes_seconds(length, playing->duration_ms);
-    StringBuilder builder = string_builder_make(times, sizeof times);
-    string_builder_append(&builder, elapsed);
-    string_builder_append(&builder, " / ");
-    string_builder_append(&builder, length);
-    DrawText small = {.font = &FONT_NEODIAL_REGULAR_11, .color = palette->mute};
-    text(readout, small, (Point){100, 126}, times);
-    text(readout, small, (Point){100, 140}, playing->format);
+    const HomeView *view = readout->view;
+    playing_cover(readout);
+    playing_bar(readout);
+    text(readout, playing_style(&FONT_NEODIAL_MEDIUM_15, view->palette->ink, view->glide),
+         (Point){CENTRE_X, HOME_PLAYING_TITLE_Y}, view->playing.title);
+    text(readout, playing_style(&FONT_NEODIAL_REGULAR_12, view->palette->mute, view->glide),
+         (Point){CENTRE_X, HOME_PLAYING_DETAIL_Y}, view->playing.detail);
 }
 
 static void settings_row(const Readout *readout, int row, const char *key, const char *value)
@@ -289,10 +327,19 @@ void home_view_draw(Canvas *canvas, const Home *home, const HomeView *view, uint
 {
     const Palette *palette = view->palette;
     canvas_clear(canvas, palette->bg);
-    chrome_clock_status(canvas, palette, view->clock, view->battery_percent);
     Rect whole = {0, 0, canvas->bounds.width, READOUT_BOTTOM};
     Canvas sliding = canvas_shifted(canvas, home_readout_shift(home, now_ms), whole);
-    Readout readout = {&sliding, view, home_readout_alpha(home, now_ms)};
+    Readout readout = {canvas, &sliding, view, home_readout_alpha(home, now_ms)};
     draw_readout(&readout, home->readout);
+    chrome_clock_status(canvas, palette, view->clock, view->battery_percent);
     home_dial_draw(canvas, home, palette);
+}
+
+void home_view_draw_rising(Canvas *canvas, const Home *home, const Palette *palette, int32_t risen)
+{
+    int left = (int)((int64_t)(MOTION_ONE - risen) * DIAL_TRAVEL / MOTION_ONE);
+    Canvas lowered = *canvas;
+    lowered.bounds.y -= left;
+    lowered.clip.y -= left;
+    home_dial_draw(&lowered, home, palette);
 }

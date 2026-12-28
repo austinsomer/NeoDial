@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "gfx/canvas.h"
+#include "neodial/catalog.h"
 #include "neodial/cover.h"
 #include "neodial/home.h"
 #include "neodial/library_menu.h"
@@ -17,9 +18,8 @@ enum {
 
 typedef struct HomePlaying {
     bool playing;
-    char title[HOME_TEXT_BYTES];
-    char detail[HOME_TEXT_BYTES];
-    char format[24];
+    char title[CATALOG_TEXT_BYTES];
+    char detail[2 * CATALOG_TEXT_BYTES];
     uint32_t position_ms;
     uint32_t duration_ms;
     CoverArt art;
@@ -59,6 +59,7 @@ typedef struct HomeView {
     const Palette *palette;
     char clock[12];
     int battery_percent;
+    int glide;
     HomePlaying playing;
     LibraryTotals library;
     HomePlaylist playlists[HOME_PLAYLIST_ROWS];
@@ -69,4 +70,6 @@ typedef struct HomeView {
 } HomeView;
 
 const char *home_source_name(HomeSource source);
+int home_view_hidden(const Home *home, const HomeView *view);
+void home_view_draw_rising(Canvas *canvas, const Home *home, const Palette *palette, int32_t risen);
 void home_view_draw(Canvas *canvas, const Home *home, const HomeView *view, uint32_t now_ms);

@@ -183,6 +183,8 @@ Details, timings and the hold pill: `docs/now-playing.md` section 9. There's no 
 
 - Positions ease toward their target with `x += (target − x) · (1 − e^(−16·dt))`, snapping when within 0.002.
 - Push and pop between screens slide sideways over 240 ms with a cubic ease-out (push moves left, pop moves right).
+- **Playing on Home and Now Playing are one picture.** Between them nothing slides sideways: the cover stays in place while Home's dial rises from the bottom edge or sinks below it over 360 ms (`MOTION_RISE_MS`), with the same easing. The cover's lower fade, the progress bar, the title and the artist move with the dial, the status bar comes in from the top edge, and the times fade. In the spectrum view the bars fade out in the first half and the cover fades in during the second. Now Playing opened from a list still slides.
+- **Resting on Playing opens Now Playing.** After 5 s (`HOME_REST_MS`) on Playing without a turn or a press, the dial sinks by itself. It never resumes a paused song. A turn while it sinks goes back to Home and moves the dial; OK does what OK on Playing does.
 - If the measured frame time (section 4) can't hold this, prefer fewer intermediate frames over dropping the slide. Never block input on an animation.
 - Respect a "Reduce motion" setting: no easing, no slides, no cover rotation.
 
@@ -221,7 +223,7 @@ Spines on the Shelf use each album's own colour (the main colour of its cover, c
 - **Pointer**: an orange triangle (12 × 7 px) or a 2.5 px orange needle. Lists use a 7 px orange triangle at the left edge, centred on the selected row band.
 - **Toast**: a pill in `selBg` with `selInk` text, centred near the top, 1.1 s.
 - **Volume overlay**: a pill near the bottom, "VOL" and a bar showing 0–50, 1.2 s after the last change. On Now Playing the volume shows on the arc instead.
-- **Covers**: square everywhere, drawn from the 240 px and 120 px covers stored by the rescan (Now Playing 240 at its own size, `docs/now-playing.md` 2.1; the lock screen 140; Home readouts and the Radio card 46–56, the track list header 44). Round covers looked rough on the Neo's screen and were dropped.
+- **Covers**: square everywhere, drawn from the 240 px and 120 px covers stored by the rescan (Now Playing 240 at its own size, `docs/now-playing.md` 2.1; the lock screen 140; Playing on Home 240, cut off at 160; the Radio card 46–56, the track list header 44). Round covers looked rough on the Neo's screen and were dropped.
 - **Progress bar**: a 2 px line, played part `ink`, the rest `faint`, with a 2 × 8 px `acc` playhead.
 
 ---
@@ -236,9 +238,9 @@ These screens (`src/neodial/block_view.c`) use the spectrum's grid of 24 x 18 bl
 
 - **Starting:** the bars rise in five steps while the settings, library and covers load. Then they dance for half a second and drop from left to right, leaving NEO DIAL standing in blocks, which fades into Home. This takes 1.8 s after loading. Turning the wheel or pressing OK skips it, and Reduce motion leaves it out. The movement is made up; it doesn't follow any sound.
 - **Updating:** a plain progress fill. The share of the 432 blocks that is lit equals the share installed; they light column by column from the left, each from the bottom up, and nothing else moves. The percentage is written below. The screen is drawn at most every 150 ms, so the update stays quick.
+- **After an update:** with the USB cable in, "Restarting. Keep the cable in" shows for 2 s and the watchdog resets the chip (`board_restart`). Only the cable keeps the power on through a reset, so without it, or if the reset doesn't happen within 3 s, the player says it is switching off and does. A mark at 0x0304BFFC, the same address in every build, tells the new version that it started this way, and it then ignores the computer until the cable is plugged in again, so Home shows instead of the USB screen. The installed version does the restarting, so a change here is first seen one update later.
 - **Turning off:** NEO DIAL in blocks.
 - **Connected to a computer (Storage):** a dim grid and "Connecting" until the computer talks to the player. Then a spectrum sweeps across and leaves USB in blocks over low, calm bars. The bars rise while data moves. While the computer writes, the title is "Copying" and the note "Don't unplug", for 2 s after the last write. After one of two drives is ejected, the note asks for the other. The screen goes dark after 30 s without a button press or copying. Between frames the USB code gets at least eight times as long as the frame took while data moves, so copying slows by about a tenth at most (`engine/platform/device/logic/usb_screen.c`). After a read or write error the screen stops moving and shows the error counters.
-- **After an update:** with the USB cable in, "Restarting. Keep the cable in" shows for 2 s and the watchdog resets the chip (`board_restart`). Only the cable keeps the power on through a reset, so without it, or if the reset doesn't happen within 3 s, the player says it is switching off and does. A mark at 0x0304BFFC, the same address in every build, tells the new version that it started this way, and it then ignores the computer until the cable is plugged in again, so Home shows instead of the USB screen. The installed version does the restarting, so a change here is first seen one update later.
 - **Safe to unplug:** once every drive is ejected, and after any update file is checked, the bars drop and a check mark is drawn. It stays until the cable is pulled, a button is pressed or 10 s pass; the limit keeps alarms working on a player left plugged in. It isn't shown after a read or write error.
 
 ### 7.1 Home
@@ -253,7 +255,7 @@ These screens (`src/neodial/block_view.c`) use the spectrum's grid of 24 x 18 bl
 
   | Source | Readout |
   |---|---|
-  | Playing | Square cover, title, artist · album, elapsed / length, format. Label: NOW PLAYING, NOW PLAYING · station name, or PAUSED. |
+  | Playing | The cover across the full width, in the same place as on Now Playing, fading into the theme above a progress bar, the title and artist · album. Long titles glide. No label: the bar along the top shows play or pause. |
   | Radio | RADIO · ON AIR or TUNING, the station name large, the song on air and its artist, a small band with the needle and neighbouring station names. |
   | Shelf | The album where you left the Shelf: its cover in a small jewel case, with its title, artist and year beside it. |
   | Library | LIBRARY, the number of songs, artists, albums and playlists. |
@@ -579,6 +581,8 @@ Each milestone works in the simulator first (`neo-sim`, 240 × 320 upright, the 
 | Home: clicks per source | 1 (prototype: 2) |
 | Home: readout settles after / fades in over | 160 ms / 180 ms (prototype: 220 ms / 180 ms) |
 | Screen slide | 240 ms, cubic ease-out |
+| Home's dial rising or sinking (Playing and Now Playing) | 360 ms, cubic ease-out |
+| Rest on Playing before Now Playing opens | 5 s |
 | Easing | `1 − e^(−16·dt)` per frame |
 | Radio: clicks between stations | 9 |
 | Radio: clarity | `clamp(1 − (d − 0.12) / 2.2, 0, 1)` |
