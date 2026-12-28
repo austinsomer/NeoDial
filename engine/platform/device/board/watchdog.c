@@ -16,11 +16,16 @@
 #define CONTROL_RUNNING 0x15u
 #define RESTART_KEY 0x76u
 
+#define RESTART_MARK 0x52535431u
+
 enum {
-    RESET_PULSE_US = 1000
+    RESET_PULSE_US = 1000,
+    RESTART_TOP = 8,
+    RESTART_WAIT_MS = 3000
 };
 
 static bool running;
+__attribute__((section(".restart_mark"))) static volatile uint32_t restart_mark;
 
 void board_watchdog_start(void)
 {
@@ -48,6 +53,25 @@ void board_watchdog_after_clock_change(void)
         register_write(WDT_TIMEOUT, watchdog_top_for(board_pclk_hz()));
         register_write(WDT_RESTART, RESTART_KEY);
     }
+}
+
+/* Returns only if the watchdog did not reset the player. */
+void board_watchdog_restart(void)
+{
+    restart_mark = RESTART_MARK;
+    running = false;
+    register_write(WDT_TIMEOUT, RESTART_TOP);
+    register_write(WDT_RESTART, RESTART_KEY);
+    board_delay_ms(RESTART_WAIT_MS);
+    restart_mark = 0;
+    board_watchdog_start();
+}
+
+bool board_restart_take_mark(void)
+{
+    bool marked = restart_mark == RESTART_MARK;
+    restart_mark = 0;
+    return marked;
 }
 
 void hal_system_watchdog_test(void)

@@ -49,6 +49,8 @@ void board_panic_show(const char *title, const uint32_t *frame, uint32_t status)
 void board_watchdog_start(void);
 void board_watchdog_kick(void);
 void board_watchdog_after_clock_change(void);
+void board_watchdog_restart(void);
+bool board_restart_take_mark(void);
 uint16_t board_battery_boot_reading(void);
 const char *board_audio_current_path(void);
 const char *board_audio_last_path(void);
@@ -84,6 +86,7 @@ void board_main(void);
 bool board_usb_listening(void);
 void board_power_hold(void);
 void board_power_cut(void);
+void board_restart(void);
 bool board_power_key_down(void);
 void board_panic_poll_power(uint32_t now_ms);
 void board_bluetooth_off(void);

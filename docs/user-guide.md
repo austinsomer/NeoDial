@@ -21,8 +21,8 @@ On the first start, NeoDial scans the card, finds the album covers and builds th
 ## Updating
 
 1. While NeoDial runs, connect the Neo to your computer, pick Storage, and copy the new `DP3_Vnnn.IMG` to the top level of the internal storage.
-2. Eject both drives and unplug. NeoDial installs the update, showing a percentage and a grid that fills to match, then switches off. Don't turn it off before it's done.
-3. Switch it on. If you copied music along with the update, NeoDial finds it and scans it now.
+2. Eject both drives and leave the cable in. NeoDial installs the update, showing a percentage and a grid that fills to match, then restarts by itself. Don't turn it off before it's done.
+3. Unplug once it has started. If you pulled the cable earlier, it switches off instead: switch it on yourself. If you copied music along with the update, NeoDial finds it and scans it now.
 
 NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's installed, NeoDial deletes that file and any older `DP3_V` images, so a leftover can't put an older version back. It never installs a stock Fosi image. If an install fails or the file isn't a NeoDial image, it says so and leaves the file where it is.
 
@@ -231,4 +231,5 @@ FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV. Covers come from art embedd
 | The screen stays black, even on a charger | Unplug it and press the reset button (the pinhole between the USB-C port and the headphone jack) with a pin, then hold Power for 2 seconds. If a computer lists it as `2207:262d`, it is in recovery mode; the reset button leaves that too |
 | "Battery too low to update" | Charge the player to 20% or more, then connect it and eject it again. The update file stays where it is |
 | The player doesn't start | Recovery mode: [Going back to the stock firmware](going-back-to-stock.md), which also covers writing NeoDial directly. |
+| The screen stays black after an update | Press the reset button (the pinhole between the USB-C port and the headphone jack) with a pin, then hold Power for 2 seconds |
 | Something else | Open an issue with a photo of the screen and what you did just before. |

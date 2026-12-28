@@ -33,7 +33,7 @@ enum {
     UNITS_AT = 8,
     SECTORS_PER_MIB = 2048,
     TEST_SLOT_MIB = 30,
-    SWITCH_OFF_NOTICE_MS = 2000
+    LAST_NOTICE_MS = 2000
 };
 
 static const char UPDATE_TEMPLATE[] = "/HIFIEC00.IMG";
@@ -155,20 +155,39 @@ static bool battery_too_low(void)
     return battery.known && !battery_allows_update(battery.millivolts, battery.charging);
 }
 
-static void switch_off_after_install(void)
+static void show_last_notice(const char *title, const char *note)
+{
+    app_show_update(title, note, PERMILLE);
+    uint32_t start = hal_clock_milliseconds();
+    while (hal_clock_milliseconds() - start < LAST_NOTICE_MS) {
+        board_display_service();
+    }
+}
+
+/* A reset lets go of the power pin, so only the cable keeps the player on through it. */
+static void restart_on_cable(const char *title)
+{
+    if (!usb_vbus_present()) {
+        return;
+    }
+    show_last_notice(title, "Restarting. Keep the cable in");
+    if (!usb_vbus_present()) {
+        return;
+    }
+    board_restart();
+}
+
+static void finish_install(void)
 {
     const char *title = i18n_text(STR_UPDATE_INSTALLED);
+    restart_on_cable(title);
     if (usb_vbus_present()) {
         app_show_update(title, "Unplug the cable to finish", PERMILLE);
         while (usb_vbus_present()) {
             board_display_service();
         }
     }
-    app_show_update(title, "Switching off. Turn it on to start the new version", PERMILLE);
-    uint32_t start = hal_clock_milliseconds();
-    while (hal_clock_milliseconds() - start < SWITCH_OFF_NOTICE_MS) {
-        board_display_service();
-    }
+    show_last_notice(title, "Switching off. Turn it on to start the new version");
     hal_power_off();
 }
 #endif
@@ -263,7 +282,7 @@ static void install(const UpdateFile *update, const UpdateStorage *storage, bool
     remember(outcome(installed ? HAL_UPDATE_INSTALLED : HAL_UPDATE_FAILED, (uint8_t)last_percent));
 #ifdef ECHO_BOARD_NEO
     if (installed) {
-        switch_off_after_install();
+        finish_install();
     }
 #endif
     if (installed) {

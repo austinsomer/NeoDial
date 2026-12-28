@@ -194,3 +194,13 @@ void hal_power_off(void)
     board_bluetooth_off();
     release_power_hold();
 }
+
+/* Returns only if the reset did not happen. */
+void board_restart(void)
+{
+    dac_path_stop_if_up();
+    board_backlight_off();
+    board_bluetooth_off();
+    board_watchdog_restart();
+    board_backlight_full();
+}

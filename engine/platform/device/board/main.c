@@ -360,6 +360,9 @@ void board_main(void)
     board_stall_pause(true);
     hal_system_set_clock_mhz(START_CLOCK_MHZ);
     board_watchdog_start();
+    if (board_restart_take_mark()) {
+        usb_state = USB_STATE_HANDLED;
+    }
     uint32_t boot_millivolts = battery_millivolts(board_battery_boot_reading());
     board_input_start();
     board_display_start();

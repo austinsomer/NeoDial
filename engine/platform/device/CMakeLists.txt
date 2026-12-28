@@ -257,6 +257,7 @@ if(ECHO_BOARD STREQUAL "neo")
         fat_sector_cached
         fat_sector_for_update
         fat_update_bytes
+        board_restart
         hal_power_off
     )
 endif()

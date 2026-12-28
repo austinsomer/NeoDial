@@ -53,6 +53,11 @@ SECTIONS
         device_noinit_end = .;
     } > DATA_RAM
 
+    .restart_mark 0x0304BFFC (NOLOAD) :
+    {
+        KEEP(*(.restart_mark))
+    } > DATA_RAM
+
     .high_ram (NOLOAD) :
     {
         *(.high_ram .high_ram.*)
@@ -112,7 +117,8 @@ SECTIONS
 ASSERT(ADDR(.code) == 0x03050000, "the code vector table must be at 0x03050000")
 ASSERT(ADDR(.data) == 0x03004000, "the entry vector must be at 0x03004000")
 ASSERT(SIZEOF(.data) == 8, "only the entry vector may be in .data: make initialised globals const")
-ASSERT(device_noinit_end <= 0x0304C000, ".data, .bss and .noinit must end below 0x0304C000")
+ASSERT(device_noinit_end <= 0x0304BFFC, ".data, .bss and .noinit must end below 0x0304BFFC")
+ASSERT(ADDR(.restart_mark) == 0x0304BFFC, "every build must keep the restart mark at 0x0304BFFC")
 ASSERT(ADDR(.resident) == 0x0309A800, "the resident tables must start at 0x0309A800")
 ASSERT(ADDR(.extras) == 0x03084400, "the extras must start at 0x03084400")
 ASSERT(ADDR(.np_faces) == 0x0308BA00, "the Now Playing faces must start at 0x0308BA00")
