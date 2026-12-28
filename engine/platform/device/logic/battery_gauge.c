@@ -22,6 +22,12 @@ bool battery_boot_cutoff(uint32_t millivolts, bool usb_power)
     return !usb_power && millivolts < BATTERY_BOOT_CUTOFF_MILLIVOLTS;
 }
 
+bool battery_allows_update(uint32_t millivolts, bool charging)
+{
+    uint32_t offset = charging ? CHARGING_OFFSET_MILLIVOLTS : 0;
+    return millivolts >= BATTERY_UPDATE_MILLIVOLTS + offset;
+}
+
 uint8_t battery_percent_for(uint32_t millivolts)
 {
     size_t points = sizeof CURVE_MILLIVOLTS / sizeof CURVE_MILLIVOLTS[0];

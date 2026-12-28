@@ -7,6 +7,9 @@
 #include "board.h"
 #include "core/i18n.h"
 #include "core/string_builder.h"
+#ifdef ECHO_BOARD_NEO
+#include "device/battery_gauge.h"
+#endif
 #include "device/fat.h"
 #include "device/updater.h"
 #include "emmc.h"
@@ -144,6 +147,12 @@ static void remove_installed_images(void)
         update_path[UNITS_AT] = (char)('0' + number % 10);
         (void)fat_delete(&volume, update_path);
     }
+}
+
+static bool battery_too_low(void)
+{
+    HalBattery battery = hal_power_battery();
+    return battery.known && !battery_allows_update(battery.millivolts, battery.charging);
 }
 
 static void switch_off_after_install(void)
@@ -287,6 +296,14 @@ void update_after_usb(UsbShared *state)
     app_show_notice(i18n_text(STR_UPDATE_TITLE), text);
 #endif
     UpdateCheck check = updater_check(&update, &storage);
+#ifdef ECHO_BOARD_NEO
+    if ((check == UPDATE_VALID || check == UPDATE_STOCK) && battery_too_low()) {
+        app_show_notice("Battery too low to update",
+                        "Charge it to 20% or more, then connect and eject again");
+        board_wait_for_key();
+        return;
+    }
+#endif
     if (check == UPDATE_VALID || check == UPDATE_STOCK) {
         install(&update, &storage, check == UPDATE_STOCK);
     } else if (check == UPDATE_ALREADY_INSTALLED) {
