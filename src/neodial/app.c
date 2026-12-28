@@ -4,6 +4,7 @@
 
 #include "app/startup.h"
 #include "core/i18n.h"
+#include "core/low_battery.h"
 #include "core/resident.h"
 #include "core/string_builder.h"
 #include "dsp/click.h"
@@ -92,6 +93,7 @@ enum {
     NO_ALBUM = -1,
     HUSH_MS = 1000,
     OFF_AGAIN_MS = 5000,
+    EMPTY_NOTICE_MS = 2000,
     TOAST_BYTES = 96,
     PAGE_LISTS = 2,
     CLOCK_PAGE = 0,
@@ -246,6 +248,10 @@ typedef struct NeoDialApp {
     uint32_t bt_drawn_ms;
     bool dimmed;
     bool usb_power;
+    LowBattery low_battery;
+    bool battery_empty;
+    bool going_off;
+    uint32_t going_off_since_ms;
     uint32_t info_refreshed_ms;
     bool display_on;
     bool lit;
@@ -275,7 +281,7 @@ static FrameDiff frame_diff;
 
 static void start_up(void);
 static void show_loading(int loaded);
-static void show_farewell(void);
+static void show_farewell(const char *caption);
 static void go_back(void);
 
 ECHO_STARTUP_ENTRY const AppStartup APP_STARTUP = {
@@ -456,6 +462,9 @@ static void refresh_clock_and_battery(void)
     HalBattery battery = hal_power_battery();
     app.usb_power = battery.usb_power;
     app.view.battery_percent = battery.known ? battery.percent : -1;
+    LowBatteryReading reading = {
+        .known = battery.known, .millivolts = battery.millivolts, .usb_power = battery.usb_power};
+    app.battery_empty = low_battery_update(&app.low_battery, reading, hal_clock_milliseconds());
     StringBuilder level =
         string_builder_make(app.view.settings.battery, sizeof app.view.settings.battery);
     if (battery.known) {
@@ -1973,12 +1982,34 @@ static void save_place(void)
 static void power_off(void)
 {
     frame_diff_forget(&frame_diff);
-    show_farewell();
+    show_farewell("Turning off");
     listen_history_close(&app.history, app.now_ms);
     save_place();
     hal_display_set_power(false);
     app.lit = false;
     hal_power_off();
+}
+
+static void say_battery_empty(void)
+{
+    listen_history_close(&app.history, app.now_ms);
+    save_place();
+    sounder_stop(&app.sounder);
+    player_release_output(&app.player);
+    hal_display_set_power(true);
+    frame_diff_forget(&frame_diff);
+    show_farewell("Battery empty");
+    app.going_off = true;
+    app.going_off_since_ms = app.now_ms;
+}
+
+static void wait_to_go_off(void)
+{
+    if (app.now_ms - app.going_off_since_ms >= EMPTY_NOTICE_MS) {
+        hal_display_set_power(false);
+        app.lit = false;
+        hal_power_off();
+    }
 }
 
 static void play_or_pause(void)
@@ -3346,6 +3377,10 @@ void app_step(void)
     app.now_ms = hal_clock_milliseconds();
     uint32_t elapsed = app.now_ms - app.last_frame_ms;
     app.last_frame_ms = app.now_ms;
+    if (app.going_off) {
+        wait_to_go_off();
+        return;
+    }
     player_update(&app.player, app.now_ms);
     if (!hal_system_load_extras()) {
         read_input();
@@ -3381,6 +3416,10 @@ void app_step(void)
         }
         refresh_view();
         app.dirty = true;
+    }
+    if (app.battery_empty) {
+        say_battery_empty();
+        return;
     }
     if (app.music_check_wanted && !app.intro) {
         check_music();
@@ -3448,13 +3487,13 @@ static void show_loading(int loaded)
 
 static void draw_farewell(void *context, Canvas *canvas)
 {
-    (void)context;
-    block_name_draw(canvas, app.palette, "Turning off");
+    const char *const *caption = context;
+    block_name_draw(canvas, app.palette, *caption);
 }
 
-static void show_farewell(void)
+static void show_farewell(const char *caption)
 {
-    render_with((FrameDrawer){.draw = draw_farewell, .context = NULL});
+    render_with((FrameDrawer){.draw = draw_farewell, .context = &caption});
 }
 
 static void draw_update(void *context, Canvas *canvas)
