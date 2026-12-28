@@ -45,6 +45,7 @@ typedef struct HalDirEntry {
 } HalDirEntry;
 
 bool hal_storage_card_ready(void);
+void hal_storage_retry_card(void);
 bool hal_dir_open(HalDir *dir, const char *path);
 bool hal_dir_next(HalDir *dir, HalDirEntry *entry);
 void hal_dir_close(HalDir *dir);

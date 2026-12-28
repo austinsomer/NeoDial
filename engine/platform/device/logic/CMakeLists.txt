@@ -127,6 +127,7 @@ set(ECHO_DEVICE_LOGIC_SOURCES
     usb_fallback.c
     usb_screen.c
     vbus_debounce.c
+    card_watch.c
     wav_source.c
 )
 add_library(echo_device_logic STATIC ${ECHO_DEVICE_LOGIC_SOURCES})

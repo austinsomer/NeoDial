@@ -55,6 +55,10 @@ bool hal_storage_card_ready(void)
     return storage.card_directory != NULL;
 }
 
+void hal_storage_retry_card(void)
+{
+}
+
 bool sim_storage_host_path(const char *path, char *buffer, size_t capacity)
 {
     size_t prefix_length = sizeof SYSTEM_PREFIX - 1;

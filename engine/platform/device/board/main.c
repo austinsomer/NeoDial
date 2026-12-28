@@ -8,11 +8,13 @@
 #include "hal/display.h"
 #endif
 #include "device/battery_gauge.h"
+#include "device/card_watch.h"
 #include "device/sleep_meter.h"
 #include "hal/clock.h"
 #include "hal/power.h"
 #include "hal/system.h"
 #include "overlay.h"
+#include "sd.h"
 #include "storage_reset.h"
 #include "usb.h"
 #include "usb_report.h"
@@ -49,6 +51,7 @@ static bool dac_session;
 static SleepMeter sleep_meter;
 static uint8_t dark_sleep_percent;
 static bool resume_storage;
+static CardWatch card_watch;
 
 void hal_system_set_usb_mode(HalUsbMode mode)
 {
@@ -249,6 +252,23 @@ static void check_usb(void)
     }
 }
 
+static void check_card(void)
+{
+    if (!card_watch_step(&card_watch, sd_present(), hal_clock_milliseconds())) {
+        return;
+    }
+    board_stall_pause(true);
+    app_release_audio();
+    board_audio_shut_down();
+    BlockDevice device;
+    (void)sd_prepare(&device);
+    storage_reset();
+    app_start();
+    app_request_rescan_if_music_changed();
+    app_wake();
+    board_stall_pause(false);
+}
+
 static void switch_off_when_empty(uint32_t boot_millivolts)
 {
     if (!battery_boot_cutoff(boot_millivolts, usb_vbus_present())) {
@@ -366,6 +386,7 @@ void board_main(void)
         }
         board_display_service();
         check_usb();
+        check_card();
         sleep_while_idle(pass_started_ms);
     }
 }

@@ -28,6 +28,7 @@
 #include "hal/input.h"
 #include "hal/language.h"
 #include "hal/power.h"
+#include "hal/storage.h"
 #include "hal/system.h"
 #include "hal/time.h"
 #include "neodial/alarm.h"
@@ -3253,6 +3254,7 @@ static void rescan_library(void)
     player_release_output(&app.player);
     cover_cache_close(&app.covers);
     library_store_close(&app.library);
+    hal_storage_retry_card();
     app.scanned_tracks = 0;
     window_follow(NULL);
     RescanOutcome outcome =

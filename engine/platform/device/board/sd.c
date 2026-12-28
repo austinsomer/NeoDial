@@ -207,6 +207,11 @@ bool sd_prepare(BlockDevice *device)
     return sd_start(device);
 }
 
+bool sd_present(void)
+{
+    return host_card_present(NULL);
+}
+
 SdHealth sd_health(void)
 {
     return health;

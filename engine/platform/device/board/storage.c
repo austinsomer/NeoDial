@@ -238,6 +238,13 @@ bool hal_storage_card_ready(void)
     return mounted(CARD_VOLUME) != NULL;
 }
 
+void hal_storage_retry_card(void)
+{
+    if (mount_state[CARD_VOLUME] == MOUNT_FAILED) {
+        mount_state[CARD_VOLUME] = MOUNT_NOT_TRIED;
+    }
+}
+
 bool hal_dir_open(HalDir *dir, const char *path)
 {
     dir->handle = -1;

@@ -808,6 +808,10 @@ void hal_system_set_usb_prompt(bool ask)
     fake.usb_prompt = ask;
 }
 
+void hal_storage_retry_card(void)
+{
+}
+
 bool hal_storage_card_ready(void)
 {
     return !fake.card_missing;
