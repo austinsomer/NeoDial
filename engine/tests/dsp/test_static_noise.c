@@ -4,7 +4,7 @@
 
 enum {
     RATE = 44100,
-    SETTLE = 4096,
+    SETTLE = 16384,
     SPAN = 8192
 };
 

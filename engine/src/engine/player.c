@@ -314,7 +314,7 @@ bool player_play_from(Player *player, PlayerListStart start)
     player->from_up_next = false;
     PlayQueuePlan plan = plan_for(player, start, item.index);
     if (!play_queue_build(&player->queue, player->library, plan) ||
-        !start_playable(player, 0, 1, player->repeat == REPEAT_ALL)) {
+        !start_playable(player, start.start_ms, 1, player->repeat == REPEAT_ALL)) {
         return false;
     }
     save_later(player);

@@ -17,7 +17,7 @@
 #include "device/wav_source.h"
 #include "dmac.h"
 #include "dsp/click.h"
-#include "dsp/static_noise.h"
+#include "dsp/static_mix.h"
 #include "hal/audio.h"
 #include "hal/clock.h"
 #include "hal/storage.h"
@@ -36,7 +36,10 @@ enum {
     PAUSE_REST_MS = 30000,
     AUDIO_CLOCK_MHZ = 200,
     CLICK_LEAD_MS = 3,
-    STATIC_LEAD_MS = 60,
+    STATIC_LEAD_MS = 90,
+    STATIC_FADE_MS = 200,
+    STATIC_JOIN_MS = 40,
+    STATIC_JOIN_RAMP_MS = 250,
     STATIC_RATE = 44100,
     MEASURE_SHIFT = 16,
     LISTEN_SPARE_DIVISOR = 4,
@@ -145,6 +148,11 @@ static char queued_path[AUDIO_ENGINE_PATH_CAPACITY];
 static uint32_t rest_position_ms;
 static uint32_t paused_since_ms;
 static uint32_t lead_frames;
+static StaticMix static_mix;
+static bool static_alone;
+static bool static_fading;
+static uint32_t static_until;
+static uint32_t static_rate;
 
 static bool read_file(void *context, uint32_t offset, void *buffer, uint32_t length)
 {
@@ -160,6 +168,16 @@ static bool read_file(void *context, uint32_t offset, void *buffer, uint32_t len
 static uint32_t larger(uint32_t a, uint32_t b)
 {
     return a > b ? a : b;
+}
+
+static uint32_t smaller(uint32_t a, uint32_t b)
+{
+    return a < b ? a : b;
+}
+
+static StaticRing static_ring(void)
+{
+    return (StaticRing){music_ring, RING_FRAMES, OUTPUT_SHIFT};
 }
 
 static void pump(uint32_t consumed_frames)
@@ -467,9 +485,14 @@ static void serve_fade(void)
     }
 }
 
+static uint32_t frames_at(uint32_t milliseconds, uint32_t rate)
+{
+    return rate * milliseconds / MILLISECONDS_PER_SECOND;
+}
+
 static uint32_t frames_in(uint32_t milliseconds)
 {
-    return audio_engine_rate(&engine) * milliseconds / MILLISECONDS_PER_SECOND;
+    return frames_at(milliseconds, audio_engine_rate(&engine));
 }
 
 static bool in_lead(void)
@@ -530,6 +553,7 @@ static bool start_transfer(uint32_t words, bool audible)
     consumed = 0;
     last_position = 0;
     lead_frames = 0;
+    static_until = 0;
     uint32_t blocks = words / BLOCK_WORDS;
     if (!dma_ring_items(items, blocks, ring_address(), BLOCK_WORDS, (uint32_t)(uintptr_t)items) ||
         !dmac_start_loop(&items[0])) {
@@ -658,11 +682,101 @@ static void follow_queue(void)
     deferred = restart;
 }
 
+static void fill_static_ahead(bool over);
+static bool loop_static(uint32_t rate);
+static void finish_static(void);
+
+static void buffer_until(uint32_t frames)
+{
+    uint32_t started_ms = hal_clock_milliseconds();
+    while (audio_engine_buffered(&engine, consumed) < frames &&
+           hal_clock_milliseconds() - started_ms < PREFILL_TIMEOUT_MS) {
+        update_consumed();
+        pump(consumed);
+    }
+}
+
+static bool play_out_of_static(const char *path, uint32_t start_ms, uint32_t token)
+{
+    update_consumed();
+    static_mix_alone(&static_mix, static_ring(), consumed + frames_at(LEAD_GUARD_MS, path_rate),
+                     RING_FRAMES - 2 * frames_at(LEAD_GUARD_MS, path_rate));
+    if (!audio_engine_play(&engine, path, start_ms, token)) {
+        return false;
+    }
+    uint32_t rate = audio_engine_rate(&engine);
+    if (rate != path_rate) {
+        stop_transfer();
+        if (!ensure_path(rate) || !loop_static(rate)) {
+            static_alone = false;
+            tone_active = false;
+            audio_engine_stop(&engine);
+            return false;
+        }
+    }
+    audio_engine_hold(&engine);
+    uint32_t started_ms = hal_clock_milliseconds();
+    while (!audio_engine_ready(&engine) &&
+           hal_clock_milliseconds() - started_ms < PREFILL_TIMEOUT_MS) {
+        update_consumed();
+        pump(consumed);
+    }
+    stats = (HalAudioStats){0};
+    output_started_us = hal_clock_microseconds();
+    stopped_waiting = false;
+    update_consumed();
+    static_until = consumed + smaller(frames_in(STATIC_JOIN_MS), RING_FRAMES / 4);
+    audio_engine_join(&engine, consumed, static_until, frames_in(STATIC_JOIN_RAMP_MS));
+    static_alone = false;
+    tone_active = false;
+    buffer_until(RING_FRAMES * 3 / 4);
+    uint32_t end = consumed + audio_engine_buffered(&engine, consumed);
+    if ((int32_t)(end - static_until) > 0) {
+        static_mix_over(&static_mix, static_ring(), static_until, end - static_until);
+        static_until = end;
+    }
+    static_fading = true;
+    return true;
+}
+
+static bool fade_into_static(void)
+{
+    if (!transferring || tone_active || static_mix.noise.target == 0 || static_rate != path_rate) {
+        return false;
+    }
+    fill_static_ahead(true);
+    audio_engine_observe(&engine, consumed);
+    rest_position_ms = audio_engine_status(&engine).position_ms;
+    uint32_t end = consumed + audio_engine_buffered(&engine, consumed);
+    uint32_t left = (int32_t)(end - static_until) > 0 ? end - static_until : 0;
+    uint32_t fade = smaller(left, frames_in(STATIC_FADE_MS));
+    static_mix_set(&static_mix, static_mix.noise.target, 0);
+    static_mix_over(&static_mix, static_ring(), static_until, fade);
+    static_until += fade;
+    uint32_t ahead = static_until - consumed + frames_in(LEAD_GUARD_MS);
+    if (ahead < RING_FRAMES) {
+        static_mix_alone(&static_mix, static_ring(), static_until, RING_FRAMES - ahead);
+    }
+    audio_engine_pause(&engine);
+    audio_engine_close_source(&engine);
+    board_core1_stop();
+    using_core1 = false;
+    resting = true;
+    static_fading = false;
+    static_alone = true;
+    tone_active = true;
+    return true;
+}
+
 bool hal_audio_play(const char *path, uint32_t start_ms, uint32_t token)
 {
     ensure_engine();
     resting = false;
     deferred = false;
+    if (static_alone && tone_active && transferring &&
+        clock_for(light_track(path)) == hal_system_clock_mhz()) {
+        return play_out_of_static(path, start_ms, token);
+    }
     stop_tone();
     stop_transfer();
     choose_clock(path);
@@ -718,7 +832,7 @@ static void start_deferred(void)
 void hal_audio_pause(void)
 {
     ensure_engine();
-    if (engine.state != AUDIO_ENGINE_PLAYING) {
+    if (engine.state != AUDIO_ENGINE_PLAYING || fade_into_static()) {
         return;
     }
     if (transferring) {
@@ -958,7 +1072,9 @@ HalAudioStatus hal_audio_status(void)
 {
     ensure_engine();
     update_consumed();
-    audio_engine_observe(&engine, consumed);
+    if (!tone_active) {
+        audio_engine_observe(&engine, consumed);
+    }
     start_deferred();
     AudioEngineStatus status = audio_engine_status(&engine);
     return (HalAudioStatus){.state = state_of(status.state),
@@ -1044,6 +1160,7 @@ void hal_audio_service(void)
     }
     update_consumed();
     pump(consumed);
+    finish_static();
     start_deferred();
     change_rate();
     shut_down_when_idle();
@@ -1250,44 +1367,47 @@ void hal_audio_click(uint32_t level)
     }
 }
 
-static StaticNoise static_noise;
-static bool static_alone;
-static uint32_t static_cursor;
-static uint32_t static_rate;
-
 static void begin_static(uint32_t rate)
 {
-    static_noise_start(&static_noise, rate, hal_clock_microseconds());
+    static_mix_start(&static_mix, rate, hal_clock_microseconds());
     static_rate = rate;
 }
 
-static void write_static(uint32_t frame, uint32_t count, bool mix)
+static void fill_static_ahead(bool over)
 {
-    uint32_t frames = RING_FRAMES;
-    for (uint32_t index = 0; index < count; index++) {
-        int32_t noise = static_noise_next(&static_noise);
-        uint32_t *words = &music_ring[WORDS_PER_FRAME * frame];
-        for (int channel = 0; channel < WORDS_PER_FRAME; channel++) {
-            int32_t sample = mix ? (int32_t)words[channel] >> OUTPUT_SHIFT : 0;
-            words[channel] = (uint32_t)click_add(sample, noise) << OUTPUT_SHIFT;
-        }
-        frame = frame + 1 == frames ? 0 : frame + 1;
+    update_consumed();
+    uint32_t lead = smaller(path_rate * STATIC_LEAD_MS / MILLISECONDS_PER_SECOND, RING_FRAMES / 2);
+    if (static_until - consumed > RING_FRAMES) {
+        static_until = consumed;
     }
+    uint32_t end = consumed + lead;
+    if (over) {
+        end = consumed + smaller(lead, audio_engine_buffered(&engine, consumed));
+    }
+    if ((int32_t)(end - static_until) <= 0) {
+        return;
+    }
+    if (over) {
+        static_mix_over(&static_mix, static_ring(), static_until, end - static_until);
+    } else {
+        static_mix_alone(&static_mix, static_ring(), static_until, end - static_until);
+    }
+    static_until = end;
 }
 
-static void fill_static_ahead(bool mix)
+static bool loop_static(uint32_t rate)
 {
-    uint32_t frames = RING_FRAMES;
-    uint32_t position =
-        dma_loop_position(dmac_source(), ring_address(), ring_words) / WORDS_PER_FRAME;
-    uint32_t lead = path_rate * STATIC_LEAD_MS / MILLISECONDS_PER_SECOND;
-    uint32_t ahead = (static_cursor + frames - position) % frames;
-    if (ahead > lead) {
-        static_cursor = position;
-        ahead = 0;
-    }
-    write_static(static_cursor, lead - ahead, mix);
-    static_cursor = (position + lead) % frames;
+    uint32_t noise = static_mix.noise.target;
+    uint32_t music = static_mix.music_target;
+    begin_static(rate);
+    static_mix_set(&static_mix, noise, music);
+    static_mix.noise.level = noise;
+    static_mix.music = music;
+    static_mix_alone(&static_mix, static_ring(), 0, RING_FRAMES);
+    tone_active = true;
+    static_alone = start_transfer(RING_WORDS, true);
+    tone_active = static_alone;
+    return static_alone;
 }
 
 static bool start_static_alone(void)
@@ -1302,50 +1422,46 @@ static bool start_static_alone(void)
     using_core1 = false;
     ensure_audio_clock();
     uint32_t rate = path_up ? path_rate : STATIC_RATE;
-    if (!ensure_path(rate)) {
-        return false;
-    }
-    uint32_t target = static_noise.target;
-    begin_static(rate);
-    static_noise.target = target;
-    static_noise.level = target;
-    write_static(0, RING_FRAMES, false);
-    static_cursor = 0;
-    tone_active = true;
-    static_alone = start_transfer(RING_WORDS, true);
-    tone_active = static_alone;
-    return static_alone;
+    return ensure_path(rate) && loop_static(rate);
 }
 
-void hal_audio_static(uint32_t level)
+static void finish_static(void)
+{
+    if (static_fading) {
+        fill_static_ahead(true);
+        static_fading = !static_mix_silent(&static_mix);
+    }
+}
+
+void hal_audio_static(uint32_t level, uint32_t music)
 {
     ensure_engine();
     static_alone = static_alone && tone_active;
+    bool playing = engine.state == AUDIO_ENGINE_PLAYING && transferring && !tone_active;
+    if (playing && static_rate != path_rate) {
+        begin_static(path_rate);
+    }
+    static_mix_set(&static_mix, level, music);
+    static_fading = playing;
+    if (playing) {
+        fill_static_ahead(true);
+        return;
+    }
     if (level == 0) {
         if (static_alone) {
             static_alone = false;
             stop_tone();
         }
-        static_noise_set_level(&static_noise, 0);
-        return;
-    }
-    bool playing = engine.state == AUDIO_ENGINE_PLAYING && transferring && !tone_active;
-    if (playing) {
-        if (static_rate != path_rate) {
-            begin_static(path_rate);
-        }
-        static_noise_set_level(&static_noise, level);
-        fill_static_ahead(true);
+        static_mix.noise.level = 0;
+        static_mix.music = static_mix.music_target;
         return;
     }
     if (!static_alone && (tone_active || engine.state == AUDIO_ENGINE_PLAYING)) {
         return;
     }
-    static_noise_set_level(&static_noise, level);
-    if (!static_alone && !start_static_alone()) {
-        return;
+    if (static_alone || start_static_alone()) {
+        fill_static_ahead(false);
     }
-    fill_static_ahead(false);
 }
 
 static uint32_t measure_position;

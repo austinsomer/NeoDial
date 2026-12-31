@@ -425,7 +425,7 @@ The schedule must give, for any wall-clock time, which track is playing and how 
 
 - While the needle isn't locked on a station, the output is band-passed white noise (centre about 2.4 kHz, Q about 0.6) at the static gain from 7.2.
 - **Don't start a decoder for every station the needle passes.** Start tuning in only when the needle has rested on a station for 250 ms. Until audio is ready, keep playing static. This hides the schedule lookup, the file open and the seek.
-- Nice to have: while partly tuned, mix the station's audio under the static by clarity. It needs mixing on core 0 and may cost too much at high sample rates; skip it if so, and fall back to static only until locked.
+- While partly tuned, the station's audio is turned down under the static by clarity. Leaving a station fades it into the static, and the next one starts at its place in the schedule and fades in over the static, with the output running throughout (`play_out_of_static` and `fade_into_static` in the engine's `board/audio.c`). Over Bluetooth the stream stays open while the static plays (`keep_open` in `bluetooth_link`), so a station change doesn't reopen it. Only a station at another sample rate still needs a short stop, to set the DAC's clock.
 - The noise is generated on core 0 into the same output path as decoded audio, so it also goes to Bluetooth.
 - _Measure_: CPU cost of generating and mixing noise at 44.1, 96 and 192 kHz.
 

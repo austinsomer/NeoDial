@@ -100,12 +100,12 @@ bool station_player_tune(StationPlayer *radio, Player *player, const Stations *s
         return false;
     }
     up_next_clear(&player->up_next);
-    PlayerListStart start = {.source = query, .position = position, .in_order = true};
+    PlayerListStart start = {
+        .source = query, .position = position, .start_ms = place.offset_ms, .in_order = true};
     if (!player_play_from(player, start)) {
         radio->active = false;
         return false;
     }
-    player_seek(player, place.offset_ms);
     radio->active = true;
     radio->live = true;
     radio->playing = place.song.track;

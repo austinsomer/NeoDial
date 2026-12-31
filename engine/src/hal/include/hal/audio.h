@@ -152,7 +152,7 @@ void hal_audio_set_replay_gain(int8_t track_half_db, int8_t album_half_db, bool 
 void hal_audio_set_equalizer(const EqualizerCurve *curve);
 void hal_audio_allow_slow_clock(bool allowed);
 void hal_audio_click(uint32_t level);
-void hal_audio_static(uint32_t level);
+void hal_audio_static(uint32_t level, uint32_t music);
 HalAudioMeasure hal_audio_measure(void);
 bool hal_audio_listen(int16_t *mono, uint32_t count, uint32_t rate);
 HalAudioStatus hal_audio_status(void);

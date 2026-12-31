@@ -471,6 +471,47 @@ static void the_buds_pause_and_resume_playback(void)
     CHECK(fake_hal_bluetooth()->streaming);
 }
 
+static void quick_presses_on_the_buds_all_count(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    uint32_t now_ms = START_MS + 100 + BLUETOOTH_LINK_ECHO_MS;
+    fake_hal_bluetooth()->remote.pauses++;
+    step(now_ms);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    fake_hal_bluetooth()->remote.plays++;
+    step(now_ms + BLUETOOTH_LINK_PRESS_MS);
+    CHECK_EQUAL(PLAYER_PLAYING, player.state);
+    fake_hal_bluetooth()->remote.pauses++;
+    step(now_ms + 2 * BLUETOOTH_LINK_PRESS_MS);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    CHECK(!fake_hal_bluetooth()->streaming);
+}
+
+static void a_kept_stream_stays_open_through_a_pause(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    link.keep_open = true;
+    step(START_MS + 50);
+    CHECK(!fake_hal_bluetooth()->streaming);
+    play();
+    step(START_MS + 100);
+    CHECK(fake_hal_bluetooth()->streaming);
+    player_toggle_pause(&player);
+    step(START_MS + 200);
+    CHECK(fake_hal_bluetooth()->streaming);
+    link.keep_open = false;
+    step(START_MS + 300);
+    CHECK(!fake_hal_bluetooth()->streaming);
+}
+
 static void a_pause_report_right_after_play_is_ignored(void)
 {
     fresh();
@@ -907,6 +948,8 @@ int main(void)
         TEST_CASE(the_buds_wait_for_the_next_play_after_headphones),
         TEST_CASE(the_buds_pause_and_resume_playback),
         TEST_CASE(reports_right_after_the_stream_starts_are_ignored),
+        TEST_CASE(quick_presses_on_the_buds_all_count),
+        TEST_CASE(a_kept_stream_stays_open_through_a_pause),
         TEST_CASE(a_pause_report_right_after_play_is_ignored),
         TEST_CASE(a_pause_from_the_buds_says_so),
         TEST_CASE(a_play_report_does_not_resume_what_the_player_paused),

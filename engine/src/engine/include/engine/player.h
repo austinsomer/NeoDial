@@ -40,6 +40,7 @@ typedef struct PlayerResume {
 typedef struct PlayerListStart {
     BrowseQuery source;
     uint32_t position;
+    uint32_t start_ms;
     uint32_t seed;
     bool in_order;
     bool shuffled;

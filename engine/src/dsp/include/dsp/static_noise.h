@@ -5,7 +5,7 @@
 enum {
     STATIC_NOISE_LOW_HZ = 1200,
     STATIC_NOISE_HIGH_HZ = 4800,
-    STATIC_NOISE_RAMP_SHIFT = 9
+    STATIC_NOISE_RAMP_SHIFT = 11
 };
 
 typedef struct StaticNoise {

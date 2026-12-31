@@ -683,12 +683,36 @@ static void radio_ok(void)
     }
 }
 
+static void follow_static(void)
+{
+    uint32_t level = 0;
+    uint32_t music = CLICK_LEVEL_ONE;
+    if (app.display_on && top() == SCREEN_RADIO && app.band_count > 0) {
+        uint32_t clarity = tuner_clarity(&app.tuner);
+        uint32_t gain = band_static_gain(clarity);
+        music = band_station_gain(clarity) * CLICK_LEVEL_ONE / BAND_STATION_MOST;
+        bool waiting = !app.radio.active || app.tuner.locked != band_target();
+        if (gain == 0 && waiting) {
+            gain = STATIC_WHILE_TUNING;
+        }
+        level = gain * CLICK_LEVEL_ONE / BAND_ONE;
+    }
+    if (level == 0) {
+        music = CLICK_LEVEL_ONE;
+    }
+    if (level != 0 || app.static_level != 0) {
+        hal_audio_static(level, music);
+    }
+    app.static_level = level;
+}
+
 static void follow_radio(void)
 {
     if (app.display_on && top() == SCREEN_RADIO) {
         if (app.tuner.locked != TUNER_NO_STATION &&
             tuner_target_clarity(&app.tuner) < TUNER_STATIC) {
             app.tuner.locked = TUNER_NO_STATION;
+            follow_static();
             if (app.radio.active && playback().state == PLAYER_PLAYING) {
                 player_toggle_pause(&app.player);
             }
@@ -700,23 +724,6 @@ static void follow_radio(void)
         }
     }
     station_player_follow(&app.radio, &app.player, &app.stations);
-}
-
-static void follow_static(void)
-{
-    uint32_t level = 0;
-    if (app.display_on && top() == SCREEN_RADIO && app.band_count > 0) {
-        uint32_t gain = band_static_gain(tuner_clarity(&app.tuner));
-        bool waiting = !app.radio.active || app.tuner.locked != band_target();
-        if (gain == 0 && waiting) {
-            gain = STATIC_WHILE_TUNING;
-        }
-        level = gain * CLICK_LEVEL_ONE / BAND_ONE;
-    }
-    if (level != 0 || app.static_level != 0) {
-        hal_audio_static(level);
-    }
-    app.static_level = level;
 }
 
 static void pop_screen(void)
@@ -838,6 +845,7 @@ static void step_bluetooth(void)
     app.bluetooth.toast_text[0] = '\0';
     app.bluetooth.sounding = sounding();
     app.bluetooth.sound_stopped = false;
+    app.bluetooth.keep_open = app.static_level != 0;
     bluetooth_link_step(&app.bluetooth, &app.player, app.now_ms);
     bt_log_step(&app.player, app.now_ms);
     if (app.player.volume != volume) {

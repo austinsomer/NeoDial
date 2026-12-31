@@ -149,6 +149,7 @@ static void reset_positions(AudioEngine *engine)
     engine->ended = false;
     engine->end_at = 0;
     engine->rate_pending = false;
+    engine->held_back = false;
     engine->lead_frames = 0;
     engine->ramp_frames = 0;
     engine->ramp_done = 0;
@@ -228,6 +229,31 @@ void audio_engine_lead_in(AudioEngine *engine, uint32_t silence_frames, uint32_t
     uint32_t repeat = engine->repeat > 0 ? engine->repeat : 1;
     engine->ramp_frames = ramp_frames / repeat;
     engine->ramp_done = 0;
+}
+
+void audio_engine_hold(AudioEngine *engine)
+{
+    engine->held_back = true;
+}
+
+bool audio_engine_ready(const AudioEngine *engine)
+{
+    return engine->pending_frames > 0 || !engine->decoding || engine->rate_pending;
+}
+
+void audio_engine_join(AudioEngine *engine, uint32_t consumed, uint32_t start, uint32_t ramp_frames)
+{
+    uint32_t shift = start - engine->produced;
+    for (int index = 0; index < engine->segment_count; index++) {
+        engine->segments[index].start += shift;
+    }
+    engine->end_at += shift;
+    engine->rate_end += shift;
+    engine->produced = start;
+    engine->consumed = consumed;
+    engine->ramp_frames = ramp_frames / (engine->repeat > 0 ? engine->repeat : 1);
+    engine->ramp_done = 0;
+    engine->held_back = false;
 }
 
 void audio_engine_close_source(AudioEngine *engine)
@@ -535,6 +561,12 @@ static void write_silence(AudioEngine *engine, uint32_t *frames)
 
 void audio_engine_pump(AudioEngine *engine, uint32_t consumed)
 {
+    if (engine->held_back) {
+        if (!audio_engine_ready(engine)) {
+            decode_one(engine);
+        }
+        return;
+    }
     audio_engine_observe(engine, consumed);
     if (engine->rate_pending) {
         uint32_t room = free_space(engine);

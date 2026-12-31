@@ -212,6 +212,18 @@ static void skipping_back_from_the_first_track_restarts_it(void)
     CHECK_EQUAL(HELLS_BELLS, player_status(started).track);
 }
 
+static void a_list_can_start_part_way_into_a_track(void)
+{
+    Player *started = playing(0);
+    int plays = fake_hal_audio_play_count();
+    PlayerListStart start = {
+        .source = browse_root_query(BROWSE_ALL_SONGS), .start_ms = 42000, .in_order = true};
+    CHECK(player_play_from(started, start));
+    CHECK_EQUAL(plays + 1, fake_hal_audio_play_count());
+    CHECK_EQUAL(42000, fake_hal_audio_play_start());
+    CHECK_EQUAL(0, fake_hal_audio_seek_count());
+}
+
 static void seeking_moves_the_playing_track(void)
 {
     Player *started = playing(0);
@@ -670,6 +682,7 @@ int main(void)
         TEST_CASE(skipping_back_early_plays_the_previous_track),
         TEST_CASE(skipping_back_late_restarts_the_track),
         TEST_CASE(skipping_back_from_the_first_track_restarts_it),
+        TEST_CASE(a_list_can_start_part_way_into_a_track),
         TEST_CASE(seeking_moves_the_playing_track),
         TEST_CASE(seeking_a_resumed_track_moves_where_it_will_start),
         TEST_CASE(pausing_and_resuming_follow_the_toggle),

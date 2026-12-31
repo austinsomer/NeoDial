@@ -4,7 +4,7 @@
 #include <math.h>
 
 #include "dsp/click.h"
-#include "dsp/static_noise.h"
+#include "dsp/static_mix.h"
 #include "hal/audio.h"
 #include "sim_decoder.h"
 #include "sim_storage.h"
@@ -45,7 +45,7 @@ typedef struct SimAudio {
     HalAudioOutput output;
     Equalizer equalizer;
     Click click;
-    StaticNoise noise;
+    StaticMix noise;
     bool noise_started;
     HalAudioMeasure measure;
 } SimAudio;
@@ -197,13 +197,18 @@ static bool decode_chunk(void)
 
 static void mix_static(Uint8 *output, int length)
 {
-    if (!audio.noise_started || (audio.noise.level == 0 && audio.noise.target == 0)) {
+    if (!audio.noise_started || static_mix_silent(&audio.noise)) {
         return;
     }
     float *samples = (float *)(void *)output;
     int frames = length / BYTES_PER_FRAME;
     for (int frame = 0; frame < frames; frame++) {
-        float value = (float)static_noise_next(&audio.noise) / (float)CLICK_FULL_SCALE * audio.gain;
+        for (int channel = 0; channel < STEREO; channel++) {
+            samples[frame * STEREO + channel] *= (float)audio.noise.music / (float)CLICK_LEVEL_ONE;
+        }
+        uint32_t noise[STEREO] = {0, 0};
+        static_mix_over(&audio.noise, (StaticRing){noise, 1, 0}, 0, 1);
+        float value = (float)(int32_t)noise[0] / (float)CLICK_FULL_SCALE * audio.gain;
         samples[frame * STEREO] += value;
         samples[frame * STEREO + 1] += value;
     }
@@ -441,14 +446,14 @@ bool hal_audio_listen(int16_t *mono, uint32_t count, uint32_t rate)
     return ready;
 }
 
-void hal_audio_static(uint32_t level)
+void hal_audio_static(uint32_t level, uint32_t music)
 {
     lock();
     if (!audio.noise_started && level > 0) {
-        static_noise_start(&audio.noise, DEVICE_RATE, SDL_GetTicks());
+        static_mix_start(&audio.noise, DEVICE_RATE, SDL_GetTicks());
         audio.noise_started = true;
     }
-    static_noise_set_level(&audio.noise, level);
+    static_mix_set(&audio.noise, level, music);
     unlock();
 }
 

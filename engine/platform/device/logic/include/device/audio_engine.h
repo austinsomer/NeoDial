@@ -122,6 +122,7 @@ typedef struct AudioEngine {
     AudioTrackInfo decode_track;
     AudioFrame frame;
     bool holding_frame;
+    bool held_back;
     uint32_t pending_frames;
     uint32_t pending_offset;
     uint32_t skip_frames;
@@ -150,6 +151,10 @@ const char *audio_engine_current_path(const AudioEngine *engine);
 bool audio_engine_queue_next(AudioEngine *engine, const char *path, uint32_t token);
 bool audio_engine_seek(AudioEngine *engine, uint32_t position_ms);
 void audio_engine_lead_in(AudioEngine *engine, uint32_t silence_frames, uint32_t ramp_frames);
+void audio_engine_hold(AudioEngine *engine);
+bool audio_engine_ready(const AudioEngine *engine);
+void audio_engine_join(AudioEngine *engine, uint32_t consumed, uint32_t start,
+                       uint32_t ramp_frames);
 void audio_engine_close_source(AudioEngine *engine);
 bool audio_engine_next_pending(const AudioEngine *engine);
 void audio_engine_pause(AudioEngine *engine);

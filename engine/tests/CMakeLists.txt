@@ -72,6 +72,7 @@ echo_add_unit_test(NAME test_equalizer
     LIBRARIES echo_dsp $<$<PLATFORM_ID:Linux>:m>
 )
 echo_add_unit_test(NAME test_click SOURCES dsp/test_click.c LIBRARIES echo_dsp)
+echo_add_unit_test(NAME test_static_mix SOURCES dsp/test_static_mix.c LIBRARIES echo_dsp)
 echo_add_unit_test(NAME test_static_noise SOURCES dsp/test_static_noise.c LIBRARIES echo_dsp)
 echo_add_unit_test(NAME test_equalizer_file SOURCES sound/test_equalizer_file.c LIBRARIES echo_sound)
 echo_add_unit_test(NAME test_equalizer_text SOURCES sound/test_equalizer_text.c LIBRARIES echo_sound)

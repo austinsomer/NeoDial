@@ -380,6 +380,31 @@ static void waiting_for_a_new_rate_plays_silence_not_old_audio(void)
     CHECK(audio_engine_wants_rate(&engine, &rate));
 }
 
+static void a_held_track_joins_a_ring_that_is_already_playing(void)
+{
+    enum {
+        PLAYED = RING_FRAMES * 3 + 500,
+        START = PLAYED + 100
+    };
+    start_engine();
+    memset(ring, 0x55, sizeof ring);
+    CHECK(audio_engine_play(&engine, "lpc_16_44k_stereo", 0, 7));
+    audio_engine_hold(&engine);
+    for (int round = 0; round < 1000 && !audio_engine_ready(&engine); round++) {
+        audio_engine_pump(&engine, 0);
+    }
+    CHECK(audio_engine_ready(&engine));
+    CHECK_EQUAL(0x55555555u, ring[0]);
+    audio_engine_join(&engine, PLAYED, START, 0);
+    pump_until_full(PLAYED);
+    CHECK_EQUAL(0x55555555u, ring[2 * (PLAYED % RING_FRAMES)]);
+    CHECK(ring_holds("lpc_16_44k_stereo", 0, START % RING_FRAMES, 4000, 16));
+    CHECK_EQUAL(0u, audio_engine_status(&engine).position_ms);
+    audio_engine_pump(&engine, START + 4410);
+    CHECK_EQUAL(100u, audio_engine_status(&engine).position_ms);
+    CHECK_EQUAL(0u, audio_engine_stats(&engine).underruns);
+}
+
 static void a_lead_in_plays_silence_before_the_track(void)
 {
     start_engine();
@@ -781,6 +806,7 @@ int main(void)
         TEST_CASE(the_stream_description_follows_the_audio_into_the_next_track),
         TEST_CASE(a_next_track_at_another_rate_waits_for_the_ring_to_drain),
         TEST_CASE(waiting_for_a_new_rate_plays_silence_not_old_audio),
+        TEST_CASE(a_held_track_joins_a_ring_that_is_already_playing),
         TEST_CASE(a_lead_in_plays_silence_before_the_track),
         TEST_CASE(a_lead_in_ramps_the_first_frames_up),
         TEST_CASE(a_lead_in_only_applies_before_anything_was_written),
