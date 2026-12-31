@@ -492,6 +492,68 @@ static void quick_presses_on_the_buds_all_count(void)
     CHECK(!fake_hal_bluetooth()->streaming);
 }
 
+static void reconnected_buds_resume_what_the_drop_paused(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    uint32_t now_ms = START_MS + 100 + BLUETOOTH_LINK_ECHO_MS;
+    step(now_ms);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_READY;
+    step(now_ms + 100);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTED;
+    step(now_ms + 200);
+    fake_hal_bluetooth()->remote.plays++;
+    step(now_ms + 200 + BLUETOOTH_LINK_ECHO_MS);
+    CHECK_EQUAL(PLAYER_PLAYING, player.state);
+}
+
+static void reconnected_buds_resume_what_they_paused(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    uint32_t now_ms = START_MS + 100 + BLUETOOTH_LINK_ECHO_MS;
+    fake_hal_bluetooth()->remote.pauses++;
+    step(now_ms);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_READY;
+    step(now_ms + 100);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTED;
+    step(now_ms + 200);
+    fake_hal_bluetooth()->remote.plays++;
+    step(now_ms + 200 + BLUETOOTH_LINK_ECHO_MS);
+    CHECK_EQUAL(PLAYER_PLAYING, player.state);
+}
+
+static void reconnected_buds_leave_what_the_player_paused(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    uint32_t now_ms = START_MS + 100 + BLUETOOTH_LINK_ECHO_MS;
+    player_toggle_pause(&player);
+    step(now_ms);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_READY;
+    step(now_ms + 100);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTED;
+    step(now_ms + 200);
+    fake_hal_bluetooth()->remote.plays++;
+    step(now_ms + 200 + BLUETOOTH_LINK_ECHO_MS);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+}
+
 static void a_kept_stream_stays_open_through_a_pause(void)
 {
     fresh();
@@ -949,6 +1011,9 @@ int main(void)
         TEST_CASE(the_buds_pause_and_resume_playback),
         TEST_CASE(reports_right_after_the_stream_starts_are_ignored),
         TEST_CASE(quick_presses_on_the_buds_all_count),
+        TEST_CASE(reconnected_buds_resume_what_the_drop_paused),
+        TEST_CASE(reconnected_buds_resume_what_they_paused),
+        TEST_CASE(reconnected_buds_leave_what_the_player_paused),
         TEST_CASE(a_kept_stream_stays_open_through_a_pause),
         TEST_CASE(a_pause_report_right_after_play_is_ignored),
         TEST_CASE(a_pause_from_the_buds_says_so),

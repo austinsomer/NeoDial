@@ -283,7 +283,6 @@ static void follow_connection(BluetoothLink *link, const HalBluetoothStatus *sta
         link->attempting = false;
         link->paired_seen = false;
         link->streamed = false;
-        link->buds_paused = false;
         link->buds_changed = false;
         link->changed_ms = now_ms;
         link->seen = status->remote;
@@ -293,6 +292,7 @@ static void follow_connection(BluetoothLink *link, const HalBluetoothStatus *sta
     } else if (!connected && link->connected) {
         link->connected = false;
         if (link->streamed && state_of(link, player) == PLAYER_PLAYING) {
+            link->buds_paused = !link->sounding;
             pause_sound(link, player);
         }
         link->streamed = false;
