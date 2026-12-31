@@ -75,6 +75,7 @@ void hal_bluetooth_connect(const HalBluetoothDevice *device)
 void hal_bluetooth_disconnect(void)
 {
     HalBluetoothState state = bluetooth.status.state;
+    bluetooth.status.pairing = HAL_BLUETOOTH_PAIRING_NONE;
     if (state == HAL_BLUETOOTH_CONNECTED || state == HAL_BLUETOOTH_CONNECTING) {
         enter_state(HAL_BLUETOOTH_READY);
     }

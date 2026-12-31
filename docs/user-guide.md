@@ -136,7 +136,11 @@ The tones are files in the same folder as the sleep sounds.
 
 ## Bluetooth
 
-Settings → Bluetooth → On, then Pair new device, and pick your headphones from the list. NeoDial reconnects to remembered headphones; a remembered device can also be connected, disconnected or forgotten from its own page. Headphone buttons for play, pause, next and previous work. So do volume buttons, on headphones that pass them on. When the headphones disconnect, for example back in their case, the sound pauses within a few seconds.
+Settings → Bluetooth → On, then Pair new device. It searches right away and lists the devices you haven't paired yet; put your headphones in pairing mode and pick them. Once they connect, you're back on the Bluetooth screen. If headphones are connected already, it asks before disconnecting them, because the player can't search while connected.
+
+The Bluetooth screen lists the devices you've paired, most recent first. Nearby means a search found it, and Not found means the last try to connect failed. No label means it hasn't been tried since Bluetooth started. NeoDial reconnects to the last headphones by itself; any paired device can be connected, disconnected or forgotten from its own page.
+
+Headphone buttons for play, pause, next and previous work. So do volume buttons, on headphones that pass them on. When the headphones disconnect, for example back in their case, the sound pauses within a few seconds.
 
 ## Connecting to a computer or phone
 

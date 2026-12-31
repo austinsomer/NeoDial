@@ -88,7 +88,7 @@ enum {
     VOLUME_FAST_STEPS = 3,
     WINDOW_STALE = -1000,
     STATIC_WHILE_TUNING = BAND_STATIC_MOST / 3,
-    MOVING_LISTS = 14,
+    MOVING_LISTS = 15,
     MARKER_MS = 900,
     HOME_REST_MS = 5000,
     MARKER_FADE_MS = 300,
@@ -125,6 +125,7 @@ typedef enum ScreenKind {
     SCREEN_EPISODES,
     SCREEN_BLUETOOTH,
     SCREEN_BLUETOOTH_DEVICE,
+    SCREEN_BLUETOOTH_PAIR,
     SCREEN_CLOCK,
     SCREEN_THEMES,
     SCREEN_PANEL_EVEN,
@@ -254,6 +255,7 @@ typedef struct NeoDialApp {
     BtMenu bt_menu;
     RowList bt_list;
     RowList bt_device_list;
+    RowList bt_pair_list;
     bool bt_browsing;
     uint32_t bt_drawn_ms;
     bool dimmed;
@@ -764,7 +766,8 @@ static void open_stations(void)
 
 static bool bluetooth_on_top(void)
 {
-    return top() == SCREEN_BLUETOOTH || top() == SCREEN_BLUETOOTH_DEVICE;
+    return top() == SCREEN_BLUETOOTH || top() == SCREEN_BLUETOOTH_DEVICE ||
+           top() == SCREEN_BLUETOOTH_PAIR;
 }
 
 static void fit_bluetooth_list(void)
@@ -776,9 +779,38 @@ static void fit_bluetooth_list(void)
     row_list_refresh(&app.bt_device_list);
 }
 
+static void fit_pair_list(void)
+{
+    PointerList *list = &app.bt_pair_list.list;
+    list->selected = bt_pair_rebuild(&app.bt_menu, list->selected, app.now_ms);
+    list->count = app.bt_menu.pair_count;
+    row_list_refresh(&app.bt_pair_list);
+}
+
+static void show_pair_list(void)
+{
+    bt_pair_open(&app.bt_menu, app.now_ms);
+    row_list_open(&app.bt_pair_list, app.bt_menu.pair_count, 1, true);
+}
+
+static void follow_pairing(void)
+{
+    bool on_top = top() == SCREEN_BLUETOOTH_PAIR;
+    if (!on_top && app.bt_menu.pair_open) {
+        bt_pair_close(&app.bt_menu, app.now_ms);
+    } else if (on_top && !app.bt_menu.pair_open) {
+        show_pair_list();
+    } else if (on_top && bt_pair_done(&app.bt_menu)) {
+        bt_pair_close(&app.bt_menu, app.now_ms);
+        bt_menu_build(&app.bt_menu, &app.bluetooth, hal_bluetooth_status());
+        row_list_open(&app.bt_list, app.bt_menu.count, 2, true);
+        pop_screen();
+        app.dirty = true;
+    }
+}
+
 static void open_bluetooth(void)
 {
-    app.bt_menu.pairing = false;
     bt_menu_build(&app.bt_menu, &app.bluetooth, hal_bluetooth_status());
     row_list_open(&app.bt_list, app.bt_menu.count, 1, true);
     bluetooth_link_browse(&app.bluetooth, true, app.now_ms);
@@ -819,6 +851,7 @@ static void step_bluetooth(void)
         show_toast(app.bluetooth.toast_text);
         app.dirty = true;
     }
+    follow_pairing();
     if (!bluetooth_on_top()) {
         if (app.bt_browsing) {
             bluetooth_link_browse(&app.bluetooth, false, app.now_ms);
@@ -826,9 +859,16 @@ static void step_bluetooth(void)
         }
         return;
     }
+    if (!app.bt_browsing) {
+        bluetooth_link_browse(&app.bluetooth, true, app.now_ms);
+        app.bt_browsing = true;
+    }
     if (app.now_ms - app.bt_drawn_ms >= BT_MENU_REDRAW_MS) {
         app.bt_drawn_ms = app.now_ms;
         fit_bluetooth_list();
+        if (top() == SCREEN_BLUETOOTH_PAIR) {
+            fit_pair_list();
+        }
         app.dirty = true;
     }
 }
@@ -842,6 +882,10 @@ static void bluetooth_ok(void)
     case BT_PRESS_OPEN_DEVICE:
         row_list_open(&app.bt_device_list, BT_DEVICE_ROWS, 1, true);
         push(SCREEN_BLUETOOTH_DEVICE);
+        return;
+    case BT_PRESS_OPEN_PAIR:
+        show_pair_list();
+        push(SCREEN_BLUETOOTH_PAIR);
         return;
     case BT_PRESS_STAY:
         break;
@@ -857,6 +901,17 @@ static void bluetooth_device_ok(void)
         fit_bluetooth_list();
         pop_screen();
     }
+}
+
+static void bluetooth_pair_ok(void)
+{
+    if (bt_pair_press(&app.bt_menu, app.bt_pair_list.list.selected, app.now_ms) == BT_PRESS_BACK) {
+        fit_bluetooth_list();
+        pop_screen();
+        return;
+    }
+    fit_pair_list();
+    app.dirty = true;
 }
 
 static void load_clock_setup(void)
@@ -1522,7 +1577,7 @@ static void go_back(void)
     dial_drop(&app.now_playing.dial);
     if (from == SCREEN_LIBRARY_EVEN || from == SCREEN_LIBRARY_ODD) {
         library_back();
-    } else if (from == SCREEN_BLUETOOTH_DEVICE) {
+    } else if (from == SCREEN_BLUETOOTH_DEVICE || from == SCREEN_BLUETOOTH_PAIR) {
         fit_bluetooth_list();
     } else if (on_panel(from)) {
         panel_back();
@@ -2383,6 +2438,9 @@ static void turn(InputAction action)
     case SCREEN_BLUETOOTH_DEVICE:
         row_list_turn(&app.bt_device_list, action.direction);
         return;
+    case SCREEN_BLUETOOTH_PAIR:
+        row_list_turn(&app.bt_pair_list, action.direction);
+        return;
     case SCREEN_CLOCK:
         if (app.clock_setup.editing) {
             clock_setup_turn(&app.clock_setup, action.direction);
@@ -2457,6 +2515,9 @@ static void press_ok(void)
         return;
     case SCREEN_BLUETOOTH_DEVICE:
         bluetooth_device_ok();
+        return;
+    case SCREEN_BLUETOOTH_PAIR:
+        bluetooth_pair_ok();
         return;
     case SCREEN_CLOCK:
         clock_ok();
@@ -2596,6 +2657,8 @@ static const RowList *rows_of(ScreenKind screen)
         return &app.bt_list;
     case SCREEN_BLUETOOTH_DEVICE:
         return &app.bt_device_list;
+    case SCREEN_BLUETOOTH_PAIR:
+        return &app.bt_pair_list;
     case SCREEN_CLOCK:
         return &app.page_lists[CLOCK_PAGE];
     case SCREEN_THEMES:
@@ -2679,6 +2742,8 @@ static void draw_list_screen(Canvas *canvas, ScreenKind screen)
     } else if (screen == SCREEN_BLUETOOTH_DEVICE) {
         copy_text(label, sizeof label, app.bt_menu.chosen.name);
         spoken_upper(label);
+    } else if (screen == SCREEN_BLUETOOTH_PAIR) {
+        copy_text(label, sizeof label, "PAIR NEW DEVICE");
     } else if (screen == SCREEN_CLOCK) {
         copy_text(label, sizeof label, "TIME AND DATE");
         look.hint = clock_setup_hint(&app.clock_setup);
@@ -2764,6 +2829,7 @@ static void draw_screen(Canvas *canvas, ScreenKind screen)
     case SCREEN_EPISODES:
     case SCREEN_BLUETOOTH:
     case SCREEN_BLUETOOTH_DEVICE:
+    case SCREEN_BLUETOOTH_PAIR:
     case SCREEN_CLOCK:
     case SCREEN_THEMES:
     case SCREEN_PANEL_EVEN:
@@ -2906,6 +2972,7 @@ static PointerList *moving_list(int index)
                                                      &app.episodes_list.list,
                                                      &app.bt_list.list,
                                                      &app.bt_device_list.list,
+                                                     &app.bt_pair_list.list,
                                                      &app.page_lists[CLOCK_PAGE].list,
                                                      &app.page_lists[THEMES_PAGE].list,
                                                      &app.group_list.list};
@@ -3241,6 +3308,9 @@ static void prepare_screen(ScreenKind screen)
         return;
     case SCREEN_BLUETOOTH_DEVICE:
         row_list_prepare(&app.bt_device_list, bt_device_row, &app.bt_menu);
+        return;
+    case SCREEN_BLUETOOTH_PAIR:
+        row_list_prepare(&app.bt_pair_list, bt_pair_row, &app.bt_menu);
         return;
     case SCREEN_CLOCK:
         if (!app.clock_setup.editing) {

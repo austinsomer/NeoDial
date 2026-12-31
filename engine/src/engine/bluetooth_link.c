@@ -55,6 +55,15 @@ static int find_known(const BluetoothLink *link, const HalBluetoothDevice *devic
     return -1;
 }
 
+static void set_missed(BluetoothLink *link, const HalBluetoothDevice *device, bool missed)
+{
+    int known = find_known(link, device);
+    if (known >= 0) {
+        uint8_t bit = (uint8_t)(1u << known);
+        link->missed = (uint8_t)(missed ? link->missed | bit : link->missed & ~bit);
+    }
+}
+
 static void announce(BluetoothLink *link, StringId pattern, const char *name, uint32_t now_ms)
 {
     StringBuilder builder = string_builder_make(link->toast_text, BLUETOOTH_LINK_TOAST_CAPACITY);
@@ -77,6 +86,7 @@ static void reset_session(BluetoothLink *link, uint32_t now_ms)
     link->search_now = false;
     link->restarting = false;
     link->searched = true;
+    link->missed = 0;
     link->retried_ms = now_ms - BLUETOOTH_LINK_RETRY_MS;
     link->unlinked_ms = now_ms;
 }
@@ -135,6 +145,7 @@ static void aim_at(BluetoothLink *link, const HalBluetoothDevice *device, uint32
     link->held = false;
     link->forgetting = false;
     link->search_now = false;
+    link->attempting = false;
     link->target = *device;
     link->has_target = true;
     link->retried_ms = now_ms - BLUETOOTH_LINK_RETRY_MS;
@@ -173,8 +184,24 @@ void bluetooth_link_search(BluetoothLink *link, uint32_t now_ms)
     }
     link->held = true;
     link->has_target = false;
+    link->attempting = false;
     link->search_now = true;
     link->unlinked_ms = now_ms;
+}
+
+void bluetooth_link_end_search(BluetoothLink *link, bool reconnect, uint32_t now_ms)
+{
+    link->search_now = false;
+    if (link->connected) {
+        return;
+    }
+    link->held = !reconnect;
+    if (bluetooth_link_connecting(link)) {
+        return;
+    }
+    hal_bluetooth_stop_scan();
+    link->searched = true;
+    link->retried_ms = now_ms - BLUETOOTH_LINK_RETRY_MS;
 }
 
 void bluetooth_link_forget(BluetoothLink *link, int index)
@@ -200,6 +227,8 @@ void bluetooth_link_forget(BluetoothLink *link, int index)
     for (int next = index + 1; next < link->saved.count; next++) {
         link->saved.devices[next - 1] = link->saved.devices[next];
     }
+    uint8_t before = (uint8_t)((1u << index) - 1u);
+    link->missed = (uint8_t)((link->missed & before) | ((link->missed >> 1) & ~before));
     link->saved.count--;
     bluetooth_store_save(&link->saved);
 }
@@ -230,6 +259,8 @@ static void remember(BluetoothLink *link, const HalBluetoothDevice *device)
     for (int index = last; index > 0; index--) {
         link->saved.devices[index] = link->saved.devices[index - 1];
     }
+    uint8_t after = (uint8_t)~((2u << last) - 1u);
+    link->missed = (uint8_t)((link->missed & after) | ((link->missed << 1) & ~after));
     link->saved.devices[0] = *device;
     if (known < 0 && link->saved.count < BLUETOOTH_STORE_DEVICES) {
         link->saved.count++;
@@ -255,6 +286,7 @@ static void follow_connection(BluetoothLink *link, const HalBluetoothStatus *sta
         link->buds_paused = false;
         link->changed_ms = now_ms;
         link->seen = status->remote;
+        set_missed(link, &status->connected, false);
         remember(link, &status->connected);
         announce(link, STR_BT_CONNECTED_TO, status->connected.name, now_ms);
     } else if (!connected && link->connected) {
@@ -362,6 +394,15 @@ static bool wait_for_link(BluetoothLink *link, const HalBluetoothStatus *status,
     return true;
 }
 
+static void see_found(BluetoothLink *link, const HalBluetoothStatus *status)
+{
+    for (uint8_t index = 0; index < status->device_count; index++) {
+        if ((status->found_now & 1u << index) != 0) {
+            set_missed(link, &status->devices[index], false);
+        }
+    }
+}
+
 static void find_device(BluetoothLink *link, const HalBluetoothStatus *status, uint32_t now_ms)
 {
     if (link->connected || link->forgetting) {
@@ -372,11 +413,19 @@ static void find_device(BluetoothLink *link, const HalBluetoothStatus *status, u
         return;
     }
     if (status->state == HAL_BLUETOOTH_SCANNING) {
-        connect_found(link, status, now_ms);
+        see_found(link, status);
+        if (link->has_target && now_ms - link->retried_ms >= BLUETOOTH_LINK_RETRY_MS) {
+            attempt(link, &link->target, now_ms);
+        } else {
+            connect_found(link, status, now_ms);
+        }
         return;
     }
     if (status->state != HAL_BLUETOOTH_READY || wait_for_link(link, status, now_ms)) {
         return;
+    }
+    if (link->attempting) {
+        set_missed(link, &link->target, true);
     }
     link->attempting = false;
     if (link->search_now) {
@@ -530,7 +579,7 @@ void bluetooth_link_step(BluetoothLink *link, Player *player, uint32_t now_ms)
     doze(link, now_ms);
 }
 
-static bool connecting(const BluetoothLink *link)
+bool bluetooth_link_connecting(const BluetoothLink *link)
 {
     return link->attempting || link->paired_seen || link->has_target ||
            hal_bluetooth_status()->state == HAL_BLUETOOTH_CONNECTING;
@@ -545,7 +594,7 @@ BluetoothDeviceState bluetooth_link_device_state(const BluetoothLink *link, int 
     if (link->connected && same_address(&link->linked, device)) {
         return link->streamed ? BLUETOOTH_DEVICE_PLAYING : BLUETOOTH_DEVICE_CONNECTED;
     }
-    if (connecting(link) && same_address(&link->target, device)) {
+    if (bluetooth_link_connecting(link) && same_address(&link->target, device)) {
         return BLUETOOTH_DEVICE_CONNECTING;
     }
     bool starting = hal_bluetooth_status()->state == HAL_BLUETOOTH_STARTING;
@@ -561,6 +610,11 @@ bool bluetooth_link_searching(const BluetoothLink *link)
         return false;
     }
     return link->search_now || hal_bluetooth_status()->state == HAL_BLUETOOTH_SCANNING;
+}
+
+bool bluetooth_link_missed(const BluetoothLink *link, int index)
+{
+    return index >= 0 && index < link->saved.count && (link->missed & 1u << index) != 0;
 }
 
 bool bluetooth_link_knows(const BluetoothLink *link, const HalBluetoothDevice *device)
@@ -603,7 +657,7 @@ const char *bluetooth_link_summary(const BluetoothLink *link)
     if (state == HAL_BLUETOOTH_STARTING) {
         return i18n_text(STR_BT_STARTING_DOTS);
     }
-    if (connecting(link)) {
+    if (bluetooth_link_connecting(link)) {
         return i18n_text(STR_BT_CONNECTING_DOTS);
     }
     return i18n_text(link->saved.count > 0 ? STR_BT_NOT_CONNECTED : STR_ON);

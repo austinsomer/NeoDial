@@ -32,11 +32,9 @@ static int saved_index(const BluetoothLink *link, const HalBluetoothDevice *devi
     return -1;
 }
 
-static void add(BtMenu *menu, BtRowKind kind, int index)
+static void add(BtRow *rows, int *count, BtRowKind kind, int index)
 {
-    if (menu->count < BT_MENU_ROWS) {
-        menu->rows[menu->count++] = (BtRow){kind, (uint8_t)index};
-    }
+    rows[(*count)++] = (BtRow){kind, (uint8_t)index};
 }
 
 void bt_menu_build(BtMenu *menu, BluetoothLink *link, const HalBluetoothStatus *status)
@@ -44,22 +42,34 @@ void bt_menu_build(BtMenu *menu, BluetoothLink *link, const HalBluetoothStatus *
     menu->link = link;
     menu->status = status;
     menu->count = 0;
-    add(menu, BT_ROW_BACK, 0);
-    add(menu, BT_ROW_POWER, 0);
+    add(menu->rows, &menu->count, BT_ROW_BACK, 0);
+    add(menu->rows, &menu->count, BT_ROW_POWER, 0);
     if (!link->saved.enabled) {
         return;
     }
     for (int index = 0; index < link->saved.count; index++) {
-        add(menu, BT_ROW_SAVED, index);
+        add(menu->rows, &menu->count, BT_ROW_SAVED, index);
     }
-    add(menu, BT_ROW_SEARCH, 0);
-    if (link->connected) {
+    add(menu->rows, &menu->count, BT_ROW_PAIR, 0);
+}
+
+static void build_pair(BtMenu *menu, uint32_t now_ms)
+{
+    const HalBluetoothStatus *status = menu->status;
+    menu->pair_count = 0;
+    add(menu->pair_rows, &menu->pair_count, BT_ROW_BACK, 0);
+    if (menu->asking) {
+        add(menu->pair_rows, &menu->pair_count, BT_ROW_DISCONNECT, 0);
         return;
     }
+    add(menu->pair_rows, &menu->pair_count, BT_ROW_SEARCH, 0);
     for (int index = 0; index < status->device_count; index++) {
-        if (!bluetooth_link_knows(link, &status->devices[index])) {
-            add(menu, BT_ROW_FOUND, index);
+        if (!bluetooth_link_knows(menu->link, &status->devices[index])) {
+            add(menu->pair_rows, &menu->pair_count, BT_ROW_FOUND, index);
         }
+    }
+    if (menu->pair_count == 2 && now_ms - menu->looked_ms >= BT_PAIR_HINT_MS) {
+        add(menu->pair_rows, &menu->pair_count, BT_ROW_HINT, 0);
     }
 }
 
@@ -101,6 +111,9 @@ static const char *saved_value(const BtMenu *menu, int index)
     case BLUETOOTH_DEVICE_IDLE:
         break;
     }
+    if (bluetooth_link_missed(menu->link, index)) {
+        return "Not found";
+    }
     return bluetooth_link_nearby(menu->link, index) ? "Nearby" : NULL;
 }
 
@@ -109,9 +122,7 @@ static const char *found_value(const BtMenu *menu, const HalBluetoothDevice *dev
     if (!menu->pairing || !same_device(device, &menu->paired)) {
         return NULL;
     }
-    const BluetoothLink *link = menu->link;
-    bool trying = link->attempting || link->has_target || link->paired_seen;
-    return trying ? "Connecting\xE2\x80\xA6" : "Didn't connect";
+    return bluetooth_link_connecting(menu->link) ? "Connecting\xE2\x80\xA6" : "Didn't connect";
 }
 
 bool bt_menu_row(void *context, int index, ListRow *row)
@@ -136,18 +147,11 @@ bool bt_menu_row(void *context, int index, ListRow *row)
         row->marked =
             link->connected && same_device(&link->linked, &link->saved.devices[entry.index]);
         break;
-    case BT_ROW_SEARCH:
+    case BT_ROW_PAIR:
         put(row->title, sizeof row->title, "Pair new device");
-        put(row->value, sizeof row->value,
-            bluetooth_link_searching(link) ? "Searching\xE2\x80\xA6" : NULL);
         break;
-    case BT_ROW_FOUND: {
-        const HalBluetoothDevice *device = &menu->status->devices[entry.index];
-        put(row->title, sizeof row->title, device->name);
-        put(row->value, sizeof row->value, found_value(menu, device));
-        row->dim = true;
-        break;
-    }
+    default:
+        return false;
     }
     return true;
 }
@@ -159,9 +163,6 @@ BtPress bt_menu_press(BtMenu *menu, int index, uint32_t now_ms)
     }
     BtRow entry = menu->rows[index];
     BluetoothLink *link = menu->link;
-    if (entry.kind != BT_ROW_FOUND) {
-        menu->pairing = false;
-    }
     switch (entry.kind) {
     case BT_ROW_BACK:
         return BT_PRESS_BACK;
@@ -171,13 +172,122 @@ BtPress bt_menu_press(BtMenu *menu, int index, uint32_t now_ms)
     case BT_ROW_SAVED:
         menu->chosen = link->saved.devices[entry.index];
         return BT_PRESS_OPEN_DEVICE;
+    case BT_ROW_PAIR:
+        return BT_PRESS_OPEN_PAIR;
+    default:
+        break;
+    }
+    return BT_PRESS_STAY;
+}
+
+static void look(BtMenu *menu, uint32_t now_ms)
+{
+    menu->asking = false;
+    menu->pairing = false;
+    menu->unlinked = false;
+    menu->looked_ms = now_ms;
+    bluetooth_link_search(menu->link, now_ms);
+}
+
+void bt_pair_open(BtMenu *menu, uint32_t now_ms)
+{
+    menu->pair_open = true;
+    menu->reconnect = !menu->link->held;
+    menu->asking = menu->link->connected;
+    if (!menu->asking) {
+        look(menu, now_ms);
+    }
+    build_pair(menu, now_ms);
+}
+
+void bt_pair_close(BtMenu *menu, uint32_t now_ms)
+{
+    menu->pair_open = false;
+    if (!menu->asking) {
+        bluetooth_link_end_search(menu->link, menu->reconnect, now_ms);
+    }
+}
+
+bool bt_pair_done(BtMenu *menu)
+{
+    menu->unlinked = menu->unlinked || !menu->link->connected;
+    return !menu->asking && menu->unlinked && menu->link->connected;
+}
+
+int bt_pair_rebuild(BtMenu *menu, int selected, uint32_t now_ms)
+{
+    if (menu->asking && !menu->link->connected) {
+        look(menu, now_ms);
+    }
+    bool had = selected >= 0 && selected < menu->pair_count;
+    BtRow before = had ? menu->pair_rows[selected] : (BtRow){BT_ROW_BACK, 0};
+    build_pair(menu, now_ms);
+    for (int index = 0; had && before.kind == BT_ROW_FOUND && index < menu->pair_count; index++) {
+        BtRow now = menu->pair_rows[index];
+        if (now.kind == BT_ROW_FOUND && now.index == before.index) {
+            return index;
+        }
+    }
+    return selected < menu->pair_count ? selected : menu->pair_count - 1;
+}
+
+bool bt_pair_row(void *context, int index, ListRow *row)
+{
+    const BtMenu *menu = context;
+    if (index < 0 || index >= menu->pair_count) {
+        return false;
+    }
+    BtRow entry = menu->pair_rows[index];
+    switch (entry.kind) {
+    case BT_ROW_BACK:
+        put(row->title, sizeof row->title, BACK);
+        return true;
+    case BT_ROW_DISCONNECT:
+        put(row->title, sizeof row->title, "Disconnect and search");
+        return true;
     case BT_ROW_SEARCH:
-        bluetooth_link_search(link, now_ms);
+        put(row->title, sizeof row->title,
+            bluetooth_link_searching(menu->link) ? "Searching\xE2\x80\xA6" : "Search again");
+        return true;
+    case BT_ROW_FOUND: {
+        const HalBluetoothDevice *device = &menu->status->devices[entry.index];
+        put(row->title, sizeof row->title, device->name);
+        put(row->value, sizeof row->value, found_value(menu, device));
+        return true;
+    }
+    case BT_ROW_HINT:
+        put(row->title, sizeof row->title, "Use pairing mode");
+        row->dim = true;
+        return true;
+    default:
+        return false;
+    }
+}
+
+BtPress bt_pair_press(BtMenu *menu, int index, uint32_t now_ms)
+{
+    if (index < 0 || index >= menu->pair_count) {
+        return BT_PRESS_STAY;
+    }
+    BtRow entry = menu->pair_rows[index];
+    switch (entry.kind) {
+    case BT_ROW_BACK:
+        return BT_PRESS_BACK;
+    case BT_ROW_DISCONNECT:
+        look(menu, now_ms);
+        break;
+    case BT_ROW_SEARCH:
+        if (!bluetooth_link_searching(menu->link)) {
+            look(menu, now_ms);
+        }
         break;
     case BT_ROW_FOUND:
         menu->paired = menu->status->devices[entry.index];
         menu->pairing = true;
-        bluetooth_link_pair(link, &menu->paired, now_ms);
+        bluetooth_link_pair(menu->link, &menu->paired, now_ms);
+        menu->link->held = true;
+        break;
+    default:
         break;
     }
     return BT_PRESS_STAY;
@@ -212,7 +322,6 @@ BtPress bt_device_press(BtMenu *menu, int index, uint32_t now_ms)
     BluetoothLink *link = menu->link;
     int saved = saved_index(link, &menu->chosen);
     if (index == 1 && saved >= 0) {
-        menu->pairing = false;
         bluetooth_link_choose(link, saved, now_ms);
     } else if (index == 2 && saved >= 0) {
         bluetooth_link_forget(link, saved);

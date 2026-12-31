@@ -709,6 +709,51 @@ static void an_old_search_result_does_not_interrupt_a_new_search(void)
     CHECK_EQUAL(0, fake_hal_bluetooth_connect_count());
 }
 
+static void a_device_picked_during_a_search_is_tried_at_once(void)
+{
+    fresh();
+    save(true, NULL);
+    start();
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_SCANNING;
+    bluetooth_link_pair(&link, &SPEAKER, START_MS + 100);
+    step(START_MS + 200);
+    CHECK(link.attempting);
+    CHECK(!link.has_target);
+}
+
+static void a_failed_attempt_marks_the_headphones_missed(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_READY;
+    step(START_MS + 100);
+    CHECK(!bluetooth_link_missed(&link, 0));
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTING;
+    step(START_MS + 200);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_READY;
+    step(START_MS + 300);
+    CHECK(bluetooth_link_missed(&link, 0));
+    connect_to(&BUDS);
+    step(START_MS + 400);
+    CHECK(!bluetooth_link_missed(&link, 0));
+}
+
+static void missed_marks_follow_their_device(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    link.missed = 1;
+    connect_to(&SPEAKER);
+    step(START_MS + 100);
+    CHECK_EQUAL(2, link.saved.count);
+    CHECK(!bluetooth_link_missed(&link, 0));
+    CHECK(bluetooth_link_missed(&link, 1));
+    bluetooth_link_forget(&link, 0);
+    CHECK(bluetooth_link_missed(&link, 0));
+}
+
 static void after_pair_new_device_remembered_headphones_only_show_as_nearby(void)
 {
     fresh();
@@ -879,6 +924,9 @@ int main(void)
         TEST_CASE(a_search_that_finds_remembered_headphones_connects_them),
         TEST_CASE(an_old_search_result_does_not_interrupt_a_new_search),
         TEST_CASE(after_pair_new_device_remembered_headphones_only_show_as_nearby),
+        TEST_CASE(a_device_picked_during_a_search_is_tried_at_once),
+        TEST_CASE(a_failed_attempt_marks_the_headphones_missed),
+        TEST_CASE(missed_marks_follow_their_device),
         TEST_CASE(devices_are_remembered_most_recent_first),
         TEST_CASE(choosing_the_connected_device_disconnects_and_stays_off),
         TEST_CASE(choosing_another_device_switches_to_it),
