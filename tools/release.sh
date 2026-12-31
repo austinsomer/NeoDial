@@ -17,6 +17,8 @@ number=$(setting ECHO_NEO_IMAGE_NUMBER)
 commit=$(git rev-parse HEAD)
 branch=$(git branch --show-current)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $number =~ ^[0-9]{3}$ ]] || stop "no version in CMakeLists.txt"
+[[ $repository != BasilSkyWalk/* ]] || stop "origin is the original project, not the fork"
+[[ $branch == next ]] || stop "releases are made from next, not $branch"
 [[ -z $(git status --porcelain) ]] || stop "there are uncommitted changes"
 if [[ -z $dry ]]; then
     git fetch --quiet origin "$branch"
@@ -60,6 +62,7 @@ if problems:
     sys.exit("Not released: " + "; ".join(problems))
 P
 sha256sum "$image"
+if [[ -d ../images ]]; then cp "$image" ../images/; fi
 if [[ -n $dry ]]; then echo "Ready: NeoDial $version, $(basename "$image"), to $repository"; exit; fi
 gh release create "v$version" "$image" -R "$repository" --target "$commit" --latest \
     --title "NeoDial $version" --notes "$notes"
