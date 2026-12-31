@@ -134,6 +134,21 @@ bool spoken_list_play(const SpokenList *list, const Library *library, const Spok
     return player_play_from(player, start);
 }
 
+bool spoken_list_playing(const SpokenList *list, const Library *library, const Player *player,
+                         int index)
+{
+    BrowseItem item;
+    if (!player->has_track || player->state == PLAYER_IDLE ||
+        !spoken_list_item(list, library, index, &item)) {
+        return false;
+    }
+    if (item.kind != BROWSE_ITEM_FOLDER) {
+        return item.index == player->track;
+    }
+    LibraryTrack track;
+    return library_read_track(library, player->track, &track) && track.folder == item.index;
+}
+
 static bool started(const SpokenStore *store, BrowseItem item)
 {
     Bookmark bookmark;

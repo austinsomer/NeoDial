@@ -33,6 +33,10 @@ add_library(neodial_extras STATIC
     ../extras/sounder.c
     ../extras/utility_panel.c
 )
+if(NEODIAL_BLUETOOTH_LOG)
+    target_sources(neodial_extras PRIVATE bt_log.c)
+    add_compile_definitions(NEODIAL_BLUETOOTH_LOG)
+endif()
 target_link_libraries(neodial_extras PRIVATE neodial_app echo_options echo_compact)
 if(CMAKE_CROSSCOMPILING)
     target_compile_options(neodial_extras PRIVATE -fno-lto -g)

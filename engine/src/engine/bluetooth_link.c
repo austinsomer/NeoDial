@@ -425,6 +425,10 @@ static void follow_remote(BluetoothLink *link, const HalBluetoothStatus *status,
         link->player_state = (uint8_t)player->state;
         link->buds_paused = false;
     }
+    int volume = pressed(remote.louder, seen.louder) - pressed(remote.quieter, seen.quieter);
+    if (settled && volume != 0) {
+        player_change_volume(player, volume);
+    }
     if (link->sounding) {
         return;
     }

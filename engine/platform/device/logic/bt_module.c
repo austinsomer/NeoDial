@@ -130,6 +130,8 @@ static uint32_t frame_size(const uint8_t *bytes, uint32_t available)
     case 'B':
     case 'P':
     case 'C':
+    case 'U':
+    case 'D':
         return SHORT_FRAME_SIZE;
     default:
         return UNKNOWN_SIZE;
@@ -344,6 +346,7 @@ static void add_event(BtModule *module, char first, char second, uint32_t now_ms
     link->gaps[link->event_count] =
         (uint8_t)(gap < BT_MODULE_GAP_LIMIT_S ? gap : BT_MODULE_GAP_LIMIT_S);
     link->event_count++;
+    link->event_total++;
 }
 
 static void note_event(BtModule *module, const uint8_t *bytes, uint32_t size, uint32_t now_ms)
@@ -388,6 +391,12 @@ static void handle_frame(BtModule *module, const uint8_t *bytes, uint32_t size, 
         break;
     case 'B':
         module->status.remote.nexts++;
+        break;
+    case 'U':
+        module->status.remote.louder++;
+        break;
+    case 'D':
+        module->status.remote.quieter++;
         break;
     default:
         break;
@@ -577,6 +586,9 @@ static uint32_t query_period(const BtModule *module)
     if (state == HAL_BLUETOOTH_READY && module->status.pairing == HAL_BLUETOOTH_PAIRED) {
         return BT_MODULE_LINK_QUERY_MS;
     }
+    if (state == HAL_BLUETOOTH_CONNECTED && (module->status.streaming || module->odd_status != 0)) {
+        return BT_MODULE_STREAM_QUERY_MS;
+    }
     return BT_MODULE_QUERY_PERIOD_MS;
 }
 
@@ -607,6 +619,7 @@ static bool answer_play_report(BtModule *module, uint32_t now_ms, BtModuleFrame 
 
 static void stream_frame(BtModule *module, bool on, uint32_t now_ms, BtModuleFrame *frame)
 {
+    module->last_query_ms = now_ms;
     add_event(module, '>', on ? 'Y' : 'N', now_ms);
     *frame = (BtModuleFrame){.bytes = {'C', 'Y', '0', on ? STREAM_ON_LEVEL : 0, 0},
                              .length = COMMAND_SIZE};
@@ -614,6 +627,7 @@ static void stream_frame(BtModule *module, bool on, uint32_t now_ms, BtModuleFra
 
 static void notice_frame(BtModule *module, uint8_t notice, uint32_t now_ms, BtModuleFrame *frame)
 {
+    module->last_query_ms = now_ms;
     add_event(module, '>', notice == PLAY_NOTICE ? '6' : '7', now_ms);
     *frame = (BtModuleFrame){.bytes = {'C', notice, '0', '0', 0}, .length = COMMAND_SIZE};
 }

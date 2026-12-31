@@ -35,6 +35,7 @@
 #include "neodial/alarm_panel.h"
 #include "neodial/awake.h"
 #include "neodial/block_view.h"
+#include "neodial/bt_log.h"
 #include "neodial/bt_menu.h"
 #include "neodial/catalog.h"
 #include "neodial/chrome.h"
@@ -786,12 +787,31 @@ static void open_bluetooth(void)
     push(SCREEN_BLUETOOTH);
 }
 
+static void show_volume(void)
+{
+    app.volume_turn_until_ms = app.now_ms + DIAL_VOLUME_MS;
+    if (!app.display_on) {
+        return;
+    }
+    if (top() == SCREEN_NOW_PLAYING) {
+        dial_show_volume(&app.now_playing.dial, playback().volume, app.now_ms);
+    } else {
+        app.volume_until_ms = app.now_ms + CHROME_VOLUME_MS;
+    }
+}
+
 static void step_bluetooth(void)
 {
+    uint8_t volume = app.player.volume;
     app.bluetooth.toast_text[0] = '\0';
     app.bluetooth.sounding = sounding();
     app.bluetooth.sound_stopped = false;
     bluetooth_link_step(&app.bluetooth, &app.player, app.now_ms);
+    bt_log_step(&app.player, app.now_ms);
+    if (app.player.volume != volume) {
+        show_volume();
+        app.dirty = true;
+    }
     if (app.bluetooth.sound_stopped) {
         (void)sounder_toggle(&app.sounder, &app.player);
     }
@@ -1097,6 +1117,14 @@ static bool spoken_row(void *context, int index, ListRow *row)
 static void play_spoken(const SpokenList *list, const RowList *rows, const char *kind,
                         const char *name)
 {
+    if (!app.radio.active &&
+        spoken_list_playing(list, library(), &app.player, rows->list.selected)) {
+        if (playback().state == PLAYER_PAUSED) {
+            player_toggle_pause(&app.player);
+        }
+        open_now_playing();
+        return;
+    }
     leave_radio();
     if (!spoken_list_play(list, library(), &app.spoken, &app.player, rows->list.selected)) {
         show_toast("Can't play this");
@@ -1210,8 +1238,11 @@ static void play_from_library(LibraryPick pick)
         open_now_playing();
         return;
     }
-    if (!play_list((PlayerListStart){
-            .source = pick.source, .position = pick.position, .seed = app.now_ms})) {
+    PlayerListStart start = {
+        .source = pick.source, .position = pick.position, .seed = app.now_ms, .in_order = true};
+    if (!app.radio.active && player_keep_playing(&app.player, start)) {
+        app.player.shuffle = SHUFFLE_OFF;
+    } else if (!play_list(start)) {
         return;
     }
     library_menu_context(library_menu_top(&app.library_menu), app.context, sizeof app.context);
@@ -1653,15 +1684,7 @@ static void volume_step(int delta)
         return;
     }
     player_change_volume(&app.player, delta);
-    app.volume_turn_until_ms = app.now_ms + DIAL_VOLUME_MS;
-    if (!app.display_on) {
-        return;
-    }
-    if (top() == SCREEN_NOW_PLAYING) {
-        dial_show_volume(&app.now_playing.dial, playback().volume, app.now_ms);
-    } else {
-        app.volume_until_ms = app.now_ms + CHROME_VOLUME_MS;
-    }
+    show_volume();
 }
 
 static bool can_go_next(PlayerStatus status)

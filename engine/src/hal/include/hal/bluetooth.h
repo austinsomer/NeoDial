@@ -41,6 +41,7 @@ typedef struct HalBluetoothLink {
     uint8_t recent_length;
     uint8_t recent[HAL_BLUETOOTH_RECENT_CAPACITY];
     uint8_t event_count;
+    uint8_t event_total;
     char events[HAL_BLUETOOTH_EVENT_CAPACITY][2];
     uint8_t gaps[HAL_BLUETOOTH_EVENT_CAPACITY];
 } HalBluetoothLink;
@@ -50,6 +51,8 @@ typedef struct HalBluetoothRemote {
     uint8_t pauses;
     uint8_t nexts;
     uint8_t previouses;
+    uint8_t louder;
+    uint8_t quieter;
 } HalBluetoothRemote;
 
 typedef struct HalBluetoothStatus {

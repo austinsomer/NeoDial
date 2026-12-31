@@ -293,6 +293,17 @@ bool player_play_list(Player *player, BrowseQuery source, uint32_t position, uin
     return player_play_from(player, start);
 }
 
+static PlayQueuePlan plan_for(const Player *player, PlayerListStart start, uint16_t track)
+{
+    return (PlayQueuePlan){.source = start.source,
+                           .anchor_track = track,
+                           .shuffle = start.in_order   ? SHUFFLE_OFF
+                                      : start.shuffled ? SHUFFLE_SONGS
+                                                       : player->shuffle,
+                           .seed = start.seed,
+                           .anchor_position = start.position};
+}
+
 bool player_play_from(Player *player, PlayerListStart start)
 {
     BrowseItem item;
@@ -301,16 +312,35 @@ bool player_play_from(Player *player, PlayerListStart start)
         return false;
     }
     player->from_up_next = false;
-    PlayQueuePlan plan = {.source = start.source,
-                          .anchor_track = item.index,
-                          .shuffle = start.in_order   ? SHUFFLE_OFF
-                                     : start.shuffled ? SHUFFLE_SONGS
-                                                      : player->shuffle,
-                          .seed = start.seed,
-                          .anchor_position = start.position};
+    PlayQueuePlan plan = plan_for(player, start, item.index);
     if (!play_queue_build(&player->queue, player->library, plan) ||
         !start_playable(player, 0, 1, player->repeat == REPEAT_ALL)) {
         return false;
+    }
+    save_later(player);
+    return true;
+}
+
+bool player_keep_playing(Player *player, PlayerListStart start)
+{
+    BrowseItem item;
+    if (!player->has_track || player->state == PLAYER_IDLE ||
+        !browse_item(player->library, start.source, start.position, &item) ||
+        item.kind != BROWSE_ITEM_TRACK || item.index != player->track) {
+        return false;
+    }
+    if (player->has_next && !hal_audio_queue_next(NULL, 0)) {
+        return true;
+    }
+    player->has_next = false;
+    PlayQueue before = player->queue;
+    if (!play_queue_build(&player->queue, player->library, plan_for(player, start, item.index))) {
+        player->queue = before;
+    } else {
+        player->from_up_next = false;
+    }
+    if (player->loaded) {
+        queue_upcoming(player);
     }
     save_later(player);
     return true;

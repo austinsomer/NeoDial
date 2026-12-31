@@ -32,6 +32,8 @@ bool spoken_list_row(const SpokenList *list, const Library *library, const Spoke
                      int index, ListRow *row);
 bool spoken_list_play(const SpokenList *list, const Library *library, const SpokenStore *store,
                       Player *player, int index);
+bool spoken_list_playing(const SpokenList *list, const Library *library, const Player *player,
+                         int index);
 SpokenSummary spoken_list_summary(const Library *library, const SpokenStore *store,
                                   SpokenKind kind);
 void spoken_upper(char *text);

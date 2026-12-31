@@ -371,6 +371,25 @@ static void changing_shuffle_keeps_the_current_track_playing(void)
     CHECK(fake_hal_audio_queued_path() != NULL);
 }
 
+static void choosing_the_playing_track_in_another_list_keeps_the_sound(void)
+{
+    Player *started = playing(0);
+    PlayerListStart start = {.source = browse_root_query(BROWSE_ALL_SONGS), .in_order = true};
+    BrowseItem item;
+    while (browse_item(started->library, start.source, start.position, &item) &&
+           item.index != HELLS_BELLS) {
+        start.position++;
+    }
+    fake_hal_audio_set_position(42000);
+    CHECK(player_keep_playing(started, start));
+    CHECK_EQUAL(1, fake_hal_audio_play_count());
+    CHECK_EQUAL(42000, player_status(started).position_ms);
+    CHECK_EQUAL(BROWSE_ALL_SONGS, started->queue.plan.source.kind);
+    start.position = start.position == 0 ? 1 : 0;
+    CHECK(!player_keep_playing(started, start));
+    CHECK_EQUAL(1, fake_hal_audio_play_count());
+}
+
 static void a_saved_session_resumes_paused_at_its_position(void)
 {
     Player *started = playing(1);
@@ -666,6 +685,7 @@ int main(void)
         TEST_CASE(starting_with_nothing_plugged_in_still_plays),
         TEST_CASE(volume_changes_are_clamped_and_sent),
         TEST_CASE(changing_shuffle_keeps_the_current_track_playing),
+        TEST_CASE(choosing_the_playing_track_in_another_list_keeps_the_sound),
         TEST_CASE(a_saved_session_resumes_paused_at_its_position),
         TEST_CASE(a_session_from_another_library_is_ignored),
         TEST_CASE(the_session_is_saved_regularly_while_playing),

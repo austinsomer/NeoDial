@@ -610,6 +610,36 @@ static void the_same_odd_status_letter_twice_means_the_link_dropped(void)
     CHECK_EQUAL(HAL_BLUETOOTH_READY, module.status.state);
 }
 
+static void a_link_lost_while_streaming_shows_within_seconds(void)
+{
+    BtModuleFrame frame;
+    connected_for(START_MS + 400);
+    uint32_t now_ms = START_MS + 5000;
+    bt_module_set_stream(&module, true, now_ms, &frame);
+    receive_text("CP", now_ms + 4000);
+    settle(now_ms + 4000);
+    uint32_t lost_ms = now_ms + 4000;
+    for (now_ms = lost_ms; now_ms < lost_ms + 20000; now_ms += 10) {
+        if (poll(now_ms, &frame) && frame.bytes[1] == 'Q') {
+            receive_text("CQI", now_ms + 1);
+        }
+        if (module.status.state != HAL_BLUETOOTH_CONNECTED) {
+            break;
+        }
+    }
+    CHECK_EQUAL(HAL_BLUETOOTH_READY, module.status.state);
+    CHECK(now_ms - lost_ms <= 7000);
+}
+
+static void volume_reports_are_counted(void)
+{
+    connected_for(START_MS + 400);
+    receive_text("CUCUCD", START_MS + 500);
+    settle(START_MS + 500);
+    CHECK_EQUAL(2, module.status.remote.louder);
+    CHECK_EQUAL(1, module.status.remote.quieter);
+}
+
 static void a_connected_reply_in_between_keeps_the_link(void)
 {
     connected_for(START_MS + 400);
@@ -888,14 +918,13 @@ static void the_message_log_holds_twelve_entries(void)
     CHECK_EQUAL('K', link->events[HAL_BLUETOOTH_EVENT_CAPACITY - 1][0]);
 }
 
-static void a_play_report_pauses_status_queries_for_fifty_seconds(void)
+static void a_play_report_pauses_status_queries_for_a_moment(void)
 {
     BtModuleFrame frame;
     connected_for(START_MS + 400);
     uint32_t heard_ms = START_MS + 500 + BT_MODULE_SILENCE_MS;
     receive_text("CP", START_MS + 500);
     settle(START_MS + 500);
-    CHECK(!poll(heard_ms + BT_MODULE_QUERY_PERIOD_MS * 2, &frame));
     CHECK(!poll(heard_ms + BT_MODULE_QUERY_PAUSE_MS - 1, &frame));
     CHECK(poll(heard_ms + BT_MODULE_QUERY_PAUSE_MS, &frame));
     CHECK(frame_is(&frame, "CQ00"));
@@ -1116,6 +1145,8 @@ int main(void)
         TEST_CASE(chok_connects_the_picked_device),
         TEST_CASE(a_connected_module_is_still_asked_for_its_status),
         TEST_CASE(the_same_odd_status_letter_twice_means_the_link_dropped),
+        TEST_CASE(a_link_lost_while_streaming_shows_within_seconds),
+        TEST_CASE(volume_reports_are_counted),
         TEST_CASE(a_connected_reply_in_between_keeps_the_link),
         TEST_CASE(a_garbled_status_byte_never_drops_the_link),
         TEST_CASE(an_unknown_frame_is_logged),
@@ -1127,7 +1158,7 @@ int main(void)
         TEST_CASE(scan_and_stop_commands_are_kept_but_status_polls_are_not),
         TEST_CASE(the_message_log_holds_twelve_entries),
         TEST_CASE(a_new_link_is_told_the_stream_is_off),
-        TEST_CASE(a_play_report_pauses_status_queries_for_fifty_seconds),
+        TEST_CASE(a_play_report_pauses_status_queries_for_a_moment),
         TEST_CASE(a_play_report_after_clok_means_connected),
         TEST_CASE(a_play_report_before_a_link_keeps_the_status_poll),
         TEST_CASE(ctok_after_clok_clears_the_pairing),

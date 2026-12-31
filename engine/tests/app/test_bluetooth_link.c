@@ -549,6 +549,21 @@ static void the_buds_skip_tracks(void)
     CHECK_EQUAL(first, player.track);
 }
 
+static void the_buds_change_the_volume(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    int before = player.volume;
+    fake_hal_bluetooth()->remote.louder += 3;
+    fake_hal_bluetooth()->remote.quieter++;
+    step(START_MS + 100 + BLUETOOTH_LINK_ECHO_MS + BLUETOOTH_LINK_OPEN_MS);
+    CHECK_EQUAL(before + 2, player.volume);
+}
+
 static void presses_from_before_the_connection_are_ignored(void)
 {
     fresh();
@@ -851,6 +866,7 @@ int main(void)
         TEST_CASE(a_pause_from_the_buds_says_so),
         TEST_CASE(a_play_report_does_not_resume_what_the_player_paused),
         TEST_CASE(the_buds_skip_tracks),
+        TEST_CASE(the_buds_change_the_volume),
         TEST_CASE(presses_from_before_the_connection_are_ignored),
         TEST_CASE(losing_the_buds_pauses_playback),
         TEST_CASE(an_unused_module_switches_itself_off),
