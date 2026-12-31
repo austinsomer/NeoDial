@@ -1,42 +1,51 @@
 # NeoDial
 
-> This is a personal fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial). It adds themes with a live spectrum, a choice of lock screen, playlists on Home with a shuffle row, volume levelling, support for the Neo's clock chip and smoother scrolling, and leaves out the Shelf. See [Themes](docs/themes.md). It has no releases of its own: the download links below go to the original project.
+Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around its wheel. A pointer stays still and the content moves under it, one step per click. Turning only looks; pressing OK acts.
 
-Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around its wheel. An orange pointer stays still and the content moves under it, one step per click. Turning only looks; pressing OK acts.
+This is austinsomer's fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial), with its own features and [its own releases](https://github.com/austinsomer/NeoDial/releases). [What's new and what's next](CHANGELOG.md).
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/home.gif" width="180" alt="Home: turning the dial of sources"><br>Home</td>
-    <td align="center"><img src="docs/images/now-playing.gif" width="180" alt="Now Playing: the dial of controls rising"><br>Now Playing</td>
-    <td align="center"><img src="docs/images/radio.gif" width="180" alt="Radio: tuning between stations through static"><br>Radio</td>
+    <td align="center"><img src="docs/images/home.gif" width="200" alt="Home: turning the dial of sources"><br>Home</td>
+    <td align="center"><img src="docs/images/now-playing.gif" width="200" alt="Now Playing: the dial of controls rising over the cover"><br>Now Playing</td>
+    <td align="center"><img src="docs/images/spectrum.gif" width="200" alt="Now Playing with the live spectrum"><br>Live spectrum</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/radio.gif" width="200" alt="Radio: tuning between stations through static"><br>Radio</td>
+    <td align="center"><img src="docs/images/equalizer.gif" width="200" alt="Equalizer: presets, files and seven bands"><br>Equalizer</td>
+    <td align="center"><img src="docs/images/themes.gif" width="200" alt="Themes: each one shows as the wheel turns"><br>Themes</td>
   </tr>
 </table>
 
-Recorded in the simulator with an invented library. The screens are the same on the player.
+Recorded in the simulator with an invented library. The pictures show the `next` branch, so a feature marked "next release" in the changelog isn't in the download yet.
 
 NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi Audio and DAP Neo are trademarks of their owner. Installing it is at your own risk; read [Going back to the stock firmware](docs/going-back-to-stock.md) first.
 
 ## What it does
 
-- **Home** is a dial of sources, each with a live readout: Library, Playlists, Playing, Radio, Books, Podcasts and Settings.
-- **Library** lists songs, artists, album artists, albums, genres, playlists and folders, with fast A–Z jumps.
-- **Now Playing** shows the cover. Turn the wheel and a dial of controls rises: play/pause, position, queue, shuffle/repeat and favourite.
+- **Home** is a dial of sources, each with a live readout: Library, Playlists, Playing, Radio, Books, Podcasts, Utilities and Settings.
+- **Library** lists songs, artists, album artists, albums, genres, playlists and folders, with fast A–Z jumps. You can make and change playlists on the player.
+- **Now Playing** shows the cover or a live spectrum. Turn the wheel and a dial of controls rises: play/pause, position, queue, shuffle/repeat and favourite.
 - **Radio** turns your own music into stations that play on a schedule. You tune between them through static.
-- **Books and Podcasts** come from `Audiobooks` and `Podcasts` folders and remember where you stopped.
+- **Books and Podcasts** come from `Audiobooks` and `Podcasts` folders and remember where you stopped. Holding a volume button jumps 30 seconds ahead or 15 seconds back.
+- **Equalizer**: presets, seven bands you set yourself, and correction files for your headphones, for example from [AutoEq](https://github.com/jaakkopasanen/AutoEq).
+- **Bluetooth** headphones, with their own play and pause buttons. Music can go on by itself when they reconnect.
+- **Utilities**: an alarm that wakes you with a tone or music, sleep sounds and a sleep timer.
 - **USB DAC** makes the Neo a sound card for a computer or phone, with the wheel as its volume knob.
-- It also has Bluetooth headphones, an equalizer, a sleep timer, a choice of themes and a clock you set on the player.
+- **[Themes](docs/themes.md)**: eleven, with a lock screen that shows the cover or the spectrum.
+- Volume levelling, a clock, and battery and charging displays.
 - It plays FLAC, ALAC, MP3, AAC, Opus, Ogg Vorbis, QOA and WAV.
 
 ## Installing
 
 1. **Back up your stock firmware first** ([how](docs/going-back-to-stock.md)).
-2. Download `DP3_Vnnn.IMG` from the [latest release](https://github.com/BasilSkyWalk/NeoDial/releases/latest).
+2. Download `DP3_Vnnn.IMG` from the [latest release](https://github.com/austinsomer/NeoDial/releases/latest).
 3. Connect the Neo over USB and copy the file to the top level of its internal storage (not the microSD card).
 4. Eject, unplug, and switch the Neo off and on. The stock firmware installs it and NeoDial starts.
 
-To update, copy the new file the same way while NeoDial runs, then eject and unplug. NeoDial installs it and switches off.
+To update, copy the new file the same way while NeoDial runs, then eject and unplug. NeoDial installs it and restarts. It waits if the battery is under 20%.
 
-Each release also carries Fosi Audio's official stock firmware, passed on with their permission. It's for emergencies only: recovering a player that won't start, or going back to stock when something went wrong.
+These releases hold only NeoDial. Fosi Audio's official stock firmware, for recovering a player that won't start, is with the [original project's releases](https://github.com/BasilSkyWalk/NeoDial/releases).
 
 The [user guide](docs/user-guide.md) covers the controls and everything else.
 

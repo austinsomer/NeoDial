@@ -12,7 +12,7 @@ NeoDial is unofficial. It isn't made, endorsed or supported by Fosi Audio.
 
 ## Installing
 
-1. Download the latest `DP3_Vnnn.IMG` from the releases page.
+1. Download the latest `DP3_Vnnn.IMG` from the [releases page](https://github.com/austinsomer/NeoDial/releases/latest).
 2. Connect the Neo to your computer with a data USB cable, and copy the file to the top level of its internal storage, not the microSD card. On a Mac, also delete the `._DP3_Vnnn.IMG` file macOS leaves next to it, if you can see it.
 3. Eject, unplug, and switch the Neo off and on. The stock firmware installs the file, deletes it and starts NeoDial.
 
