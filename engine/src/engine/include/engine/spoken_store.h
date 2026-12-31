@@ -11,6 +11,7 @@
 #include "playback/spoken.h"
 
 extern const char SPOKEN_STORE_PATH[];
+extern const char SPOKEN_STORE_SPARE_PATH[];
 
 enum {
     SPOKEN_PUT_INTERVAL_MS = 5000,

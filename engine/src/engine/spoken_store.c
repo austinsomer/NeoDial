@@ -7,6 +7,7 @@
 #include "hal/storage.h"
 
 const char SPOKEN_STORE_PATH[] = "/.echo/bookmarks.bin";
+const char SPOKEN_STORE_SPARE_PATH[] = "/.echo/bookmarks2.bin";
 
 enum {
     TIME_CAPACITY = 16
@@ -18,29 +19,29 @@ static bool track_path(const Library *library, uint16_t track, LibraryTrack *rec
            library_read_string(library, record->path, path, PLAYER_PATH_CAPACITY);
 }
 
-static bool read_bookmarks(uint8_t *bytes, uint32_t *length)
+ECHO_STARTUP_CODE static bool read_bookmarks(const char *path, Bookmarks *bookmarks)
 {
     HalFile file;
-    if (!hal_file_open(&file, SPOKEN_STORE_PATH)) {
+    uint8_t bytes[BOOKMARKS_FILE_CAPACITY];
+    if (!hal_file_open(&file, path)) {
         return false;
     }
-    *length = file.size < BOOKMARKS_FILE_CAPACITY ? file.size : BOOKMARKS_FILE_CAPACITY;
-    bool read = hal_file_read(file, 0, bytes, *length);
+    uint32_t length = file.size < BOOKMARKS_FILE_CAPACITY ? file.size : BOOKMARKS_FILE_CAPACITY;
+    bool read = hal_file_read(file, 0, bytes, length);
     hal_file_close(&file);
-    return read;
+    return read && bookmarks_decode(bytes, length, bookmarks);
 }
 
 ECHO_STARTUP_CODE void spoken_store_load(SpokenStore *store, const Library *library)
 {
-    uint8_t bytes[BOOKMARKS_FILE_CAPACITY];
-    uint32_t length = 0;
     store->library = library;
     store->follow = (SpokenFollow){.known = false, .active = false};
     store->last_state = PLAYER_IDLE;
     store->dirty = false;
     store->last_put_ms = 0;
     store->last_save_ms = 0;
-    if (!read_bookmarks(bytes, &length) || !bookmarks_decode(bytes, length, &store->bookmarks)) {
+    if (!read_bookmarks(SPOKEN_STORE_PATH, &store->bookmarks) &&
+        !read_bookmarks(SPOKEN_STORE_SPARE_PATH, &store->bookmarks)) {
         bookmarks_clear(&store->bookmarks);
     }
 }
@@ -49,6 +50,7 @@ static void save(SpokenStore *store, uint32_t now_ms)
 {
     uint8_t bytes[BOOKMARKS_FILE_CAPACITY];
     uint32_t length = bookmarks_encode(&store->bookmarks, bytes);
+    (void)hal_file_write(SPOKEN_STORE_SPARE_PATH, bytes, length);
     (void)hal_file_write(SPOKEN_STORE_PATH, bytes, length);
     store->dirty = false;
     store->last_save_ms = now_ms;
