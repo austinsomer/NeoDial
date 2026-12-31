@@ -32,7 +32,6 @@ typedef struct UsbShared {
     bool flash_rewritten;
     bool dac_volume_known;
     uint8_t dac_volume;
-    uint16_t clock_before;
 } UsbShared;
 
 typedef struct UsbStorageOutcome {

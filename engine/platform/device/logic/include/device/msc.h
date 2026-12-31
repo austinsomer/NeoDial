@@ -103,7 +103,6 @@ typedef struct Msc {
     uint32_t stream_failures[MSC_MAX_LUNS];
     ReadStream read_stream;
     uint32_t read_stream_failures[MSC_MAX_LUNS];
-    char revision[5];
 } Msc;
 
 void msc_init(Msc *msc, const MscLun *luns, uint8_t count);

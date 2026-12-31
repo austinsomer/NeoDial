@@ -105,7 +105,6 @@ static const UsbOverlayEntry *load_usb_code(void)
 static void run_usb_session(void)
 {
     board_stall_pause(true);
-    usb_session_shared()->clock_before = (uint16_t)hal_system_clock_mhz();
     if (hal_system_clock_mhz() < COPY_CLOCK_MHZ && !hal_system_set_clock_mhz(COPY_CLOCK_MHZ)) {
         raise_clock_for_usb();
     }

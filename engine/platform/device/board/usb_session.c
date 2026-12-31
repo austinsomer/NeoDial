@@ -82,13 +82,9 @@ static void prepare_luns(void)
     };
     card_present = card_ready;
     msc_init(&msc, luns, LUN_COUNT);
-    bool fast = card_ready && sd_speed_up(write_buffer, WRITE_BUFFER_SECTORS);
-    /* For the test builds, as the drive's revision: the clock the session found and whether the
-       card runs fast ("200F"). */
-    for (uint32_t index = 0, left = shared->clock_before; index < 3; index++, left /= 10) {
-        msc.revision[2 - index] = (char)('0' + left % 10);
+    if (card_ready) {
+        (void)sd_speed_up(write_buffer, WRITE_BUFFER_SECTORS);
     }
-    msc.revision[3] = fast ? 'F' : ' ';
     msc_use_write_buffer(&msc, write_buffer, WRITE_BUFFER_SECTORS);
 }
 

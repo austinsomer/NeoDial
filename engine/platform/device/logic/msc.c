@@ -48,6 +48,8 @@ enum {
 
 static const uint8_t INQUIRY_HEADER[8] = {0x00, 0x80, 0x02, 0x02, 31, 0, 0, 0};
 
+static const char INQUIRY_REVISION[] = "0.1 ";
+
 static uint32_t le32(const uint8_t *bytes)
 {
     return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16 |
@@ -77,10 +79,7 @@ static void put_le32(uint8_t *bytes, uint32_t value)
 
 void msc_init(Msc *msc, const MscLun *luns, uint8_t count)
 {
-    *msc = (Msc){.lun_count = count,
-                 .stats = {.last_failed_lba = UINT32_MAX},
-                 .write_sectors = 1,
-                 .revision = "0.1 "};
+    *msc = (Msc){.lun_count = count, .stats = {.last_failed_lba = UINT32_MAX}, .write_sectors = 1};
     for (uint8_t index = 0; index < MSC_MAX_LUNS; index++) {
         msc->stats.last_written_lba[index] = UINT32_MAX;
     }
@@ -210,7 +209,7 @@ static void inquiry(Msc *msc, const MscLun *lun, const uint8_t *block)
     }
     fill_upper_text(msc->response + 8, ECHO_PRODUCT_NAME, 8);
     fill_text(msc->response + 16, lun->product, MSC_PRODUCT_LENGTH);
-    fill_text(msc->response + 32, msc->revision, 4);
+    fill_text(msc->response + 32, INQUIRY_REVISION, 4);
     respond(msc, MSC_RESPONSE_CAPACITY);
 }
 
