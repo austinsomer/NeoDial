@@ -2,9 +2,11 @@
 
 Every release stays available under [Releases](https://github.com/austinsomer/NeoDial/releases), so you can go back to an earlier one. Changes that are finished but not released yet are listed first. They are on the `next` branch.
 
-## Next release (1.2.33)
+## Next release
 
-Being tested on the player before it is released.
+Nothing yet.
+
+## 1.2.33 (2026-12-31)
 
 ### New
 - Equalizer files for your headphones: put Equalizer APO text files, such as AutoEq's, in a folder called `EQ` on the card.

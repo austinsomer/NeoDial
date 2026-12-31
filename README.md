@@ -17,7 +17,7 @@ This is austinsomer's fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSky
   </tr>
 </table>
 
-Recorded in the simulator with an invented library. The pictures show the `next` branch, so a feature marked "next release" in the changelog isn't in the download yet.
+Recorded in the simulator with an invented library.
 
 NeoDial is unofficial: it isn't made, endorsed or supported by Fosi Audio. Fosi Audio and DAP Neo are trademarks of their owner. Installing it is at your own risk; read [Going back to the stock firmware](docs/going-back-to-stock.md) first.
 
