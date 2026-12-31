@@ -437,6 +437,22 @@ static void volume_levelling_starts_off_and_goes_round(void)
     }
 }
 
+static void playing_on_after_reconnecting_can_be_turned_off(void)
+{
+    Prefs prefs = prefs_defaults();
+    Setup setup = {.prefs = &prefs};
+    ListRow row = {.valid = false};
+    CHECK(setup_row(&setup, SETUP_RECONNECT, &row));
+    CHECK(strcmp(row.value, "Play on") == 0);
+    CHECK_EQUAL(SETUP_CHANGED, setup_press(&setup, SETUP_RECONNECT));
+    CHECK(prefs.stay_paused);
+    uint8_t bytes[PREFS_BYTES];
+    prefs_encode(&prefs, bytes);
+    Prefs back = prefs_defaults();
+    CHECK(prefs_decode(bytes, sizeof bytes, &back));
+    CHECK(back.stay_paused);
+}
+
 static void usb_mode_switches_between_storage_and_dac(void)
 {
     Stations stations = {.count = 0};
@@ -510,6 +526,7 @@ int main(void)
         the_field_being_set_shows_between_arrows,
         auto_off_steps_through_its_choices,
         volume_levelling_starts_off_and_goes_round,
+        playing_on_after_reconnecting_can_be_turned_off,
         usb_mode_switches_between_storage_and_dac,
         asking_when_connected_starts_on_and_turns_off,
     };

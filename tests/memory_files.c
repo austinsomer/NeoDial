@@ -126,3 +126,22 @@ bool hal_file_write(const char *path, const void *bytes, uint32_t length)
            hal_file_grow(path, length) == HAL_RESERVE_EXISTS &&
            hal_file_write_at(path, 0, bytes, length);
 }
+
+bool hal_dir_open(HalDir *dir, const char *path)
+{
+    (void)dir;
+    (void)path;
+    return false;
+}
+
+bool hal_dir_next(HalDir *dir, HalDirEntry *entry)
+{
+    (void)dir;
+    (void)entry;
+    return false;
+}
+
+void hal_dir_close(HalDir *dir)
+{
+    (void)dir;
+}

@@ -983,6 +983,78 @@ static void forgetting_disconnects_and_clears_the_device(void)
     CHECK(summary_is("On"));
 }
 
+static void buds_that_come_back_play_on(void)
+{
+    fresh();
+    player.resumes = true;
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    ready();
+    step(START_MS + 200);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    connect_to(&BUDS);
+    step(START_MS + 5000);
+    CHECK_EQUAL(PLAYER_PLAYING, player.state);
+}
+
+static void buds_that_come_back_stay_quiet_when_not_wanted(void)
+{
+    fresh();
+    player.resumes = true;
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    player.resumes = false;
+    ready();
+    step(START_MS + 200);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    connect_to(&BUDS);
+    step(START_MS + 5000);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+}
+
+static void disconnecting_by_hand_does_not_play_on_later(void)
+{
+    fresh();
+    player.resumes = true;
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    bluetooth_link_choose(&link, 0, START_MS + 150);
+    ready();
+    step(START_MS + 200);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    connect_to(&BUDS);
+    step(START_MS + 5000);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+}
+
+static void a_pause_from_before_the_buds_went_stays(void)
+{
+    fresh();
+    player.resumes = true;
+    save(true, &BUDS);
+    start();
+    connect_to(&BUDS);
+    play();
+    step(START_MS + 100);
+    player_toggle_pause(&player);
+    step(START_MS + 150);
+    ready();
+    step(START_MS + 200);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+    connect_to(&BUDS);
+    step(START_MS + 5000);
+    CHECK_EQUAL(PLAYER_PAUSED, player.state);
+}
+
 int main(void)
 {
     const TestCase cases[] = {
@@ -1022,6 +1094,10 @@ int main(void)
         TEST_CASE(the_buds_change_the_volume),
         TEST_CASE(presses_from_before_the_connection_are_ignored),
         TEST_CASE(losing_the_buds_pauses_playback),
+        TEST_CASE(a_pause_from_before_the_buds_went_stays),
+        TEST_CASE(disconnecting_by_hand_does_not_play_on_later),
+        TEST_CASE(buds_that_come_back_stay_quiet_when_not_wanted),
+        TEST_CASE(buds_that_come_back_play_on),
         TEST_CASE(an_unused_module_switches_itself_off),
         TEST_CASE(browsing_wakes_a_dozing_module),
         TEST_CASE(pressing_play_wakes_a_dozing_module),

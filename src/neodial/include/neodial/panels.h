@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "engine/equalizer_files.h"
 #include "engine/library_store.h"
 #include "engine/player.h"
 #include "library/library_browse.h"
@@ -28,6 +29,8 @@ typedef enum PanelKind {
     PANEL_PLAYLIST_DELETE,
     PANEL_UTILITIES,
     PANEL_SOUNDS,
+    PANEL_EQUALIZER,
+    PANEL_EQUALIZER_BANDS,
     PANEL_ALARM,
     PANEL_ALARM_SOUND,
     PANEL_ALARM_LIST
@@ -66,6 +69,7 @@ typedef struct Panels {
     uint32_t names_taken;
     int32_t last_playlist;
     AlarmSource alarm_source;
+    EqualizerFileList equalizer_files;
     bool editing;
     int field;
     char note[PANEL_NOTE_BYTES];
@@ -79,6 +83,7 @@ typedef struct PanelHost {
     Sounder *sounder;
     SleepTimer *sleep;
     Alarm *alarm;
+    EqualizerStore *equalizer;
     Prefs *prefs;
     uint32_t now_ms;
     uint32_t now_seconds;

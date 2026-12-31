@@ -25,6 +25,7 @@ add_library(neodial_extras STATIC
     station_editor.c
     ../extras/alarm.c
     ../extras/alarm_panel.c
+    ../extras/equalizer_panel.c
     ../extras/home_dial.c
     ../extras/panels.c
     ../extras/playlist_file.c
@@ -39,6 +40,7 @@ if(NEODIAL_BLUETOOTH_LOG)
 endif()
 target_link_libraries(neodial_extras PRIVATE neodial_app echo_options echo_compact)
 if(CMAKE_CROSSCOMPILING)
+    target_sources(neodial_extras PRIVATE ${PROJECT_SOURCE_DIR}/engine/src/engine/equalizer_files.c)
     target_compile_options(neodial_extras PRIVATE -fno-lto -g)
 endif()
 

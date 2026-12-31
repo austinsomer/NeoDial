@@ -16,6 +16,7 @@ enum {
     PLAYER_DEFAULT_VOLUME = 12,
     PLAYER_RESTART_THRESHOLD_MS = 3000,
     PLAYER_SAVE_INTERVAL_MS = 15000,
+    PLAYER_HEADPHONES_SETTLE_MS = 1000,
     PLAYER_PATH_CAPACITY = 260
 };
 
@@ -31,6 +32,12 @@ typedef enum PlayerNextSource {
     PLAYER_NEXT_FROM_UP_NEXT,
     PLAYER_NEXT_SAME_SONG
 } PlayerNextSource;
+
+typedef enum PlayerHeadphones {
+    PLAYER_HEADPHONES_KEPT,
+    PLAYER_HEADPHONES_UNPLUGGED,
+    PLAYER_HEADPHONES_DISCONNECTED
+} PlayerHeadphones;
 
 typedef struct PlayerResume {
     uint32_t (*position_for)(void *context, uint16_t track);
@@ -70,6 +77,9 @@ typedef struct Player {
     uint32_t last_save_ms;
     bool save_pending;
     HalAudioJack jack;
+    uint32_t jack_ms;
+    PlayerHeadphones lost;
+    bool resumes;
     uint32_t refusal_count;
     HalAudioRefusal refusal;
     bool spoken;
@@ -87,6 +97,8 @@ bool player_keep_playing(Player *player, PlayerListStart start);
 void player_set_resume(Player *player, PlayerResume resume);
 void player_jump(Player *player, int32_t delta_ms);
 void player_toggle_pause(Player *player);
+void player_headphones_lost(Player *player, PlayerHeadphones lost);
+void player_headphones_back(Player *player, PlayerHeadphones lost);
 void player_skip(Player *player, int direction);
 void player_seek(Player *player, uint32_t position_ms);
 void player_change_volume(Player *player, int delta);

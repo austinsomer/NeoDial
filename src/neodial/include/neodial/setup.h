@@ -16,6 +16,7 @@ typedef enum SetupRow {
     SETUP_STATIONS,
     SETUP_EQUALIZER,
     SETUP_LEVELLING,
+    SETUP_RECONNECT,
     SETUP_SLEEP,
     SETUP_BLUETOOTH,
     SETUP_BATTERY,
@@ -55,6 +56,7 @@ typedef enum SetupResult {
     SETUP_OPEN_BLUETOOTH,
     SETUP_OPEN_CLOCK,
     SETUP_OPEN_THEMES,
+    SETUP_OPEN_EQUALIZER,
     SETUP_RESCAN_NOW,
     SETUP_LOOK_CHANGED
 } SetupResult;
@@ -97,5 +99,6 @@ void setup_sleep_set(SleepTimer *sleep, uint8_t choice, uint32_t now_ms);
 void setup_sleep_next(SleepTimer *sleep, uint32_t now_ms);
 uint32_t setup_sleep_portion(const SleepTimer *sleep, uint32_t now_ms, uint32_t whole);
 bool setup_sleep_ended(SleepTimer *sleep, uint32_t now_ms);
+const char *setup_preset_name(EqualizerPreset preset);
 const char *setup_equalizer_name(const EqualizerStore *equalizer);
 void setup_apply_hardware(const Settings *settings);

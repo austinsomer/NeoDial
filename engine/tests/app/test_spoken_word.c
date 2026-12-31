@@ -107,6 +107,17 @@ static void jumping_past_the_end_starts_the_next_chapter(void)
     CHECK(path_is(fake_hal_audio_playing_path(), SPOKEN_CHAPTER_TWO_PATH));
 }
 
+static void a_paused_book_stays_paused_when_a_jump_reaches_the_next_chapter(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    fake_hal_audio_set_position(SPOKEN_CHAPTER_MS - 10000);
+    player_toggle_pause(&player);
+    player_skip(&player, 1);
+    CHECK_EQUAL(PLAYER_PAUSED, player_status(&player).state);
+    CHECK_EQUAL(spoken_library_track(library, SPOKEN_CHAPTER_TWO_PATH), player.track);
+}
+
 static uint8_t book_file[512];
 static const Mp4BookChapter BOOK_CHAPTERS[] = {
     {0, "Part 1"}, {200000, "Part 2"}, {400000, "Part 3"}};
@@ -474,6 +485,22 @@ static void a_paused_face_asks_for_no_frame(void)
     CHECK_EQUAL(0u, frame_wait_after_drawing_the_face());
 }
 
+static void a_damaged_bookmark_file_is_read_from_its_spare(void)
+{
+    static const uint8_t DAMAGE[] = {0, 0, 0, 0, 0, 0, 0, 0};
+    start();
+    play(SPOKEN_CHAPTER_TWO_PATH, true);
+    follow(0);
+    fake_hal_audio_set_position(MIDWAY_MS);
+    player_toggle_pause(&player);
+    follow(1000);
+    CHECK(hal_file_write(SPOKEN_STORE_PATH, DAMAGE, sizeof DAMAGE));
+    spoken_store_load(&store, library);
+    Bookmark found;
+    CHECK(bookmarks_find(&store.bookmarks, spoken_bookmark_key(SPOKEN_CHAPTER_TWO_PATH), &found));
+    CHECK_EQUAL(MIDWAY_MS, found.position_ms);
+}
+
 int main(void)
 {
     library = spoken_library_open(&spoken);
@@ -481,9 +508,11 @@ int main(void)
         TEST_CASE(books_play_in_order_even_with_shuffle_on),
         TEST_CASE(holding_volume_jumps_within_a_chapter),
         TEST_CASE(jumping_past_the_end_starts_the_next_chapter),
+        TEST_CASE(a_paused_book_stays_paused_when_a_jump_reaches_the_next_chapter),
         TEST_CASE(music_still_skips_tracks),
         TEST_CASE(a_chapter_resumes_where_it_stopped),
         TEST_CASE(the_bookmark_is_saved_to_the_card),
+        TEST_CASE(a_damaged_bookmark_file_is_read_from_its_spare),
         TEST_CASE(a_finished_episode_is_marked_played),
         TEST_CASE(a_played_episode_starts_from_the_top),
         TEST_CASE(the_music_lists_leave_out_spoken_word),

@@ -11,6 +11,7 @@ static const char *const ROW_NAMES[SETUP_ROW_COUNT] = {
     [SETUP_STATIONS] = "Radio stations",
     [SETUP_EQUALIZER] = "Equalizer",
     [SETUP_LEVELLING] = "Volume levelling",
+    [SETUP_RECONNECT] = "On reconnect",
     [SETUP_SLEEP] = "Sleep timer",
     [SETUP_BLUETOOTH] = "Bluetooth",
     [SETUP_BATTERY] = "Battery",
@@ -48,8 +49,8 @@ static const GroupInfo GROUPS[SETUP_GROUP_COUNT] = {
                               SETUP_SCREEN_TIMEOUT, SETUP_REDUCE_MOTION, SETUP_BOOKS}},
     [SETUP_GROUP_SOUND] = {"Sound",
                            SETUP_EQUALIZER,
-                           3,
-                           {SETUP_EQUALIZER, SETUP_LEVELLING, SETUP_STATIONS}},
+                           4,
+                           {SETUP_EQUALIZER, SETUP_LEVELLING, SETUP_RECONNECT, SETUP_STATIONS}},
     [SETUP_GROUP_POWER] = {"Power",
                            SETUP_BATTERY,
                            4,
@@ -68,17 +69,18 @@ static const char *const LEVELLINGS[REPLAY_GAIN_COUNT] = {"Off", "By song", "By 
 
 static const uint8_t SLEEP_MINUTES[SETUP_SLEEP_CHOICES] = {0, 15, 30, 45, 60, 90, 120};
 
-static const char *const PRESET_NAMES[] = {"Off",  "Retro",  "Bass",   "Heavy", "Pop",
-                                           "Jazz", "Unique", "Custom", "File"};
+static const char *const PRESET_NAMES[] = {"Off",  "Retro",  "Bass",   "Heavy",    "Pop",
+                                           "Jazz", "Unique", "Custom", "From file"};
+
+const char *setup_preset_name(EqualizerPreset preset)
+{
+    return (size_t)preset < sizeof PRESET_NAMES / sizeof PRESET_NAMES[0] ? PRESET_NAMES[preset]
+                                                                         : "";
+}
 
 const char *setup_equalizer_name(const EqualizerStore *equalizer)
 {
-    EqualizerPreset preset = equalizer->choice.preset;
-    if (preset == EQUALIZER_PRESET_FILE && equalizer->choice.preset_name[0] != '\0') {
-        return equalizer->choice.preset_name;
-    }
-    return (size_t)preset < sizeof PRESET_NAMES / sizeof PRESET_NAMES[0] ? PRESET_NAMES[preset]
-                                                                         : "";
+    return setup_preset_name(equalizer->choice.preset);
 }
 
 void setup_sleep_text(const SleepTimer *sleep, uint32_t now_ms, char *buffer, uint32_t capacity)
@@ -184,6 +186,9 @@ static void value_text(const Setup *setup, int index, StringBuilder *builder)
     case SETUP_LEVELLING:
         string_builder_append(builder,
                               LEVELLINGS[setup->settings->settings.options[OPTION_REPLAY_GAIN]]);
+        return;
+    case SETUP_RECONNECT:
+        string_builder_append(builder, setup->prefs->stay_paused ? "Stay paused" : "Play on");
         return;
     case SETUP_SLEEP: {
         char sleep[24];
@@ -315,15 +320,6 @@ bool setup_menu_row(void *context, int index, ListRow *row)
     return true;
 }
 
-static void next_equalizer(EqualizerStore *equalizer)
-{
-    EqualizerPreset preset = equalizer->choice.preset;
-    equalizer->choice.preset =
-        preset >= EQUALIZER_PRESET_UNIQUE ? EQUALIZER_PRESET_OFF : (EqualizerPreset)(preset + 1);
-    (void)equalizer_store_apply(equalizer);
-    (void)equalizer_store_save(equalizer);
-}
-
 void setup_apply_hardware(const Settings *settings)
 {
     settings_store_apply_hardware(settings);
@@ -386,10 +382,13 @@ SetupResult setup_press(Setup *setup, int index)
     case SETUP_STATIONS:
         return SETUP_OPEN_STATIONS;
     case SETUP_EQUALIZER:
-        next_equalizer(setup->equalizer);
-        return SETUP_CHANGED;
+        return SETUP_OPEN_EQUALIZER;
     case SETUP_LEVELLING:
         next_levelling(setup);
+        return SETUP_CHANGED;
+    case SETUP_RECONNECT:
+        setup->prefs->stay_paused = !setup->prefs->stay_paused;
+        (void)prefs_save(setup->prefs);
         return SETUP_CHANGED;
     case SETUP_SLEEP:
         setup_sleep_next(setup->sleep, setup->now_ms);

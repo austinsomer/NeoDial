@@ -402,7 +402,9 @@ void player_skip(Player *player, int direction)
         return;
     }
     if (player->spoken) {
+        player->cueing = player->state == PLAYER_PAUSED;
         player_jump(player, direction > 0 ? SPOKEN_JUMP_FORWARD_MS : -SPOKEN_JUMP_BACK_MS);
+        player->cueing = false;
         return;
     }
     if (direction < 0 && current_position(player) > PLAYER_RESTART_THRESHOLD_MS) {
@@ -573,6 +575,7 @@ bool player_jump_to_queue(Player *player, PlayQueueCursor cursor)
 
 void player_release_output(Player *player)
 {
+    player->lost = PLAYER_HEADPHONES_KEPT;
     if (!player->loaded) {
         return;
     }
@@ -594,19 +597,46 @@ static void save_periodically(Player *player, uint32_t now_ms)
     }
 }
 
-static void follow_jack(Player *player)
+void player_headphones_lost(Player *player, PlayerHeadphones lost)
+{
+    if (player->state == PLAYER_PLAYING) {
+        player_toggle_pause(player);
+        player->lost = lost;
+    }
+}
+
+void player_headphones_back(Player *player, PlayerHeadphones lost)
+{
+    if (player->lost != lost) {
+        return;
+    }
+    player->lost = PLAYER_HEADPHONES_KEPT;
+    if (player->resumes && player->state == PLAYER_PAUSED) {
+        player_toggle_pause(player);
+    }
+}
+
+static void follow_jack(Player *player, uint32_t now_ms)
 {
     HalAudioJack jack = hal_audio_jack();
-    bool unplugged = player->jack != HAL_AUDIO_JACK_NONE && jack == HAL_AUDIO_JACK_NONE;
-    player->jack = jack;
-    if (unplugged && player->state == PLAYER_PLAYING) {
-        player_toggle_pause(player);
+    if (player->jack != HAL_AUDIO_JACK_NONE && jack == HAL_AUDIO_JACK_NONE) {
+        player_headphones_lost(player, PLAYER_HEADPHONES_UNPLUGGED);
+    }
+    if (jack != player->jack) {
+        player->jack = jack;
+        player->jack_ms = now_ms;
+    }
+    if (player->state != PLAYER_PAUSED) {
+        player->lost = PLAYER_HEADPHONES_KEPT;
+    } else if (jack != HAL_AUDIO_JACK_NONE &&
+               now_ms - player->jack_ms >= PLAYER_HEADPHONES_SETTLE_MS) {
+        player_headphones_back(player, PLAYER_HEADPHONES_UNPLUGGED);
     }
 }
 
 void player_update(Player *player, uint32_t now_ms)
 {
-    follow_jack(player);
+    follow_jack(player, now_ms);
     if (!player->loaded) {
         return;
     }

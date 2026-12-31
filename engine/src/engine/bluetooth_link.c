@@ -22,6 +22,16 @@ static void pause_sound(BluetoothLink *link, Player *player)
     link->player_state = (uint8_t)state_of(link, player);
 }
 
+static void lose_sound(BluetoothLink *link, Player *player)
+{
+    if (link->sounding || link->held) {
+        pause_sound(link, player);
+        return;
+    }
+    player_headphones_lost(player, PLAYER_HEADPHONES_DISCONNECTED);
+    link->player_state = (uint8_t)player->state;
+}
+
 static bool same_address(const HalBluetoothDevice *first, const HalBluetoothDevice *second)
 {
     for (size_t index = 0; index < HAL_BLUETOOTH_ADDRESS_SIZE; index++) {
@@ -289,11 +299,14 @@ static void follow_connection(BluetoothLink *link, const HalBluetoothStatus *sta
         set_missed(link, &status->connected, false);
         remember(link, &status->connected);
         announce(link, STR_BT_CONNECTED_TO, status->connected.name, now_ms);
+        if (!link->sounding) {
+            player_headphones_back(player, PLAYER_HEADPHONES_DISCONNECTED);
+        }
     } else if (!connected && link->connected) {
         link->connected = false;
         if (link->streamed && state_of(link, player) == PLAYER_PLAYING) {
             link->buds_paused = !link->sounding;
-            pause_sound(link, player);
+            lose_sound(link, player);
         }
         link->streamed = false;
         link->unlinked_ms = now_ms;

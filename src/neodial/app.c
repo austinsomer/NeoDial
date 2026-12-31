@@ -303,6 +303,7 @@ static void start_up(void);
 static void show_loading(int loaded);
 static void show_farewell(const char *caption);
 static void go_back(void);
+static void open_panel(PanelKind kind);
 
 ECHO_STARTUP_ENTRY const AppStartup APP_STARTUP = {
     .magic = APP_STARTUP_MAGIC, .start = start_up, .read_equalizer = equalizer_store_read_file};
@@ -1005,6 +1006,10 @@ static void press_setting(int item)
         row_list_open(&app.page_lists[THEMES_PAGE], PALETTE_COUNT, (int)app.prefs.palette, true);
         push(SCREEN_THEMES);
         break;
+    case SETUP_OPEN_EQUALIZER:
+        equalizer_files_scan(&app.panels.equalizer_files);
+        open_panel(PANEL_EQUALIZER);
+        break;
     case SETUP_OPEN_BLUETOOTH:
         open_bluetooth();
         break;
@@ -1346,6 +1351,7 @@ static PanelHost panel_host(void)
                        .sleep = &app.sleep,
                        .prefs = &app.prefs,
                        .alarm = &app.alarm,
+                       .equalizer = &app.equalizer,
                        .now_ms = app.now_ms,
                        .now_seconds = wall_clock_seconds_of(&civil),
                        .clock_set = clock_set};
@@ -1385,6 +1391,7 @@ static void panel_back(void)
 {
     Panels *panels = &app.panels;
     panels->editing = false;
+    (void)equalizer_store_save(&app.equalizer);
     panels->depth--;
     if (panels->depth > 0) {
         const PanelLevel *level = &panels->levels[panels->depth - 1];
@@ -1764,6 +1771,11 @@ static bool can_go_back(PlayerStatus status)
            (app.player.from_up_next || play_queue_neighbor(&app.player.queue, -1, false, &cursor));
 }
 
+static const char *jump_text(int direction)
+{
+    return direction > 0 ? "30 s forward \xE2\x80\xBA" : "\xE2\x80\xB9 15 s back";
+}
+
 static const char *skip_text(int direction)
 {
     PlayerStatus status = playback();
@@ -1772,6 +1784,9 @@ static const char *skip_text(int direction)
     }
     if (!status.has_track) {
         return "Nothing is playing";
+    }
+    if (status.spoken) {
+        return jump_text(direction);
     }
     if (direction > 0) {
         return can_go_next(status) ? "Next song \xE2\x80\xBA" : "That's the last song";
@@ -1824,10 +1839,20 @@ static void follow_cover_slide(uint32_t fraction)
         return;
     }
     PlayerStatus status = playback();
-    int direction = app.hold.active && status.has_track ? app.hold.direction : 0;
+    bool skips = app.hold.active && status.has_track && !status.spoken;
+    int direction = skips ? app.hold.direction : 0;
     bool goes = direction > 0 ? can_go_next(status) : direction < 0 && can_go_back(status);
     if (now_playing_drift(&app.now_playing, goes ? direction : 0, fraction)) {
         stop_cover_slide();
+    }
+}
+
+static void jump_in_book(int direction)
+{
+    player_skip(&app.player, direction);
+    dial_drop(&app.now_playing.dial);
+    if (app.display_on && top() != SCREEN_NOW_PLAYING) {
+        show_toast(jump_text(direction));
     }
 }
 
@@ -1838,6 +1863,10 @@ static void skip_song(int direction)
         return;
     }
     PlayerStatus status = playback();
+    if (status.has_track && status.spoken) {
+        jump_in_book(direction);
+        return;
+    }
     if (!status.has_track || (direction > 0 && !can_go_next(status))) {
         return;
     }
@@ -3767,6 +3796,7 @@ void app_step(void)
         wait_to_go_off();
         return;
     }
+    app.player.resumes = !app.prefs.stay_paused;
     player_update(&app.player, app.now_ms);
     if (!hal_system_load_extras()) {
         read_input();
@@ -3789,6 +3819,7 @@ void app_step(void)
         if (playback().state == PLAYER_PLAYING) {
             player_toggle_pause(&app.player);
         }
+        app.player.lost = PLAYER_HEADPHONES_KEPT;
         sounder_stop(&app.sounder);
         app.hush_until_ms = app.now_ms + HUSH_MS;
         show_toast("Sleep timer ended");

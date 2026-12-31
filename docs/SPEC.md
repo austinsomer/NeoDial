@@ -110,7 +110,7 @@ Keep to the engine's rules inside NeoDial too: no heap, static screen instances,
 
 ### 3.5 Save files on the card
 
-- Engine files stay in `/.echo/`: the library, covers, settings the engine owns (volume, equalizer, Bluetooth devices, clock), listening history, resume.
+- Engine files stay in `/.echo/`: the library, covers, settings the engine owns (volume, equalizer, Bluetooth devices, clock), listening history, resume. Bookmarks are written twice, to `bookmarks2.bin` and then `bookmarks.bin`; the second is read when the first is damaged.
 - NeoDial's own files go in `/.neodial/`, so EchoPod and NeoDial can share a card without touching each other's files.
 
 ---
@@ -331,7 +331,7 @@ Every way into the music, as plain lists in the same style as Settings (tall row
 - The theme list shows each theme's colours in a small pill beside its name.
 - In this fork Settings opens on Bluetooth and four groups: Display (theme name), Sound (equalizer), Power (battery) and System (time and date). OK opens a group as its own list under a "‹ Back" row.
 - Lists of more than ten rows show a thin marker at the right edge while they move, which fades out 0.9 s after they stop. Text too long for its place fades out at the edge instead of ending in "…".
-- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer, Sleep timer, Bluetooth, Battery (info only), Battery % (the number in the status bar), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about). **Time and date** opens a list of Hour, Minute, Day, Month and Year under a Back row: OK takes hold of a field, the wheel changes it (wrapping, with the day kept inside the month), OK sets the clock chip and moves to the next field. **Clock** switches between 24-hour and 12-hour.
+- A fixed pointer list. Rows: **Radio stations** ("n of m on"), Equalizer (opens a panel, `src/extras/equalizer_panel.c`: the presets, Custom with seven bands of ±12 dB, and up to 8 files from `/EQ`), On reconnect (Play on or Stay paused), Sleep timer, Bluetooth, Battery (info only), Battery % (the number in the status bar), then the engine's existing settings that still apply (screen timeout, Auto off, brightness, Reduce motion, palette, typeface if more than one ships, date & time, rescan, about). **Time and date** opens a list of Hour, Minute, Day, Month and Year under a Back row: OK takes hold of a field, the wheel changes it (wrapping, with the day kept inside the month), OK sets the clock chip and moves to the next field. **Clock** switches between 24-hour and 12-hour.
 - **OK** changes the value under the pointer, or opens its screen.
 - **Sleep timer** cycles Off → 15 → 30 → 45 → 60 → 90 → 120 min. The volume falls over its last 60 s (`SETUP_SLEEP_FADE_MS`) without changing the volume setting. When it ends, playback pauses and a toast says so.
 
@@ -469,7 +469,7 @@ Every one of these is a requirement.
 | Titles shown after artist and album | Song title first in every list. |
 | No fast scroll or alphabet jump in long lists | Fast-spin speed-up and the letter tab (7.4). |
 | Press counting for skip and previous; turn-to-unlock | No press counting (5.1). Turning leaves the lock screen (7.9). |
-| No previous-track button | Hold vol − on any screen, screen on or off (5.2). |
+| No previous-track button | Hold vol − on any screen, screen on or off (5.2). In a book or podcast, holding vol + jumps 30 s forward and vol − 15 s back. |
 | Shuffle is hidden; no shuffle by genre | Everything and genre stations on Radio (8.2). |
 | Lock screen doesn't show the song | Waking shows Home on Playing with the song. |
 | Turns off while playing | Never auto-off during playback. |

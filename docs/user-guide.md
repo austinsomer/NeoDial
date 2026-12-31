@@ -37,6 +37,7 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 | Vol + / Vol −, press then turn | For a moment after a press, the wheel changes the volume | The same |
 | Vol +, hold | Next song; on a song in the Library while music plays, play it next | Next song |
 | Vol −, hold | Back to the start of the song, or the previous song in its first 3 seconds | The same |
+| Vol + / Vol −, hold, in a book or podcast | 30 seconds forward / 15 seconds back | The same |
 | Power, press | Screen off | Screen on, at the lock screen |
 | Power, hold 2 s | Switch off | Switch off |
 
@@ -64,7 +65,7 @@ The bar along the top of every screen shows the battery, with its percentage bes
 
 Plain lists of everything: Playlists (`.m3u` and `.m3u8` files), Songs, Artists, Album artists, Albums, Genres, Folders (the card's own folders) and Audiobooks. Every list below the menu starts with "‹ Back". OK on a song plays that list from there, in order.
 
-**Play next**: while a song is playing, hold Vol + on another song to line it up. The first one plays when the current song ends, and more follow in the order you add them; then the list you were playing carries on. Letting go before the bar fills cancels it. The songs waiting show in the Queue on Now Playing. It does not work with a radio station, a book or a podcast playing, where holding Vol + skips as usual.
+**Play next**: while a song is playing, hold Vol + on another song to line it up. The first one plays when the current song ends, and more follow in the order you add them; then the list you were playing carries on. Letting go before the bar fills cancels it. The songs waiting show in the Queue on Now Playing. It does not work with a radio station, a book or a podcast playing, where holding Vol + skips as usual, or jumps ahead in a book or podcast.
 
 Playlists and Songs also have a **Shuffle** row, one step up from the first song. It plays the whole list in random order. Playlists on Home opens the list of playlists directly.
 
@@ -98,6 +99,8 @@ Settings → Sound → Radio stations shows, hides, moves and adds stations (by 
 ## Books and Podcasts
 
 Put audiobooks in a top-level folder called `Audiobooks` and podcasts in one called `Podcasts`. They then get their own sources on Home, and they remember where you stopped. Audiobooks are in the Library menu too. To take them off both, set Settings, Display, Audiobooks to Hidden; the files stay on the card.
+
+Holding Vol + jumps 30 seconds forward and holding Vol − 15 seconds back. A jump past the end of a file goes on in the next one. Your places are kept in two files on the card, so an interrupted save can't lose them.
 
 ## Sleep sounds
 
@@ -140,7 +143,7 @@ Settings → Bluetooth → On, then Pair new device. It searches right away and 
 
 The Bluetooth screen lists the devices you've paired, most recent first. Nearby means a search found it, and Not found means the last try to connect failed. No label means it hasn't been tried since Bluetooth started. NeoDial reconnects to the last headphones by itself; any paired device can be connected, disconnected or forgotten from its own page.
 
-Headphone buttons for play, pause, next and previous work. So do volume buttons, on headphones that pass them on. When the headphones disconnect, for example back in their case, the sound pauses within a few seconds.
+Headphone buttons for play, pause, next and previous work. So do volume buttons, on headphones that pass them on. When the headphones disconnect, for example back in their case, the sound pauses within a few seconds. When they connect again it plays on by itself, unless you paused it yourself or disconnected them on the Bluetooth screen. Settings → Sound → On reconnect turns that off; the play button on the headphones still works.
 
 ## Connecting to a computer or phone
 
@@ -203,9 +206,14 @@ Settings opens on Bluetooth and four groups, each showing its most useful value.
 
 | Setting | What it does |
 |---|---|
-| Equalizer | Presets: Off, Retro, Bass, Heavy, Pop, Jazz, Unique. Also through Bluetooth; not in USB DAC mode |
+| Equalizer | Opens a list: Off, Retro, Bass, Heavy, Pop, Jazz, Unique, Custom, and the files in the card's `EQ` folder (see below). Also through Bluetooth; not in USB DAC mode |
 | Volume levelling | Off, By song or By album. Evens out loudness between songs that carry ReplayGain tags; other songs play as they are. Run Rescan music once if you add tags later |
+| On reconnect | Play on: music that paused because the headphones were unplugged or lost their Bluetooth connection goes on when the same kind of connection is back. Stay paused: it waits for you |
 | Radio stations | Show, hide, move and add stations |
+
+**Custom** has seven bands, from 63 Hz to 16 kHz. Press OK on one, turn to raise or lower it by up to 12 dB while you listen, and press OK again to keep it. "Set all to 0" starts over.
+
+**An equalizer for your headphones**: make a folder called `EQ` on the card and put Equalizer APO text files in it, such as the ParametricEQ files from [AutoEq](https://github.com/jaakkopasanen/AutoEq) for thousands of headphones. Each file shows by its name. NeoDial reads up to 8 files with up to 10 filters each. If a file can't be used, a message says which line is the problem, and the equalizer stays as it was.
 
 ### Power
 

@@ -39,6 +39,7 @@ typedef struct Prefs {
     bool hide_battery_percent;
     bool twelve_hour;
     bool hide_books;
+    bool stay_paused;
     uint8_t sounds_timer;
     uint32_t station_id;
     int32_t needle;

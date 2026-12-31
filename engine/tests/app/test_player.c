@@ -663,6 +663,78 @@ static void play_next_after_an_added_song_was_taken_goes_behind_it(void)
     CHECK_EQUAL(1, started->up_next.count);
 }
 
+static void headphones_plugged_back_in_play_on_once_they_settle(void)
+{
+    Player *started = playing(0);
+    started->resumes = true;
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_NONE);
+    player_update(started, 100);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_SINGLE_ENDED);
+    player_update(started, 2000);
+    CHECK_EQUAL(PLAYER_PAUSED, player_status(started).state);
+    player_update(started, 2999);
+    CHECK_EQUAL(PLAYER_PAUSED, player_status(started).state);
+    player_update(started, 3000);
+    CHECK_EQUAL(PLAYER_PLAYING, player_status(started).state);
+}
+
+static void a_plug_that_bounces_out_again_stays_paused(void)
+{
+    Player *started = playing(0);
+    started->resumes = true;
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_NONE);
+    player_update(started, 100);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_SINGLE_ENDED);
+    player_update(started, 2000);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_NONE);
+    player_update(started, 2500);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_SINGLE_ENDED);
+    player_update(started, 2900);
+    player_update(started, 3800);
+    CHECK_EQUAL(PLAYER_PAUSED, player_status(started).state);
+}
+
+static void a_song_paused_by_hand_stays_paused_when_plugged_in(void)
+{
+    Player *started = playing(0);
+    started->resumes = true;
+    player_toggle_pause(started);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_NONE);
+    player_update(started, 100);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_SINGLE_ENDED);
+    player_update(started, 2000);
+    player_update(started, 9000);
+    CHECK_EQUAL(PLAYER_PAUSED, player_status(started).state);
+}
+
+static void pausing_by_hand_after_the_headphones_went_stays_paused(void)
+{
+    Player *started = playing(0);
+    started->resumes = true;
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_NONE);
+    player_update(started, 100);
+    player_toggle_pause(started);
+    player_update(started, 200);
+    player_toggle_pause(started);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_SINGLE_ENDED);
+    player_update(started, 2000);
+    player_update(started, 9000);
+    CHECK_EQUAL(PLAYER_PAUSED, player_status(started).state);
+}
+
+static void giving_up_the_output_forgets_the_lost_headphones(void)
+{
+    Player *started = playing(0);
+    started->resumes = true;
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_NONE);
+    player_update(started, 100);
+    player_release_output(started);
+    fake_hal_audio_set_jack(HAL_AUDIO_JACK_SINGLE_ENDED);
+    player_update(started, 2000);
+    player_update(started, 9000);
+    CHECK_EQUAL(PLAYER_PAUSED, player_status(started).state);
+}
+
 int main(void)
 {
     static const TestCase cases[] = {
@@ -695,6 +767,11 @@ int main(void)
         TEST_CASE(pulling_the_headphones_out_pauses_playback),
         TEST_CASE(plugging_the_headphones_back_in_does_not_resume),
         TEST_CASE(switching_from_one_jack_to_the_other_keeps_playing),
+        TEST_CASE(giving_up_the_output_forgets_the_lost_headphones),
+        TEST_CASE(pausing_by_hand_after_the_headphones_went_stays_paused),
+        TEST_CASE(a_song_paused_by_hand_stays_paused_when_plugged_in),
+        TEST_CASE(a_plug_that_bounces_out_again_stays_paused),
+        TEST_CASE(headphones_plugged_back_in_play_on_once_they_settle),
         TEST_CASE(starting_with_nothing_plugged_in_still_plays),
         TEST_CASE(volume_changes_are_clamped_and_sent),
         TEST_CASE(changing_shuffle_keeps_the_current_track_playing),
