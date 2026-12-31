@@ -1,6 +1,7 @@
 #include "window_views.h"
 
 #include "core/resident.h"
+#include "core/string_builder.h"
 #include "lock_clock.h"
 #include "neodial/chrome.h"
 #include "neodial/draw.h"
@@ -31,7 +32,21 @@ enum {
     LOCK_BODY_Y = 302,
     LOCK_BODY_HEIGHT = 10,
     SHACKLE_HEIGHT = 7,
-    SHACKLE_LIFT = 4
+    SHACKLE_LIFT = 4,
+    CELL_LEFT = 66,
+    CELL_TOP = 126,
+    CELL_WIDTH = 104,
+    CELL_HEIGHT = 54,
+    CELL_LINE = 3,
+    CELL_BARS = 10,
+    CELL_PITCH = 9,
+    CELL_BAR = 7,
+    CELL_BAR_LEFT = CELL_LEFT + 8,
+    CELL_INSET = 8,
+    CELL_BOLT = 64,
+    CHARGE_PERCENT_Y = 215,
+    CHARGE_NOTE_Y = 236,
+    FULL_PERCENT = 100
 };
 
 ECHO_NP_FACES_CODE static Color unlit_color(const Palette *palette)
@@ -116,13 +131,52 @@ ECHO_NP_FACES_CODE static void draw_unlock(Canvas *canvas, int32_t progress, con
     draw_padlock(canvas, progress, palette);
 }
 
+ECHO_NP_FACES_CODE static void draw_charge(Canvas *canvas, const LockLook *look)
+{
+    const Palette *palette = look->palette;
+    Rect cell = {CELL_LEFT, CELL_TOP, CELL_WIDTH, CELL_HEIGHT};
+    canvas_fill_rect(canvas, cell, palette->ink);
+    canvas_fill_rect(canvas,
+                     (Rect){cell.x + CELL_LINE, cell.y + CELL_LINE, cell.width - 2 * CELL_LINE,
+                            cell.height - 2 * CELL_LINE},
+                     palette->bg);
+    canvas_fill_rect(canvas, (Rect){cell.x + cell.width, cell.y + 17, 5, cell.height - 34},
+                     palette->ink);
+    int percent = look->battery_percent;
+    int lit = percent > 0 ? (percent * CELL_BARS + FULL_PERCENT - 1) / FULL_PERCENT : 0;
+    Color charge = palette->meter != 0 ? palette->meter : palette->acc;
+    for (int index = 0; index < CELL_BARS; index++) {
+        canvas_fill_rect(canvas,
+                         (Rect){CELL_BAR_LEFT + index * CELL_PITCH, cell.y + CELL_INSET, CELL_BAR,
+                                cell.height - 2 * CELL_INSET},
+                         index < lit ? charge : unlit_color(palette));
+    }
+    if (chrome_plugged()) {
+        DrawFine centre = {(cell.x + cell.width / 2) * DRAW_PIXEL,
+                           (cell.y + cell.height / 2) * DRAW_PIXEL};
+        chrome_bolt(canvas, centre, CELL_BOLT * DRAW_PIXEL, palette->ink, palette->bg);
+    }
+    DrawText text = {.font = window_font_medium_24(), .color = palette->ink, .align = DRAW_CENTER};
+    if (percent >= 0) {
+        char number[8];
+        StringBuilder builder = string_builder_make(number, sizeof number);
+        string_builder_append_unsigned(&builder, (uint32_t)percent);
+        string_builder_append_char(&builder, '%');
+        draw_text(canvas, text, (Point){CENTRE_X, CHARGE_PERCENT_Y}, number);
+    }
+    text.font = &FONT_NEODIAL_MEDIUM_15;
+    draw_text(canvas, text, (Point){CENTRE_X, CHARGE_NOTE_Y}, look->charge_note);
+}
+
 ECHO_NP_FACES_CODE void window_draw_lock(Canvas *canvas, const LockLook *look)
 {
     const Palette *palette = look->palette;
     canvas_clear(canvas, palette->bg);
     chrome_status(canvas, palette, look->heading, look->battery_percent);
     lock_clock_draw(canvas, look->clock, palette);
-    if (look->spectrum) {
+    if (look->charge) {
+        draw_charge(canvas, look);
+    } else if (look->spectrum) {
         window_draw_meter(canvas, look->meter, palette, (MeterPlace){METER_TOP, LOCK_ROWS});
     } else {
         cover_draw(canvas, look->art, (Point){CENTRE_X, COVER_Y}, COVER_SIDE);

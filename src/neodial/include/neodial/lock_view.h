@@ -18,6 +18,8 @@ typedef struct LockLook {
     int battery_percent;
     int32_t unlock;
     bool spectrum;
+    bool charge;
+    const char *charge_note;
 } LockLook;
 
 void lock_view_draw(Canvas *canvas, const LockLook *look);

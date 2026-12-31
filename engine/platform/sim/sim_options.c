@@ -114,6 +114,26 @@ static bool read_charging(ArgumentCursor *cursor, SimOptions *options)
     return true;
 }
 
+static bool read_frame(ArgumentCursor *cursor, uint32_t *frame)
+{
+    unsigned long value = 0;
+    if (!parse_number(next_value(cursor), 1, UINT32_MAX, &value)) {
+        return false;
+    }
+    *frame = (uint32_t)value;
+    return true;
+}
+
+static bool read_plug_at(ArgumentCursor *cursor, SimOptions *options)
+{
+    return read_frame(cursor, &options->plug_frame);
+}
+
+static bool read_unplug_at(ArgumentCursor *cursor, SimOptions *options)
+{
+    return read_frame(cursor, &options->unplug_frame);
+}
+
 static bool read_no_clock(ArgumentCursor *cursor, SimOptions *options)
 {
     (void)cursor;
@@ -164,6 +184,8 @@ static const OptionSpec OPTION_SPECS[] = {
     {"--internal", read_internal_directory},
     {"--battery", read_battery},
     {"--charging", read_charging},
+    {"--plug-at", read_plug_at},
+    {"--unplug-at", read_unplug_at},
     {"--no-clock", read_no_clock},
     {"--clock-unset", read_clock_unset},
     {"--clock-date", read_clock_date},

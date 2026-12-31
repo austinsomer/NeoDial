@@ -43,7 +43,8 @@ static void print_usage(void)
           "                [--keys up,down,play,menu,back,power[:long],...]\n"
           "                [--card MUSIC_DIR] [--system-dir DIR_WITH_LIBRARY_DB]\n"
           "                [--internal INTERNAL_MUSIC_DIR]\n"
-          "                [--battery PERCENT] [--charging] [--no-clock] [--clock-unset]\n"
+          "                [--battery PERCENT] [--charging] [--plug-at FRAME] [--unplug-at FRAME]\n"
+          "                [--no-clock] [--clock-unset]\n"
           "                [--clock-date YYYY-MM-DD] [--write-playlists]\n",
           stderr);
 }
@@ -106,6 +107,15 @@ static void inject_scripted_keys(SimSession *session)
     }
 }
 
+static void move_cable(const SimSession *session)
+{
+    const SimOptions *options = &session->options;
+    uint32_t frame = session->frames + 1;
+    if (frame == options->plug_frame || frame == options->unplug_frame) {
+        sim_power_configure(options->battery_percent, frame == options->plug_frame);
+    }
+}
+
 static void format_frame_stats(char *text, size_t capacity)
 {
     const FrameStats *stats = app_frame_stats();
@@ -157,6 +167,7 @@ static void run(SimSession *session)
     uint32_t next_title_ms = hal_clock_milliseconds();
     while (pump_events() && !frame_limit_reached(session) && !sim_power_off_requested()) {
         uint32_t frame_started_ms = hal_clock_milliseconds();
+        move_cable(session);
         inject_scripted_keys(session);
         app_step();
         session->frames++;

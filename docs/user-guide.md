@@ -150,6 +150,12 @@ Turn to one and press OK. Holding OK, or waiting 5 seconds, picks the one marked
 
 In Storage mode the screen shows USB and bars that rise while files move. Wait while it says "Copying". Eject both drives on the computer, and pull the cable when the check mark and "Safe to unplug" appear. If you only unmount the drives, the player can't tell, and the check mark doesn't appear.
 
+## Charging
+
+While the cable is in, the battery at the top of the screen carries a lightning bolt. Plugging in with the screen off turns the screen on: the player stays locked and shows a large battery with its level. The screen goes off again after the Screen timeout. Plugging in with the screen on shows "Charging" for a moment.
+
+The large battery also takes the place of the cover or spectrum when you wake the player on a cable with nothing playing. While music plays, the lock screen keeps its usual picture and says LOCKED · CHARGING at the top.
+
 ## Using the Neo as a USB DAC
 
 1. Plug in the USB cable and pick DAC. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.

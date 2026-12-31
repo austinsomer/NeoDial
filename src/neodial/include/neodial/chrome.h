@@ -20,7 +20,9 @@ typedef enum ChromePlay {
     CHROME_PAUSED
 } ChromePlay;
 
-bool chrome_set_status(bool percent, ChromePlay play);
+bool chrome_set_status(bool percent, bool plugged, ChromePlay play);
+bool chrome_plugged(void);
+void chrome_bolt(Canvas *canvas, DrawFine centre, int height, Color color, Color edge);
 void chrome_status(Canvas *canvas, const Palette *palette, const char *label, int battery_percent);
 void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clock,
                          int battery_percent);

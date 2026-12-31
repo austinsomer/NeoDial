@@ -25,21 +25,53 @@ enum {
     NOTICE_ROWS = 4,
     NOTICE_MARGIN = 16,
     NOTICE_LINE_BYTES = 96,
+    BOLT_STROKES = 3,
+    BOLT_HEIGHT = 13 * DRAW_PIXEL,
+    BOLT_X = 215 * DRAW_PIXEL + DRAW_PIXEL / 2,
+    BOLT_Y = 13 * DRAW_PIXEL,
 };
 
 const char CHROME_PRODUCT_NAME[] = "NeoDial";
 
 static struct {
     bool percent;
+    bool plugged;
     ChromePlay play;
 } status;
 
-bool chrome_set_status(bool percent, ChromePlay play)
+bool chrome_set_status(bool percent, bool plugged, ChromePlay play)
 {
-    bool changed = status.percent != percent || status.play != play;
+    bool changed = status.percent != percent || status.plugged != plugged || status.play != play;
     status.percent = percent;
+    status.plugged = plugged;
     status.play = play;
     return changed;
+}
+
+bool chrome_plugged(void)
+{
+    return status.plugged;
+}
+
+static void bolt_strokes(Canvas *canvas, DrawFine centre, int height, int width, Color color)
+{
+    static const int8_t CORNERS[BOLT_STROKES + 1][2] = {{12, -42}, {-20, 6}, {20, -6}, {-12, 42}};
+    for (int index = 0; index < BOLT_STROKES; index++) {
+        const int8_t *from = CORNERS[index];
+        const int8_t *to = CORNERS[index + 1];
+        draw_stroke(
+            canvas,
+            (DrawFine){centre.x + from[0] * height / 100, centre.y + from[1] * height / 100},
+            (DrawFine){centre.x + to[0] * height / 100, centre.y + to[1] * height / 100}, width,
+            color);
+    }
+}
+
+void chrome_bolt(Canvas *canvas, DrawFine centre, int height, Color color, Color edge)
+{
+    int width = height * 15 / 100;
+    bolt_strokes(canvas, centre, height, width + 3 * DRAW_PIXEL, edge);
+    bolt_strokes(canvas, centre, height, width, color);
 }
 
 static int battery(Canvas *canvas, const Palette *palette, int percent)
@@ -69,7 +101,11 @@ static int battery(Canvas *canvas, const Palette *palette, int percent)
     canvas_fill_rect(canvas, (Rect){224, 9, 1, 9}, ink);
     canvas_fill_rect(canvas, (Rect){225, 12, 2, 3}, ink);
     int fill = percent < 0 ? 15 : percent * 15 / 100;
-    canvas_fill_rect(canvas, (Rect){208, 11, fill, 5}, ink);
+    canvas_fill_rect(canvas, (Rect){208, 11, fill, 5},
+                     status.plugged && palette->meter != 0 ? palette->meter : ink);
+    if (status.plugged) {
+        chrome_bolt(canvas, (DrawFine){BOLT_X, BOLT_Y}, BOLT_HEIGHT, ink, palette->bg);
+    }
     return left;
 }
 

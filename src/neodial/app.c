@@ -95,6 +95,7 @@ enum {
     HUSH_MS = 1000,
     OFF_AGAIN_MS = 5000,
     EMPTY_NOTICE_MS = 2000,
+    CHARGED_PERCENT = 95,
     TOAST_BYTES = 96,
     PAGE_LISTS = 2,
     CLOCK_PAGE = 0,
@@ -251,6 +252,9 @@ typedef struct NeoDialApp {
     uint32_t bt_drawn_ms;
     bool dimmed;
     bool usb_power;
+    bool cable_seen;
+    bool charge_shown;
+    bool charged;
     LowBattery low_battery;
     bool battery_empty;
     bool going_off;
@@ -464,6 +468,8 @@ static void refresh_clock_and_battery(void)
     HalBattery battery = hal_power_battery();
     app.usb_power = battery.usb_power;
     app.view.battery_percent = battery.known ? battery.percent : -1;
+    app.charged = battery.usb_power && !battery.charging && battery.known &&
+                  battery.percent >= CHARGED_PERCENT;
     LowBatteryReading reading = {
         .known = battery.known, .millivolts = battery.millivolts, .usb_power = battery.usb_power};
     app.battery_empty = low_battery_update(&app.low_battery, reading, hal_clock_milliseconds());
@@ -1936,9 +1942,25 @@ static void follow_status(void)
     ChromePlay play = !status.has_track                ? CHROME_STOPPED
                       : status.state == PLAYER_PLAYING ? CHROME_PLAYING
                                                        : CHROME_PAUSED;
-    if (chrome_set_status(!app.prefs.hide_battery_percent, play)) {
+    if (chrome_set_status(!app.prefs.hide_battery_percent, app.usb_power, play)) {
         app.dirty = true;
     }
+}
+
+static bool lock_wanted(void)
+{
+    return has_track() && app.prefs.lock_screen != LOCK_SCREEN_OFF;
+}
+
+static bool lock_charge(void)
+{
+    if (alarm_active()) {
+        return false;
+    }
+    if (!app.usb_power) {
+        return app.charge_shown && !lock_wanted();
+    }
+    return app.charge_shown || playback().state != PLAYER_PLAYING;
 }
 
 static void show_first_screen(void)
@@ -1947,8 +1969,12 @@ static void show_first_screen(void)
     app.slide.active = false;
     app.summaries_stale = true;
     refresh_view();
+    if (app.usb_power && !app.cable_seen) {
+        app.cable_seen = true;
+        app.charge_shown = true;
+    }
     home_point_at(&app.home, home_wake_source(has_track()), app.now_ms);
-    if (alarm_active() || (has_track() && app.prefs.lock_screen != LOCK_SCREEN_OFF)) {
+    if (alarm_active() || app.charge_shown || lock_wanted()) {
         app.around_track = -1;
         app.unlock = (Unlock){.clicks = 0};
         app.stack[app.depth++] = SCREEN_LOCK;
@@ -1968,10 +1994,34 @@ static void set_display(bool on)
         apply_look();
         show_first_screen();
     } else {
+        app.charge_shown = false;
         remember();
         player_save(&app.player);
     }
     dial_drop(&app.now_playing.dial);
+}
+
+static void follow_cable(void)
+{
+    if (app.usb_power == app.cable_seen) {
+        return;
+    }
+    app.dirty = true;
+    if (app.usb_power && !app.display_on) {
+        awake_touch(&app.awake, app.now_ms);
+        set_display(true);
+        return;
+    }
+    app.cable_seen = app.usb_power;
+    if (!app.usb_power || !app.display_on) {
+        return;
+    }
+    awake_touch(&app.awake, app.now_ms);
+    if (top() == SCREEN_LOCK) {
+        app.charge_shown = true;
+    } else {
+        show_toast("Charging");
+    }
 }
 
 static bool history_on(void)
@@ -2592,7 +2642,10 @@ static void draw_lock(Canvas *canvas)
         catalog_join(detail, sizeof detail, now->track.artist, now->track.album_title);
     }
     LockLook look = {.palette = app.palette,
-                     .heading = alarm_active() ? "ALARM" : "LOCKED",
+                     .heading = alarm_active()  ? "ALARM"
+                                : app.charged   ? "LOCKED \xC2\xB7 CHARGED"
+                                : app.usb_power ? "LOCKED \xC2\xB7 CHARGING"
+                                                : "LOCKED",
                      .meter = &app.meter,
                      .clock = app.view.clock,
                      .title = alarm_active() ? "Turn the wheel to stop"
@@ -2602,7 +2655,11 @@ static void draw_lock(Canvas *canvas)
                      .art = now->art,
                      .battery_percent = app.view.battery_percent,
                      .unlock = app.unlock.shown,
-                     .spectrum = lock_spectrum()};
+                     .spectrum = lock_spectrum(),
+                     .charge = lock_charge(),
+                     .charge_note = app.charged     ? "Charged"
+                                    : app.usb_power ? "Charging"
+                                                    : "Unplugged"};
     lock_view_draw(canvas, &look);
 }
 
@@ -3415,6 +3472,7 @@ ECHO_STARTUP_CODE static void start_up(void)
               home_wake_source(has_track()), now_ms);
     ensure_stations();
     refresh_view();
+    app.cable_seen = app.usb_power;
     show_loading(MOTION_ONE);
 }
 
@@ -3436,7 +3494,7 @@ void app_start(void)
 static void follow_meter(void)
 {
     bool wanted = (top() == SCREEN_NOW_PLAYING && now_spectrum()) ||
-                  (top() == SCREEN_LOCK && lock_spectrum());
+                  (top() == SCREEN_LOCK && lock_spectrum() && !lock_charge());
     bool shown = app.display_on && wanted && !app.slide.active;
     if (shown &&
         meter_step(&app.meter, sounding() || playback().state == PLAYER_PLAYING, app.now_ms)) {
@@ -3496,6 +3554,7 @@ void app_step(void)
         say_battery_empty();
         return;
     }
+    follow_cable();
     if (app.music_check_wanted && !app.intro) {
         check_music();
     }

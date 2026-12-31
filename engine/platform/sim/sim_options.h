@@ -26,6 +26,8 @@ typedef struct SimOptions {
     const char *internal_directory;
     uint8_t battery_percent;
     bool battery_charging;
+    uint32_t plug_frame;
+    uint32_t unplug_frame;
     bool clock_absent;
     bool clock_unset;
     uint16_t clock_year;
