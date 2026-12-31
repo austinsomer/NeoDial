@@ -76,11 +76,19 @@ static void prepare_luns(void)
     bool card_ready = sd_prepare(&card);
     MscLun luns[LUN_COUNT] = {
         {emmc_volume_read, emmc_volume_write, NULL, shared->internal.layout.volume_sectors, true,
-         shared->report.internal_ready, "Internal storage"},
-        {sd_read, sd_write, NULL, sd_sector_count(), true, card_ready, "SD card"},
+         shared->report.internal_ready, "Internal storage", NULL, NULL},
+        {sd_read, sd_write, NULL, sd_sector_count(), true, card_ready, "SD card", &SD_WRITE_STREAM,
+         &SD_READ_STREAM},
     };
     card_present = card_ready;
     msc_init(&msc, luns, LUN_COUNT);
+    bool fast = card_ready && sd_speed_up(write_buffer, WRITE_BUFFER_SECTORS);
+    /* For the test builds, as the drive's revision: the clock the session found and whether the
+       card runs fast ("200F"). */
+    for (uint32_t index = 0, left = shared->clock_before; index < 3; index++, left /= 10) {
+        msc.revision[2 - index] = (char)('0' + left % 10);
+    }
+    msc.revision[3] = fast ? 'F' : ' ';
     msc_use_write_buffer(&msc, write_buffer, WRITE_BUFFER_SECTORS);
 }
 
@@ -338,9 +346,11 @@ static UsbSessionEnd run(void)
                                                       : STR_USB_CONNECTED_EJECT_ONE));
 #endif
         end = serve();
+        msc_reset(&msc);
         light_screen();
     }
     usb_session_stop_listening();
+    sd_slow_down();
     remember_session(end);
     return end;
 }

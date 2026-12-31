@@ -2,6 +2,7 @@
 
 #include "board.h"
 #include "cru.h"
+#include "device/word_copy.h"
 #include "hal/clock.h"
 #include "registers.h"
 
@@ -151,16 +152,22 @@ void mmc_reset_controller(const MmcHost *host)
     write_register(host, MMC_PWREN, 1);
 }
 
-void mmc_set_clock(const MmcHost *host, SdClock clock)
+void mmc_set_clock_source(const MmcHost *host, uint32_t cru_divider, uint32_t clock_divider)
 {
-    bool identify = clock == SD_CLOCK_IDENTIFY;
     write_register(host, MMC_CLKENA, 0);
     update_clock(host);
-    cru_write(CRU_MMC_DIVIDERS, identify ? host->cru_identify : host->cru_transfer);
-    write_register(host, MMC_CLKDIV, identify ? IDENTIFY_DIVIDER_REGISTER : 0);
+    cru_write(CRU_MMC_DIVIDERS, cru_divider);
+    write_register(host, MMC_CLKDIV, clock_divider);
     update_clock(host);
     write_register(host, MMC_CLKENA, CLKENA_ON);
     update_clock(host);
+}
+
+void mmc_set_clock(const MmcHost *host, SdClock clock)
+{
+    bool identify = clock == SD_CLOCK_IDENTIFY;
+    mmc_set_clock_source(host, identify ? host->cru_identify : host->cru_transfer,
+                         identify ? IDENTIFY_DIVIDER_REGISTER : 0);
 }
 
 void mmc_power_cycle(const MmcHost *host)
@@ -244,43 +251,51 @@ static bool prepare_data(const MmcHost *host)
     return true;
 }
 
+int32_t mmc_read_pull(const MmcHost *host, uint32_t *words, uint32_t count)
+{
+    if ((read_register(host, MMC_RINTSTS) & INT_DATA_ABORT) != 0) {
+        return -1;
+    }
+    uint32_t status = read_register(host, MMC_STATUS);
+    uint32_t held = (status >> STATUS_FIFO_COUNT_SHIFT) & STATUS_FIFO_COUNT_MASK;
+    uint32_t taken = held < count ? held : count;
+    word_copy_from_port(words, register_at(host->base + MMC_FIFO), taken);
+    return (int32_t)taken;
+}
+
 static bool drain_fifo(const MmcHost *host, uint32_t *words, uint32_t total)
 {
     uint32_t received = 0;
     uint32_t start = hal_clock_milliseconds();
     while (received < total) {
-        if ((read_register(host, MMC_RINTSTS) & INT_DATA_ABORT) != 0 ||
-            hal_clock_milliseconds() - start > DATA_TIMEOUT_MS) {
+        int32_t taken = mmc_read_pull(host, words + received, total - received);
+        if (taken < 0 || hal_clock_milliseconds() - start > DATA_TIMEOUT_MS) {
             return false;
         }
-        uint32_t status = read_register(host, MMC_STATUS);
-        uint32_t count = (status >> STATUS_FIFO_COUNT_SHIFT) & STATUS_FIFO_COUNT_MASK;
-        while (count-- > 0 && received < total) {
-            words[received++] = read_register(host, MMC_FIFO);
-        }
+        received += (uint32_t)taken;
     }
     return true;
 }
 
 static bool failed(const MmcHost *host, MmcStep step);
 
-static bool read_data(const MmcHost *host, uint8_t index, uint32_t address, uint32_t count,
-                      uint32_t *words)
+static bool start_data(const MmcHost *host, uint32_t command, uint32_t address, uint32_t block,
+                       uint32_t count)
 {
     if (!prepare_data(host)) {
         return failed(host, MMC_STEP_BUSY_BEFORE);
     }
-    write_register(host, MMC_BLKSIZ, BLOCK_BYTES);
-    write_register(host, MMC_BYTCNT, BLOCK_BYTES * count);
+    write_register(host, MMC_BLKSIZ, block);
+    write_register(host, MMC_BYTCNT, block * count);
     write_register(host, MMC_RINTSTS, INT_ALL);
     write_register(host, MMC_CMDARG, address);
-    write_register(host, MMC_CMD, CMD_BASE | CMD_DATA_READ | index);
-    if (!wait_clear(host, MMC_CMD, CMD_START, COMMAND_TIMEOUT_MS)) {
-        return failed(host, MMC_STEP_COMMAND_START);
-    }
-    if (!drain_fifo(host, words, BLOCK_WORDS * count)) {
-        return failed(host, MMC_STEP_FIFO);
-    }
+    write_register(host, MMC_CMD, CMD_BASE | CMD_DATA_READ | command);
+    return wait_clear(host, MMC_CMD, CMD_START, COMMAND_TIMEOUT_MS) ||
+           failed(host, MMC_STEP_COMMAND_START);
+}
+
+static bool end_data(const MmcHost *host)
+{
     if (!wait_any(host, MMC_RINTSTS, INT_DATA_FINISHED, DATA_TIMEOUT_MS)) {
         return failed(host, MMC_STEP_DATA_WAIT);
     }
@@ -291,9 +306,25 @@ static bool read_data(const MmcHost *host, uint8_t index, uint32_t address, uint
     return true;
 }
 
+static bool read_data(const MmcHost *host, uint8_t index, uint32_t address, uint32_t block,
+                      uint32_t count, uint32_t *words)
+{
+    if (!start_data(host, index, address, block, count)) {
+        return false;
+    }
+    return drain_fifo(host, words, block / 4 * count) ? end_data(host)
+                                                      : failed(host, MMC_STEP_FIFO);
+}
+
 bool mmc_read_block(const MmcHost *host, uint8_t index, uint32_t address, uint32_t *words)
 {
-    return read_data(host, index, address, 1, words);
+    return read_data(host, index, address, BLOCK_BYTES, 1, words);
+}
+
+bool mmc_read_status(const MmcHost *host, uint8_t index, uint32_t argument, uint32_t bytes,
+                     uint32_t *words)
+{
+    return read_data(host, index, argument, bytes, 1, words);
 }
 
 static bool stop_transmission(const MmcHost *host, uint32_t argument)
@@ -316,14 +347,39 @@ static bool stop_transmission(const MmcHost *host, uint32_t argument)
     return true;
 }
 
+/* A full FIFO holds the card's clock, and with it the command that stops the card. */
+void mmc_read_abort(const MmcHost *host, uint32_t stop_argument)
+{
+    write_register(host, MMC_CTRL, read_register(host, MMC_CTRL) | CTRL_FIFO_RESET);
+    (void)wait_clear(host, MMC_CTRL, CTRL_FIFO_RESET, COMMAND_TIMEOUT_MS);
+    (void)stop_transmission(host, stop_argument);
+}
+
 bool mmc_read_blocks(const MmcHost *host, uint32_t address, uint32_t count, uint32_t stop_argument,
                      uint32_t *words)
 {
     if (count == 1) {
-        return read_data(host, CMD_READ_SINGLE_BLOCK_INDEX, address, 1, words);
+        return read_data(host, CMD_READ_SINGLE_BLOCK_INDEX, address, BLOCK_BYTES, 1, words);
     }
-    bool read = read_data(host, CMD_READ_MULTIPLE_BLOCK, address, count, words);
-    return stop_transmission(host, stop_argument) && read;
+    if (read_data(host, CMD_READ_MULTIPLE_BLOCK, address, BLOCK_BYTES, count, words)) {
+        return stop_transmission(host, stop_argument);
+    }
+    mmc_read_abort(host, stop_argument);
+    return false;
+}
+
+int32_t mmc_write_push(const MmcHost *host, const uint32_t *words, uint32_t count)
+{
+    if ((read_register(host, MMC_RINTSTS) & INT_DATA_ABORT) != 0) {
+        return -1;
+    }
+    uint32_t status = read_register(host, MMC_STATUS);
+    uint32_t held = (status >> STATUS_FIFO_COUNT_SHIFT) & STATUS_FIFO_COUNT_MASK;
+    uint32_t depth = *host->fifo_depth;
+    uint32_t space = held < depth ? depth - held : 0;
+    uint32_t taken = space < count ? space : count;
+    word_copy_to_port(register_at(host->base + MMC_FIFO), words, taken);
+    return (int32_t)taken;
 }
 
 static bool fill_fifo(const MmcHost *host, const uint32_t *words, uint32_t total)
@@ -331,19 +387,13 @@ static bool fill_fifo(const MmcHost *host, const uint32_t *words, uint32_t total
     uint32_t sent = 0;
     uint32_t start = hal_clock_milliseconds();
     while (sent < total) {
-        if ((read_register(host, MMC_RINTSTS) & INT_DATA_ABORT) != 0 ||
-            hal_clock_milliseconds() - start > DATA_TIMEOUT_MS) {
+        int32_t taken = mmc_write_push(host, words + sent, total - sent);
+        if (taken < 0 || hal_clock_milliseconds() - start > DATA_TIMEOUT_MS) {
             return false;
         }
-        uint32_t status = read_register(host, MMC_STATUS);
-        uint32_t count = (status >> STATUS_FIFO_COUNT_SHIFT) & STATUS_FIFO_COUNT_MASK;
-        uint32_t depth = *host->fifo_depth;
-        uint32_t space = count < depth ? depth - count : 0;
-        if (space > 0) {
+        if (taken > 0) {
             start = hal_clock_milliseconds();
-        }
-        while (space-- > 0 && sent < total) {
-            write_register(host, MMC_FIFO, words[sent++]);
+            sent += (uint32_t)taken;
         }
     }
     return true;
@@ -361,32 +411,39 @@ bool mmc_stop(const MmcHost *host, uint32_t argument)
     return stop_transmission(host, argument);
 }
 
+bool mmc_write_start(const MmcHost *host, uint8_t index, uint32_t address, uint32_t count)
+{
+    return start_data(host, CMD_WRITE | index, address, BLOCK_BYTES, count);
+}
+
+bool mmc_write_end(const MmcHost *host)
+{
+    return end_data(host) && (wait_clear(host, MMC_STATUS, STATUS_CARD_BUSY, BUSY_TIMEOUT_MS) ||
+                              failed(host, MMC_STEP_BUSY_AFTER));
+}
+
+bool mmc_read_start(const MmcHost *host, uint32_t address, uint32_t count)
+{
+    return start_data(host, CMD_READ_MULTIPLE_BLOCK, address, BLOCK_BYTES, count);
+}
+
+bool mmc_read_end(const MmcHost *host, uint32_t stop_argument)
+{
+    if (end_data(host)) {
+        return stop_transmission(host, stop_argument);
+    }
+    mmc_read_abort(host, stop_argument);
+    return false;
+}
+
 bool mmc_write_blocks(const MmcHost *host, uint8_t index, uint32_t address, uint32_t count,
                       const uint32_t *words)
 {
-    if (!prepare_data(host)) {
-        return failed(host, MMC_STEP_BUSY_BEFORE);
-    }
-    write_register(host, MMC_BLKSIZ, BLOCK_BYTES);
-    write_register(host, MMC_BYTCNT, BLOCK_BYTES * count);
-    write_register(host, MMC_RINTSTS, INT_ALL);
-    write_register(host, MMC_CMDARG, address);
-    write_register(host, MMC_CMD, CMD_BASE | CMD_DATA_READ | CMD_WRITE | index);
-    if (!wait_clear(host, MMC_CMD, CMD_START, COMMAND_TIMEOUT_MS)) {
-        return failed(host, MMC_STEP_COMMAND_START);
+    if (!mmc_write_start(host, index, address, count)) {
+        return false;
     }
     if (!fill_fifo(host, words, BLOCK_WORDS * count)) {
         return failed(host, MMC_STEP_FIFO);
     }
-    if (!wait_any(host, MMC_RINTSTS, INT_DATA_FINISHED, DATA_TIMEOUT_MS)) {
-        return failed(host, MMC_STEP_DATA_WAIT);
-    }
-    if ((read_register(host, MMC_RINTSTS) & INT_DATA_FAILED) != 0) {
-        return failed(host, MMC_STEP_DATA_ERROR);
-    }
-    write_register(host, MMC_RINTSTS, INT_ALL);
-    if (!wait_clear(host, MMC_STATUS, STATUS_CARD_BUSY, BUSY_TIMEOUT_MS)) {
-        return failed(host, MMC_STEP_BUSY_AFTER);
-    }
-    return true;
+    return mmc_write_end(host);
 }

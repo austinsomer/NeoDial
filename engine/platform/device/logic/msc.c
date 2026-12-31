@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 
+#include "device/word_copy.h"
+
 enum {
     CBW_LENGTH = 31,
     CSW_LENGTH = 13,
@@ -46,8 +48,6 @@ enum {
 
 static const uint8_t INQUIRY_HEADER[8] = {0x00, 0x80, 0x02, 0x02, 31, 0, 0, 0};
 
-static const char INQUIRY_REVISION[] = "0.1 ";
-
 static uint32_t le32(const uint8_t *bytes)
 {
     return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16 |
@@ -77,7 +77,10 @@ static void put_le32(uint8_t *bytes, uint32_t value)
 
 void msc_init(Msc *msc, const MscLun *luns, uint8_t count)
 {
-    *msc = (Msc){.lun_count = count, .stats = {.last_failed_lba = UINT32_MAX}, .write_sectors = 1};
+    *msc = (Msc){.lun_count = count,
+                 .stats = {.last_failed_lba = UINT32_MAX},
+                 .write_sectors = 1,
+                 .revision = "0.1 "};
     for (uint8_t index = 0; index < MSC_MAX_LUNS; index++) {
         msc->stats.last_written_lba[index] = UINT32_MAX;
     }
@@ -99,6 +102,8 @@ void msc_use_write_buffer(Msc *msc, uint32_t *words, uint32_t sectors)
 
 void msc_reset(Msc *msc)
 {
+    write_stream_abort(&msc->stream);
+    read_stream_abort(&msc->read_stream);
     msc->phase = MSC_PHASE_COMMAND;
     msc->source = MSC_SOURCE_NONE;
     msc->batch_bytes = 0;
@@ -205,7 +210,7 @@ static void inquiry(Msc *msc, const MscLun *lun, const uint8_t *block)
     }
     fill_upper_text(msc->response + 8, ECHO_PRODUCT_NAME, 8);
     fill_text(msc->response + 16, lun->product, MSC_PRODUCT_LENGTH);
-    fill_text(msc->response + 32, INQUIRY_REVISION, 4);
+    fill_text(msc->response + 32, msc->revision, 4);
     respond(msc, MSC_RESPONSE_CAPACITY);
 }
 
@@ -281,6 +286,41 @@ static void read_10(Msc *msc, const MscLun *lun, const uint8_t *block)
 {
     if (start_transfer(msc, lun, block)) {
         msc->source = MSC_SOURCE_SECTORS;
+    }
+}
+
+/* Long writes go to the drive while they arrive. If one ever fails, its data is gone, so the
+   command fails and the computer sends it again. A drive that failed twice gets whole batches. */
+static void start_stream(Msc *msc, const MscLun *lun)
+{
+    uint32_t sectors = msc->valid_bytes / MSC_SECTOR_SIZE;
+    if (lun->stream == NULL || msc->write_buffer == NULL ||
+        msc->stream_failures[msc->lun] >= MSC_STREAM_TRIES || msc->status != STATUS_GOOD ||
+        sectors < MSC_STREAM_LEAST_SECTORS) {
+        return;
+    }
+    write_stream_init(&msc->stream, lun->stream, msc->write_buffer,
+                      msc->write_sectors * MSC_SECTOR_SIZE);
+    if (!write_stream_begin(&msc->stream, msc->lba, sectors)) {
+        msc->stream_failures[msc->lun]++;
+    }
+}
+
+/* Long reads leave while the drive still reads. If one fails, some of its data may have left
+   already, so the command fails. A drive that failed twice is read in whole batches. */
+static void start_read_stream(Msc *msc, const MscLun *lun)
+{
+    uint32_t sectors = msc->valid_bytes / MSC_SECTOR_SIZE;
+    uint32_t capacity = msc->write_sectors * MSC_SECTOR_SIZE;
+    if (lun->read_stream == NULL || msc->write_buffer == NULL ||
+        capacity % MSC_STREAM_PIECE_BYTES != 0 ||
+        msc->read_stream_failures[msc->lun] >= MSC_STREAM_TRIES || msc->status != STATUS_GOOD ||
+        sectors < MSC_STREAM_LEAST_SECTORS || msc->valid_bytes % MSC_SECTOR_SIZE != 0) {
+        return;
+    }
+    if (!read_stream_begin(&msc->read_stream, lun->read_stream, msc->write_buffer, capacity,
+                           msc->lba, sectors)) {
+        msc->read_stream_failures[msc->lun]++;
     }
 }
 
@@ -376,6 +416,11 @@ static void begin_command(Msc *msc, const uint8_t *cbw)
         msc->source = MSC_SOURCE_NONE;
         msc->valid_bytes = 0;
     }
+    if (msc->source == MSC_SOURCE_SECTORS && msc->data_out) {
+        start_stream(msc, &msc->luns[msc->lun]);
+    } else if (msc->source == MSC_SOURCE_SECTORS && msc->expected > 0) {
+        start_read_stream(msc, &msc->luns[msc->lun]);
+    }
     if (msc->expected == 0) {
         msc->phase = MSC_PHASE_STATUS;
     } else {
@@ -436,11 +481,7 @@ static void copy_bytes(uint8_t *to, const uint8_t *from, uint32_t count)
 {
     bool aligned = (((uintptr_t)to | (uintptr_t)from | count) & 3u) == 0;
     if (aligned) {
-        uint32_t *to_words = (uint32_t *)(void *)to;
-        const uint32_t *from_words = (const uint32_t *)(const void *)from;
-        for (uint32_t index = 0; index < count / 4; index++) {
-            to_words[index] = from_words[index];
-        }
+        word_copy((uint32_t *)(void *)to, (const uint32_t *)(const void *)from, count / 4);
         return;
     }
     for (uint32_t index = 0; index < count; index++) {
@@ -484,6 +525,75 @@ static bool sector_data_pending(const Msc *msc)
     return msc->source == MSC_SOURCE_SECTORS && msc->transferred < msc->valid_bytes;
 }
 
+static void count_written(Msc *msc, uint32_t sectors)
+{
+    msc->stats.sectors_written += sectors;
+    msc->stats.lun_sectors_written[msc->lun] += sectors;
+    msc->stats.last_written_lba[msc->lun] = msc->lba + sectors - 1;
+    msc->lba += sectors;
+}
+
+static void fail_write(Msc *msc)
+{
+    set_sense(msc, SENSE_MEDIUM_ERROR, CODE_WRITE_ERROR);
+    msc->source = MSC_SOURCE_NONE;
+    msc->stats.write_failures++;
+    msc->stats.lun_failures[msc->lun]++;
+    msc->stats.last_failed_lba = msc->lba;
+}
+
+static void fail_stream(Msc *msc)
+{
+    msc->stream_failures[msc->lun]++;
+    fail_write(msc);
+}
+
+static uint32_t stream_sector_data(Msc *msc, const uint8_t *bytes, uint32_t count)
+{
+    uint32_t left = msc->valid_bytes - msc->transferred;
+    uint32_t stored = count < left ? count : left;
+    msc->transferred += stored;
+    bool ok = write_stream_put(&msc->stream, bytes, stored);
+    if (ok && msc->transferred == msc->valid_bytes) {
+        ok = write_stream_finish(&msc->stream);
+        if (ok) {
+            count_written(msc, msc->valid_bytes / MSC_SECTOR_SIZE);
+        }
+    }
+    if (!ok) {
+        fail_stream(msc);
+    }
+    return stored;
+}
+
+static void pump_read_stream(Msc *msc)
+{
+    if (!msc->read_stream.open) {
+        return;
+    }
+    if (!read_stream_pump(&msc->read_stream)) {
+        msc->read_stream_failures[msc->lun]++;
+        fail_read(msc);
+    } else if (!msc->read_stream.open) {
+        msc->stats.sectors_read += msc->valid_bytes / MSC_SECTOR_SIZE;
+    }
+}
+
+void msc_pump(Msc *msc)
+{
+    pump_read_stream(msc);
+    if (msc->stream.open && !write_stream_pump(&msc->stream)) {
+        fail_stream(msc);
+    }
+}
+
+/* Zero unless the data is streamed, so that other writes, such as an update to go back to, take
+   one packet at a time as before. */
+uint32_t msc_bytes_to_come(const Msc *msc)
+{
+    return msc->stream.open ? msc->expected - msc->transferred : 0;
+}
+
 static void flush_batch(Msc *msc)
 {
     uint32_t sectors = msc->batch_bytes / MSC_SECTOR_SIZE;
@@ -493,21 +603,17 @@ static void flush_batch(Msc *msc)
     }
     const MscLun *lun = &msc->luns[msc->lun];
     if (lun->write(lun->context, msc->lba, sectors, batch_area(msc))) {
-        msc->stats.sectors_written += sectors;
-        msc->stats.lun_sectors_written[msc->lun] += sectors;
-        msc->stats.last_written_lba[msc->lun] = msc->lba + sectors - 1;
-        msc->lba += sectors;
+        count_written(msc, sectors);
         return;
     }
-    set_sense(msc, SENSE_MEDIUM_ERROR, CODE_WRITE_ERROR);
-    msc->source = MSC_SOURCE_NONE;
-    msc->stats.write_failures++;
-    msc->stats.lun_failures[msc->lun]++;
-    msc->stats.last_failed_lba = msc->lba;
+    fail_write(msc);
 }
 
 static uint32_t store_sector_data(Msc *msc, const uint8_t *bytes, uint32_t count)
 {
+    if (msc->stream.open) {
+        return stream_sector_data(msc, bytes, count);
+    }
     uint32_t capacity = msc->write_sectors * MSC_SECTOR_SIZE;
     uint32_t stored =
         smallest(count, msc->valid_bytes - msc->transferred, capacity - msc->batch_bytes);
@@ -567,8 +673,30 @@ static uint32_t fill_in_data(Msc *msc, uint8_t *buffer, uint32_t capacity)
 
 void msc_prefetch(Msc *msc)
 {
-    if (msc->phase == MSC_PHASE_DATA_IN && sector_data_pending(msc)) {
+    if (msc->phase == MSC_PHASE_DATA_IN && sector_data_pending(msc) && !msc_streams_in(msc)) {
         ensure_sector(msc);
+    }
+}
+
+bool msc_streams_in(const Msc *msc)
+{
+    return msc->read_stream.active;
+}
+
+const uint32_t *msc_stream_piece(const Msc *msc, uint32_t *length)
+{
+    uint32_t left = msc->valid_bytes - msc->transferred;
+    *length = left < MSC_STREAM_PIECE_BYTES ? left : MSC_STREAM_PIECE_BYTES;
+    return read_stream_peek(&msc->read_stream, *length);
+}
+
+/* The stream may have failed while the piece was on its way; it left all the same. */
+void msc_stream_sent(Msc *msc, uint32_t length)
+{
+    read_stream_release(&msc->read_stream, length);
+    msc->transferred += length;
+    if (msc->transferred == msc->expected) {
+        msc->phase = MSC_PHASE_STATUS;
     }
 }
 
@@ -599,7 +727,7 @@ bool msc_next_in(Msc *msc, uint8_t *buffer, uint32_t capacity, uint32_t *length)
         status_packet(msc, buffer, length);
         return true;
     }
-    if (msc->phase != MSC_PHASE_DATA_IN) {
+    if (msc->phase != MSC_PHASE_DATA_IN || msc_streams_in(msc)) {
         return false;
     }
     *length = fill_in_data(msc, buffer, capacity);

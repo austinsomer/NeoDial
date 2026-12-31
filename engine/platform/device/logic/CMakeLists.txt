@@ -108,6 +108,8 @@ set(ECHO_DEVICE_LOGIC_SOURCES
     mp3_decoder.c
     mp3_probe.c
     msc.c
+    read_stream.c
+    write_stream.c
     np_faces_gate.c
     panel.c
     panic_text.c
@@ -151,6 +153,8 @@ if(CMAKE_CROSSCOMPILING)
         image_date.c
         mp3_probe.c
         msc.c
+        read_stream.c
+        write_stream.c
         np_faces_gate.c
         panel.c
         panic_text.c

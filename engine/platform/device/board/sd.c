@@ -8,11 +8,16 @@
 #include "device/sd_card.h"
 #include "gpio.h"
 #include "hal/clock.h"
+#include "hal/system.h"
 #include "mmc.h"
 #include "registers.h"
 
 #define CRU_SD_IDENTIFY 0x009F009Fu
 #define CRU_SD_TRANSFER 0x009F0080u
+/* A quarter of the processor's PLL: 50 MHz while it runs at 200 MHz. */
+#define CRU_SD_FAST 0x009F0003u
+#define SWITCH_TO_HIGH_SPEED 0x80FFFFF1u
+#define SWITCH_TO_DEFAULT_SPEED 0x80FFFFF0u
 #define GRF_SD_MUX_LOW 0x20u
 #define GRF_SD_MUX_LOW_VALUE 0xFC005400u
 #define GRF_SD_MUX_HIGH 0x24u
@@ -28,7 +33,13 @@ enum {
     GATE_SD_CARD_CLOCK = 0x6B,
     RESET_SD = 0x12,
     POWER_SETTLE_MS = 1,
-    DETECT_SETTLE_MS = 1
+    DETECT_SETTLE_MS = 1,
+    STREAM_TIMEOUT_MS = 500,
+    CMD_SWITCH_FUNCTION = 6,
+    SWITCH_STATUS_BYTES = 64,
+    SWITCH_RESULT_BYTE = 16,
+    FAST_CLOCK_MHZ = 200,
+    FAST_TEST_READS = 16
 };
 
 static const GpioPin CARD_DETECT = {0, 11};
@@ -45,6 +56,8 @@ typedef struct CardTransfer {
 static SdCard card;
 static bool ready;
 static SdHealth health;
+static bool fast_clock;
+static bool fast_timing;
 
 static bool host_command(void *context, SdCommand command, uint32_t response[4])
 {
@@ -118,6 +131,8 @@ static void power_controller(void)
 
 static bool start_card(void)
 {
+    fast_clock = false;
+    fast_timing = false;
     start_card_detect();
     if (!host_card_present(NULL)) {
         return false;
@@ -146,14 +161,26 @@ static void note_card_failure(void)
     health.failures++;
 }
 
+/* After any failure the card goes on at the normal clock. */
+static void leave_fast_clock(void)
+{
+    if (fast_clock) {
+        fast_clock = false;
+        mmc_set_clock(&SD_HOST, SD_CLOCK_TRANSFER);
+    }
+}
+
 static bool resume_card(void *context)
 {
     (void)context;
-    if (in_transfer_state()) {
-        return true;
+    bool resumed = in_transfer_state();
+    if (!resumed) {
+        mmc_stop(&SD_HOST, sd_card_rca_argument(&card));
+        leave_fast_clock();
+        return wait_for_transfer_state();
     }
-    mmc_stop(&SD_HOST, sd_card_rca_argument(&card));
-    return wait_for_transfer_state();
+    leave_fast_clock();
+    return true;
 }
 
 static bool restart_card(void *context)
@@ -262,6 +289,138 @@ bool sd_write(void *context, uint32_t lba, uint32_t count, const void *buffer)
     CardTransfer transfer = {lba, count, NULL, buffer};
     SdRetry retry = {write_now, resume_card, restart_card, &transfer};
     return sd_card_retry(&retry, &health.retry);
+}
+
+static uint32_t stream_moved_ms;
+
+static bool stream_started(bool started)
+{
+    if (!started) {
+        note_card_failure();
+        (void)resume_card(NULL);
+    }
+    return started;
+}
+
+static bool stream_begin(uint32_t lba, uint32_t count)
+{
+    stream_moved_ms = hal_clock_milliseconds();
+    return fits(lba, count) && stream_started(mmc_write_start(&SD_HOST, CARD_WRITE_MULTIPLE_BLOCK,
+                                                              sd_card_address(&card, lba), count));
+}
+
+/* A stream's data moves in small parts; it failed when none moved for a while. */
+static int32_t stream_moved(int32_t taken)
+{
+    uint32_t now = hal_clock_milliseconds();
+    if (taken > 0) {
+        stream_moved_ms = now;
+    } else if (taken < 0 || now - stream_moved_ms > STREAM_TIMEOUT_MS) {
+        mmc_note_failure(&SD_HOST, MMC_STEP_FIFO);
+        note_card_failure();
+        return WRITE_STREAM_FAILED;
+    }
+    return taken;
+}
+
+static int32_t stream_push(const uint32_t *words, uint32_t count)
+{
+    return stream_moved(mmc_write_push(&SD_HOST, words, count));
+}
+
+static bool read_stream_start(uint32_t lba, uint32_t count)
+{
+    stream_moved_ms = hal_clock_milliseconds();
+    return fits(lba, count) &&
+           stream_started(mmc_read_start(&SD_HOST, sd_card_address(&card, lba), count));
+}
+
+static int32_t read_stream_pull(uint32_t *words, uint32_t count)
+{
+    return stream_moved(mmc_read_pull(&SD_HOST, words, count));
+}
+
+static bool read_stream_finish(void)
+{
+    bool read = mmc_read_end(&SD_HOST, sd_card_rca_argument(&card));
+    if (!read) {
+        note_card_failure();
+        (void)resume_card(NULL);
+    }
+    return read;
+}
+
+static void read_stream_stop(void)
+{
+    mmc_read_abort(&SD_HOST, sd_card_rca_argument(&card));
+    leave_fast_clock();
+    (void)wait_for_transfer_state();
+}
+
+const ReadStreamDrive SD_READ_STREAM = {read_stream_start, read_stream_pull, read_stream_finish,
+                                        read_stream_stop};
+
+static bool stream_finish(void)
+{
+    bool written = mmc_write_end(&SD_HOST);
+    written = stop_writing(NULL) && written;
+    written = wait_until_ready(NULL) && written;
+    if (!written) {
+        note_card_failure();
+        (void)resume_card(NULL);
+    }
+    return written;
+}
+
+static void stream_abort(void)
+{
+    (void)stop_writing(NULL);
+    leave_fast_clock();
+    (void)wait_for_transfer_state();
+}
+
+const WriteStreamDrive SD_WRITE_STREAM = {stream_begin, stream_push, stream_finish, stream_abort};
+
+static bool switch_function(uint32_t argument)
+{
+    uint32_t status[SWITCH_STATUS_BYTES / 4] = {0};
+    return mmc_read_status(&SD_HOST, CMD_SWITCH_FUNCTION, argument, SWITCH_STATUS_BYTES, status) &&
+           (status[SWITCH_RESULT_BYTE / 4] & 0xFu) == (argument & 0xFu) &&
+           wait_for_transfer_state();
+}
+
+/* The fast clock comes from the processor's PLL, so it is only for a USB session, which keeps
+   the processor's clock. `words` holds `sectors` sectors for reading a part of the card. */
+bool sd_speed_up(uint32_t *words, uint32_t sectors)
+{
+    if (!ready || card.bus_width != 4 || hal_system_clock_mhz() != FAST_CLOCK_MHZ) {
+        return false;
+    }
+    fast_timing = true;
+    if (!switch_function(SWITCH_TO_HIGH_SPEED)) {
+        sd_slow_down();
+        return false;
+    }
+    fast_clock = true;
+    mmc_set_clock_source(&SD_HOST, CRU_SD_FAST, 0);
+    for (uint32_t index = 0; index < FAST_TEST_READS && fast_clock; index++) {
+        (void)sd_read(NULL, index * sectors, sectors, words);
+    }
+    if (!fast_clock) {
+        sd_slow_down();
+    }
+    return fast_clock;
+}
+
+void sd_slow_down(void)
+{
+    leave_fast_clock();
+    if (ready && fast_timing) {
+        fast_timing = false;
+        if (!switch_function(SWITCH_TO_DEFAULT_SPEED)) {
+            ready = start_card();
+        }
+    }
 }
 
 uint32_t sd_sector_count(void)

@@ -219,8 +219,12 @@ set(ECHO_OVERLAY_IMPORTS
     library_read_track
     listen_history_decode
     LISTEN_HISTORY_PATH
+    SD_READ_STREAM
+    SD_WRITE_STREAM
     sd_health
     sd_prepare
+    sd_slow_down
+    sd_speed_up
     sd_read
     sd_sector_count
     sd_write

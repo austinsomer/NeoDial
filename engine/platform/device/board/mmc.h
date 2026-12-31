@@ -39,8 +39,18 @@ bool mmc_read_blocks(const MmcHost *host, uint32_t address, uint32_t count, uint
                      uint32_t *words);
 bool mmc_write_blocks(const MmcHost *host, uint8_t index, uint32_t address, uint32_t count,
                       const uint32_t *words);
+bool mmc_write_start(const MmcHost *host, uint8_t index, uint32_t address, uint32_t count);
+int32_t mmc_write_push(const MmcHost *host, const uint32_t *words, uint32_t count);
+bool mmc_write_end(const MmcHost *host);
+bool mmc_read_start(const MmcHost *host, uint32_t address, uint32_t count);
+int32_t mmc_read_pull(const MmcHost *host, uint32_t *words, uint32_t count);
+bool mmc_read_end(const MmcHost *host, uint32_t stop_argument);
+void mmc_read_abort(const MmcHost *host, uint32_t stop_argument);
 bool mmc_stop(const MmcHost *host, uint32_t argument);
 void mmc_set_clock(const MmcHost *host, SdClock clock);
+void mmc_set_clock_source(const MmcHost *host, uint32_t cru_divider, uint32_t clock_divider);
+bool mmc_read_status(const MmcHost *host, uint8_t index, uint32_t argument, uint32_t bytes,
+                     uint32_t *words);
 void mmc_set_bus_width(const MmcHost *host, uint8_t bits);
 void mmc_stop_clock(const MmcHost *host);
 void mmc_note_failure(const MmcHost *host, MmcStep step);

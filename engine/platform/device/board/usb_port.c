@@ -1,5 +1,6 @@
 #include <stddef.h>
 
+#include "device/word_copy.h"
 #include "hal/clock.h"
 #include "usb.h"
 #include "usb_registers.h"
@@ -10,9 +11,25 @@ static void arm_setup(void)
     set_bits(out_control(0), EP_ENABLE | EP_CLEAR_NAK);
 }
 
+static uint32_t most_packets(uint32_t packet)
+{
+    uint32_t widths = read_register(GHWCFG3);
+    uint32_t packets = (1u << (4 + ((widths >> 4) & 0x7u))) - 1;
+    uint32_t bytes = (1u << (11 + (widths & 0xFu))) - 1;
+    return packets < bytes / packet ? packets : bytes / packet;
+}
+
+/* The rest of a write's data is asked for in one transfer, so that the next packet can arrive
+   while the last one is handled. A command block is one short packet. */
 static void arm_bulk_out(const UsbPort *port)
 {
-    write_register(out_control(BULK_ENDPOINT) + 0x10u, ONE_PACKET | port->bulk_packet);
+    uint32_t packet = port->bulk_packet;
+    uint32_t bytes = port->msc == NULL ? 0 : msc_bytes_to_come(port->msc);
+    uint32_t packets = bytes == 0 ? 1 : (bytes + packet - 1) / packet;
+    uint32_t most = most_packets(packet);
+    packets = packets < most ? packets : most;
+    write_register(out_control(BULK_ENDPOINT) + 0x10u,
+                   packets << PACKET_COUNT_SHIFT | packets * packet);
     set_bits(out_control(BULK_ENDPOINT), EP_ENABLE | EP_CLEAR_NAK);
 }
 
@@ -241,11 +258,11 @@ static void deliver(UsbPort *port, uint32_t endpoint, uint32_t length)
 
 static void read_fifo(uint32_t *words, uint32_t capacity_words, uint32_t bytes)
 {
-    for (uint32_t index = 0; index < (bytes + 3) / 4; index++) {
-        uint32_t value = read_register(fifo(0));
-        if (index < capacity_words) {
-            words[index] = value;
-        }
+    uint32_t count = (bytes + 3) / 4;
+    uint32_t kept = count < capacity_words ? count : capacity_words;
+    word_copy_from_port(words, register_at(USB_BASE + fifo(0)), kept);
+    for (uint32_t index = kept; index < count; index++) {
+        (void)read_register(fifo(0));
     }
 }
 
@@ -334,9 +351,7 @@ static bool send_bulk(const UsbPort *port, const uint32_t *words, uint32_t lengt
         if (!wait_for_space(port, BULK_ENDPOINT, chunk)) {
             return false;
         }
-        for (uint32_t index = 0; index < chunk; index++) {
-            write_register(fifo(BULK_ENDPOINT), words[sent + index]);
-        }
+        word_copy_to_port(register_at(USB_BASE + fifo(BULK_ENDPOINT)), words + sent, chunk);
         sent += chunk;
     }
     return true;
@@ -351,6 +366,14 @@ static void pump_bulk_in(UsbPort *port)
     }
     if (port->in_busy) {
         msc_prefetch(port->msc);
+        return;
+    }
+    if (msc_streams_in(port->msc)) {
+        const uint32_t *piece = msc_stream_piece(port->msc, &length);
+        if (piece != NULL) {
+            port->in_busy = send_bulk(port, piece, length);
+            msc_stream_sent(port->msc, length);
+        }
         return;
     }
     if (msc_next_in(port->msc, (uint8_t *)chunk, BULK_CHUNK_BYTES, &length)) {
@@ -400,6 +423,9 @@ void usb_poll(UsbPort *port)
     }
     if ((events & GINT_INCOMPLETE_ISO_OUT) != 0 && port->audio != NULL) {
         handle_incomplete_iso();
+    }
+    if (port->msc != NULL) {
+        msc_pump(port->msc);
     }
     pump_bulk_in(port);
 }

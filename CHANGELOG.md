@@ -4,7 +4,8 @@ Every release stays available under [Releases](https://github.com/austinsomer/Ne
 
 ## Next release
 
-Nothing yet.
+### Better
+- Copying to the card over USB is about three times as fast, and reading from it about twice as fast.
 
 ## 1.2.33 (2026-12-31)
 

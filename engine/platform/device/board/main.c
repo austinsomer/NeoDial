@@ -22,6 +22,7 @@
 
 enum {
     START_CLOCK_MHZ = 96,
+    COPY_CLOCK_MHZ = 200,
     HOST_WAIT_MS = 3000,
     ASK_TIMEOUT_MS = 5000,
     EMPTY_NOTICE_MS = 2000,
@@ -104,7 +105,10 @@ static const UsbOverlayEntry *load_usb_code(void)
 static void run_usb_session(void)
 {
     board_stall_pause(true);
-    raise_clock_for_usb();
+    usb_session_shared()->clock_before = (uint16_t)hal_system_clock_mhz();
+    if (hal_system_clock_mhz() < COPY_CLOCK_MHZ && !hal_system_set_clock_mhz(COPY_CLOCK_MHZ)) {
+        raise_clock_for_usb();
+    }
     const UsbOverlayEntry *usb = load_usb_code();
     UsbStorageOutcome outcome = {.cable_back = false, .card_changed = false};
     if (usb != NULL) {

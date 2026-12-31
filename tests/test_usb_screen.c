@@ -24,7 +24,7 @@ static void it_rests_between_frames(void)
 
 static void a_slow_frame_leaves_a_busy_computer_most_of_the_time(void)
 {
-    CHECK(rest_after(2000, 500, 40) == 320);
+    CHECK(rest_after(2000, 500, 40) == 4000);
 }
 
 static void it_moves_faster_just_after_connecting(void)

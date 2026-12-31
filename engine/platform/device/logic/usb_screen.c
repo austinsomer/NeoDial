@@ -9,7 +9,7 @@ enum {
     ARRIVING_FRAME_MS = 33,
     ARRIVING_REST = 1,
     CALM_REST = 3,
-    MOVING_REST = 8
+    MOVING_REST = 100
 };
 
 void usb_screen_start(UsbScreen *screen, uint32_t now_ms)

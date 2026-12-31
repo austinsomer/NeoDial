@@ -83,8 +83,9 @@ static Msc *started(void)
         read_only_disk.bytes[index] = (uint8_t)(index * 3 + 2);
     }
     MscLun luns[2] = {
-        {ram_read, ram_write, &writable_disk, DISK_SECTORS, true, true, "Internal storage"},
-        {ram_read, ram_write, &read_only_disk, DISK_SECTORS, false, true, "SD card"},
+        {ram_read, ram_write, &writable_disk, DISK_SECTORS, true, true, "Internal storage", NULL,
+         NULL},
+        {ram_read, ram_write, &read_only_disk, DISK_SECTORS, false, true, "SD card", NULL, NULL},
     };
     msc_init(&msc, luns, 2);
     return &msc;
@@ -657,8 +658,9 @@ static void an_absent_lun_does_not_need_ejecting(void)
 {
     static Msc msc;
     MscLun luns[2] = {
-        {ram_read, ram_write, &writable_disk, DISK_SECTORS, true, true, "Internal storage"},
-        {ram_read, ram_write, &read_only_disk, DISK_SECTORS, true, false, "SD card"},
+        {ram_read, ram_write, &writable_disk, DISK_SECTORS, true, true, "Internal storage", NULL,
+         NULL},
+        {ram_read, ram_write, &read_only_disk, DISK_SECTORS, true, false, "SD card", NULL, NULL},
     };
     msc_init(&msc, luns, 2);
     eject(&msc, 0);
@@ -727,8 +729,9 @@ static void the_luns_left_mounted_are_the_present_ones_not_ejected(void)
 {
     static Msc msc;
     MscLun luns[2] = {
-        {ram_read, ram_write, &writable_disk, DISK_SECTORS, true, true, "Internal storage"},
-        {ram_read, ram_write, &read_only_disk, DISK_SECTORS, true, true, "SD card"},
+        {ram_read, ram_write, &writable_disk, DISK_SECTORS, true, true, "Internal storage", NULL,
+         NULL},
+        {ram_read, ram_write, &read_only_disk, DISK_SECTORS, true, true, "SD card", NULL, NULL},
     };
     msc_init(&msc, luns, 2);
     CHECK_EQUAL(3, msc_left_mounted(&msc));
@@ -933,6 +936,404 @@ static void a_missing_buffer_falls_back_to_single_sectors(void)
     check_write_call(1, 3, 1);
 }
 
+typedef struct StreamDrive {
+    uint32_t lba;
+    uint32_t count;
+    uint32_t words;
+    uint32_t room;
+    int busy_every;
+    int pushes;
+    uint32_t fails_at_word;
+    bool begin_fails;
+    bool finish_fails;
+    int begins;
+    int finishes;
+    int aborts;
+} StreamDrive;
+
+static StreamDrive stream_drive;
+
+static bool fake_begin(uint32_t lba, uint32_t count)
+{
+    stream_drive.begins++;
+    stream_drive.lba = lba;
+    stream_drive.count = count;
+    stream_drive.words = 0;
+    return !stream_drive.begin_fails;
+}
+
+static int32_t fake_push(const uint32_t *words, uint32_t count)
+{
+    if (++stream_drive.pushes % stream_drive.busy_every == 0) {
+        return 0;
+    }
+    uint32_t taken = count < stream_drive.room ? count : stream_drive.room;
+    if (stream_drive.words + taken > stream_drive.fails_at_word) {
+        return WRITE_STREAM_FAILED;
+    }
+    CHECK(stream_drive.words + taken <= stream_drive.count * 128);
+    memcpy(writable_disk.bytes + stream_drive.lba * 512 + stream_drive.words * 4, words, taken * 4);
+    stream_drive.words += taken;
+    return (int32_t)taken;
+}
+
+static bool fake_finish(void)
+{
+    stream_drive.finishes++;
+    return !stream_drive.finish_fails && stream_drive.words == stream_drive.count * 128;
+}
+
+static void fake_abort(void)
+{
+    stream_drive.aborts++;
+}
+
+static const WriteStreamDrive STREAM = {fake_begin, fake_push, fake_finish, fake_abort};
+
+static Msc *started_with_stream(void)
+{
+    Msc *msc = started_with_buffer();
+    msc->luns[0].stream = &STREAM;
+    stream_drive = (StreamDrive){.room = 37, .busy_every = 3, .fails_at_word = UINT32_MAX};
+    return msc;
+}
+
+static uint8_t stream_data[16 * 512];
+
+static void send_long_write(Msc *msc, uint32_t packet)
+{
+    uint8_t block[10];
+    fill_pattern(stream_data, sizeof stream_data, 9);
+    read_10_block(block, 0x2A, 20, 16);
+    send_command(msc, sizeof stream_data, false, 0, block, 10);
+    for (uint32_t offset = 0; offset < sizeof stream_data; offset += packet) {
+        uint32_t left = (uint32_t)sizeof stream_data - offset;
+        msc_receive(msc, stream_data + offset, left < packet ? left : packet);
+        msc_pump(msc);
+    }
+}
+
+static void a_long_write_is_one_stream_and_lands_intact(void)
+{
+    static const uint32_t PACKETS[] = {512, 64, 61};
+    for (int index = 0; index < 3; index++) {
+        Msc *msc = started_with_stream();
+        uint8_t before = writable_disk.bytes[20 * 512 - 1];
+        uint8_t after = writable_disk.bytes[36 * 512];
+        send_long_write(msc, PACKETS[index]);
+        check_csw(collect(msc), 0, 0);
+        CHECK_EQUAL(1, stream_drive.begins);
+        CHECK_EQUAL(1, stream_drive.finishes);
+        CHECK_EQUAL(0, stream_drive.aborts);
+        CHECK_EQUAL(0, write_call_count);
+        CHECK(memcmp(writable_disk.bytes + 20 * 512, stream_data, sizeof stream_data) == 0);
+        CHECK_EQUAL(before, writable_disk.bytes[20 * 512 - 1]);
+        CHECK_EQUAL(after, writable_disk.bytes[36 * 512]);
+        CHECK_EQUAL(16, msc_stats(msc).lun_sectors_written[0]);
+        CHECK_EQUAL(35, msc_stats(msc).last_written_lba[0]);
+    }
+}
+
+static void check_failed_then_batched(Msc *msc)
+{
+    check_csw(collect(msc), 1, sizeof stream_data);
+    CHECK_EQUAL(1, msc_stats(msc).write_failures);
+    CHECK_EQUAL(0, msc_stats(msc).sectors_written);
+    send_long_write(msc, 512);
+    check_csw(collect(msc), 1, sizeof stream_data);
+    CHECK_EQUAL(2, msc_stats(msc).write_failures);
+    send_long_write(msc, 512);
+    check_csw(collect(msc), 0, 0);
+    CHECK_EQUAL(2, stream_drive.begins);
+    CHECK_EQUAL(4, write_call_count);
+    CHECK(memcmp(writable_disk.bytes + 20 * 512, stream_data, sizeof stream_data) == 0);
+}
+
+static void a_stream_that_fails_midway_is_tried_once_more_and_then_batched(void)
+{
+    static const uint32_t WORDS[] = {0, 1000, 16 * 128 - 1};
+    for (int index = 0; index < 3; index++) {
+        Msc *msc = started_with_stream();
+        stream_drive.fails_at_word = WORDS[index];
+        send_long_write(msc, 512);
+        CHECK_EQUAL(1, stream_drive.aborts);
+        CHECK_EQUAL(0, stream_drive.finishes);
+        check_failed_then_batched(msc);
+        CHECK_EQUAL(2, stream_drive.aborts);
+    }
+}
+
+static void a_stream_the_drive_does_not_confirm_fails_the_command(void)
+{
+    Msc *msc = started_with_stream();
+    stream_drive.finish_fails = true;
+    send_long_write(msc, 512);
+    check_failed_then_batched(msc);
+}
+
+static void a_stream_that_does_not_start_is_batched_at_once(void)
+{
+    Msc *msc = started_with_stream();
+    stream_drive.begin_fails = true;
+    send_long_write(msc, 512);
+    check_csw(collect(msc), 0, 0);
+    CHECK_EQUAL(4, write_call_count);
+    CHECK_EQUAL(0, stream_drive.aborts);
+    CHECK(memcmp(writable_disk.bytes + 20 * 512, stream_data, sizeof stream_data) == 0);
+}
+
+static void a_stream_that_failed_once_is_tried_again(void)
+{
+    Msc *msc = started_with_stream();
+    stream_drive.fails_at_word = 1000;
+    send_long_write(msc, 512);
+    check_csw(collect(msc), 1, sizeof stream_data);
+    stream_drive.fails_at_word = UINT32_MAX;
+    send_long_write(msc, 512);
+    check_csw(collect(msc), 0, 0);
+    CHECK_EQUAL(1, stream_drive.finishes);
+    CHECK_EQUAL(0, write_call_count);
+    CHECK(memcmp(writable_disk.bytes + 20 * 512, stream_data, sizeof stream_data) == 0);
+}
+
+static void short_writes_are_not_streamed(void)
+{
+    Msc *msc = started_with_stream();
+    uint8_t block[10];
+    read_10_block(block, 0x2A, 20, 8);
+    send_command(msc, 8 * 512, false, 0, block, 10);
+    CHECK_EQUAL(0, msc_bytes_to_come(msc));
+    send_data(msc, stream_data, 8 * 512);
+    check_csw(collect(msc), 0, 0);
+    CHECK_EQUAL(0, stream_drive.begins);
+    CHECK_EQUAL(2, write_call_count);
+}
+
+static void a_reset_during_a_stream_stops_the_drive(void)
+{
+    Msc *msc = started_with_stream();
+    uint8_t block[10];
+    read_10_block(block, 0x2A, 20, 16);
+    CHECK_EQUAL(0, msc_bytes_to_come(msc));
+    send_command(msc, sizeof stream_data, false, 0, block, 10);
+    CHECK_EQUAL(sizeof stream_data, msc_bytes_to_come(msc));
+    msc_receive(msc, stream_data, 512);
+    CHECK_EQUAL(sizeof stream_data - 512, msc_bytes_to_come(msc));
+    msc_reset(msc);
+    msc_reset(msc);
+    CHECK_EQUAL(1, stream_drive.aborts);
+    CHECK_EQUAL(0, msc_bytes_to_come(msc));
+    send_long_write(msc, 512);
+    check_csw(collect(msc), 0, 0);
+    CHECK_EQUAL(1, stream_drive.finishes);
+}
+
+typedef struct ReadDrive {
+    uint32_t lba;
+    uint32_t count;
+    uint32_t words;
+    uint32_t room;
+    int pulls;
+    uint32_t fails_at_word;
+    bool begin_fails;
+    bool finish_fails;
+    int begins;
+    int finishes;
+    int aborts;
+} ReadDrive;
+
+static ReadDrive read_drive;
+
+static bool fake_read_begin(uint32_t lba, uint32_t count)
+{
+    read_drive.begins++;
+    read_drive.lba = lba;
+    read_drive.count = count;
+    read_drive.words = 0;
+    return !read_drive.begin_fails;
+}
+
+static int32_t fake_pull(uint32_t *words, uint32_t count)
+{
+    if (++read_drive.pulls % 3 == 0) {
+        return 0;
+    }
+    uint32_t taken = count < read_drive.room ? count : read_drive.room;
+    if (read_drive.words + taken > read_drive.fails_at_word) {
+        return READ_STREAM_FAILED;
+    }
+    CHECK(read_drive.words + taken <= read_drive.count * 128);
+    memcpy(words, writable_disk.bytes + read_drive.lba * 512 + read_drive.words * 4, taken * 4);
+    read_drive.words += taken;
+    return (int32_t)taken;
+}
+
+static bool fake_read_finish(void)
+{
+    read_drive.finishes++;
+    return !read_drive.finish_fails && read_drive.words == read_drive.count * 128;
+}
+
+static void fake_read_abort(void)
+{
+    read_drive.aborts++;
+}
+
+static const ReadStreamDrive READ_STREAM = {fake_read_begin, fake_pull, fake_read_finish,
+                                            fake_read_abort};
+
+enum {
+    LONG_READ_SECTORS = 40,
+    READ_RING_SECTORS = 16
+};
+
+static uint8_t long_read[LONG_READ_SECTORS * 512];
+static uint32_t read_ring[READ_RING_SECTORS * 128];
+
+static Msc *started_with_read_stream(void)
+{
+    Msc *msc = started_with_buffer();
+    msc_use_write_buffer(msc, read_ring, READ_RING_SECTORS);
+    msc->luns[0].read_stream = &READ_STREAM;
+    read_drive = (ReadDrive){.room = 37, .fails_at_word = UINT32_MAX};
+    fill_pattern(writable_disk.bytes, sizeof writable_disk.bytes, 5);
+    read_calls = 0;
+    return msc;
+}
+
+static void ask_long_read(Msc *msc, uint32_t expected)
+{
+    uint8_t block[10];
+    read_10_block(block, 0x28, 20, LONG_READ_SECTORS);
+    send_command(msc, expected, true, 0, block, 10);
+}
+
+/* What the USB port does, with the pump also running while a piece is on its way. */
+static uint8_t collect_long_read(Msc *msc, uint32_t expected)
+{
+    uint8_t packet[512];
+    uint32_t length = 0;
+    uint32_t got = 0;
+    memset(long_read, 0xEE, sizeof long_read);
+    for (int turn = 0; turn < 100000; turn++) {
+        msc_pump(msc);
+        if (msc_streams_in(msc)) {
+            const uint32_t *piece = msc_stream_piece(msc, &length);
+            if (piece != NULL) {
+                msc_pump(msc);
+                msc_pump(msc);
+                CHECK(got + length <= sizeof long_read);
+                memcpy(long_read + got, piece, length);
+                got += length;
+                msc_stream_sent(msc, length);
+            }
+            continue;
+        }
+        bool status = msc->phase == MSC_PHASE_STATUS;
+        if (msc_next_in(msc, packet, sizeof packet, &length)) {
+            if (status) {
+                CHECK_EQUAL(expected, got);
+                CHECK_EQUAL(13, length);
+                return packet[12];
+            }
+            uint32_t kept = got < sizeof long_read ? (uint32_t)sizeof long_read - got : 0;
+            memcpy(long_read + got, packet, length < kept ? length : kept);
+            got += length;
+        }
+    }
+    CHECK(false);
+    return 0xFF;
+}
+
+static bool long_read_intact(void)
+{
+    return memcmp(long_read, writable_disk.bytes + 20 * 512, sizeof long_read) == 0;
+}
+
+static void a_long_read_is_one_stream_and_arrives_intact(void)
+{
+    static const uint32_t ROOMS[] = {1, 37, 256, 5000};
+    for (int index = 0; index < 4; index++) {
+        Msc *msc = started_with_read_stream();
+        read_drive.room = ROOMS[index];
+        for (int round = 1; round <= 2; round++) {
+            ask_long_read(msc, sizeof long_read);
+            CHECK_EQUAL(0, collect_long_read(msc, sizeof long_read));
+            CHECK(long_read_intact());
+            CHECK_EQUAL(round, read_drive.finishes);
+        }
+        CHECK_EQUAL(0, read_drive.aborts);
+        CHECK_EQUAL(0, read_calls);
+        CHECK_EQUAL(2 * LONG_READ_SECTORS, msc_stats(msc).sectors_read);
+    }
+}
+
+static void a_read_of_another_length_is_not_streamed(void)
+{
+    Msc *msc = started_with_read_stream();
+    ask_long_read(msc, sizeof long_read + 512);
+    CHECK_EQUAL(2, collect_long_read(msc, sizeof long_read + 512));
+    CHECK_EQUAL(0, read_drive.begins);
+}
+
+static void check_read_failed_then_batched(Msc *msc)
+{
+    ask_long_read(msc, sizeof long_read);
+    CHECK_EQUAL(1, collect_long_read(msc, sizeof long_read));
+    CHECK_EQUAL(1, msc_stats(msc).read_failures);
+    ask_long_read(msc, sizeof long_read);
+    CHECK_EQUAL(1, collect_long_read(msc, sizeof long_read));
+    ask_long_read(msc, sizeof long_read);
+    CHECK_EQUAL(0, collect_long_read(msc, sizeof long_read));
+    CHECK(long_read_intact());
+    CHECK_EQUAL(2, read_drive.begins);
+    CHECK_EQUAL(3, read_calls);
+}
+
+static void a_read_stream_that_fails_midway_is_tried_once_more_and_then_batched(void)
+{
+    static const uint32_t WORDS[] = {0, 3000, LONG_READ_SECTORS * 128 - 1};
+    for (int index = 0; index < 3; index++) {
+        Msc *msc = started_with_read_stream();
+        read_drive.fails_at_word = WORDS[index];
+        check_read_failed_then_batched(msc);
+        CHECK_EQUAL(2, read_drive.aborts);
+        CHECK_EQUAL(0, read_drive.finishes);
+    }
+}
+
+static void a_read_stream_with_bad_data_at_the_end_fails_the_command(void)
+{
+    Msc *msc = started_with_read_stream();
+    read_drive.finish_fails = true;
+    check_read_failed_then_batched(msc);
+}
+
+static void a_read_stream_that_does_not_start_is_batched_at_once(void)
+{
+    Msc *msc = started_with_read_stream();
+    read_drive.begin_fails = true;
+    ask_long_read(msc, sizeof long_read);
+    CHECK_EQUAL(0, collect_long_read(msc, sizeof long_read));
+    CHECK(long_read_intact());
+    CHECK_EQUAL(0, read_drive.aborts);
+}
+
+static void a_reset_during_a_read_stream_stops_the_drive(void)
+{
+    Msc *msc = started_with_read_stream();
+    ask_long_read(msc, sizeof long_read);
+    msc_pump(msc);
+    CHECK(msc_streams_in(msc));
+    msc_reset(msc);
+    msc_reset(msc);
+    CHECK_EQUAL(1, read_drive.aborts);
+    CHECK(!msc_streams_in(msc));
+    ask_long_read(msc, sizeof long_read);
+    CHECK_EQUAL(0, collect_long_read(msc, sizeof long_read));
+    CHECK(long_read_intact());
+}
+
 int main(void)
 {
     static const TestCase cases[] = {
@@ -984,6 +1385,19 @@ int main(void)
         TEST_CASE(a_short_data_phase_writes_only_the_whole_sectors_received),
         TEST_CASE(a_reset_drops_a_partly_filled_batch),
         TEST_CASE(a_missing_buffer_falls_back_to_single_sectors),
+        TEST_CASE(a_long_write_is_one_stream_and_lands_intact),
+        TEST_CASE(a_stream_that_fails_midway_is_tried_once_more_and_then_batched),
+        TEST_CASE(a_stream_the_drive_does_not_confirm_fails_the_command),
+        TEST_CASE(a_stream_that_does_not_start_is_batched_at_once),
+        TEST_CASE(a_stream_that_failed_once_is_tried_again),
+        TEST_CASE(short_writes_are_not_streamed),
+        TEST_CASE(a_reset_during_a_stream_stops_the_drive),
+        TEST_CASE(a_long_read_is_one_stream_and_arrives_intact),
+        TEST_CASE(a_read_of_another_length_is_not_streamed),
+        TEST_CASE(a_read_stream_that_fails_midway_is_tried_once_more_and_then_batched),
+        TEST_CASE(a_read_stream_with_bad_data_at_the_end_fails_the_command),
+        TEST_CASE(a_read_stream_that_does_not_start_is_batched_at_once),
+        TEST_CASE(a_reset_during_a_read_stream_stops_the_drive),
     };
     return test_run_all(cases, TEST_CASE_COUNT(cases));
 }
