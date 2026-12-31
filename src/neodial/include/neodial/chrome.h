@@ -10,6 +10,7 @@
 
 enum {
     CHROME_STATUS_HEIGHT = 26,
+    CHROME_LOW_PERCENT = 10,
     CHROME_TOAST_MS = 1100,
     CHROME_VOLUME_MS = 1200
 };
@@ -29,8 +30,10 @@ void chrome_clock_status(Canvas *canvas, const Palette *palette, const char *clo
 void chrome_toast(Canvas *canvas, const Palette *palette, const char *text);
 void chrome_hold(Canvas *canvas, const Palette *palette, const char *text, int done, int most);
 void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most);
-void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail);
-void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message);
+void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail,
+                     int battery_percent);
+void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message,
+                   int battery_percent);
 void chrome_paragraph(Canvas *canvas, DrawText style, int baseline, int gap, const char *text);
 
 extern const char CHROME_PRODUCT_NAME[];

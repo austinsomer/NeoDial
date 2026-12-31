@@ -124,6 +124,28 @@ static void the_battery_in_the_corner_changes_with_the_cable(void)
     CHECK(memcmp(loose, plugged, sizeof loose) != 0);
 }
 
+static void a_low_battery_stands_out_until_it_is_plugged_in(void)
+{
+    static Color pixels[240 * 26];
+    const Palette *palette = palette_of(PALETTE_PAPER);
+    static const struct {
+        int percent;
+        bool plugged;
+        bool marked;
+    } CASES[] = {{-1, false, false},
+                 {0, false, true},
+                 {10, false, true},
+                 {11, false, false},
+                 {10, true, false}};
+    for (size_t index = 0; index < sizeof CASES / sizeof CASES[0]; index++) {
+        (void)chrome_set_status(true, CASES[index].plugged, CHROME_STOPPED);
+        Canvas canvas = canvas_make(pixels, (Rect){0, 0, 240, 26});
+        canvas_clear(&canvas, palette->bg);
+        chrome_status(&canvas, palette, "", CASES[index].percent);
+        CHECK_EQUAL(CASES[index].marked ? palette->acc : palette->ink, pixels[9 * 240 + 206]);
+    }
+}
+
 static int touched_above_clock(PaletteKind kind, const char *clock)
 {
     static Color pixels[240 * 320];
@@ -170,6 +192,7 @@ int main(void)
               following_again_after_a_wipe_brings_the_fonts_back,
               a_window_that_is_not_loaded_is_not_ready, the_lock_screen_draws_the_same_in_strips,
               the_charge_picture_fills_with_the_battery,
-              the_battery_in_the_corner_changes_with_the_cable, the_clock_glows_on_dark_themes_only,
+              the_battery_in_the_corner_changes_with_the_cable,
+              a_low_battery_stands_out_until_it_is_plugged_in, the_clock_glows_on_dark_themes_only,
               a_missing_window_leaves_the_lock_screen_blank);
 }

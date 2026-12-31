@@ -114,6 +114,14 @@ static bool read_charging(ArgumentCursor *cursor, SimOptions *options)
     return true;
 }
 
+static bool read_cable_start(ArgumentCursor *cursor, SimOptions *options)
+{
+    (void)cursor;
+    options->battery_charging = true;
+    options->cable_start = true;
+    return true;
+}
+
 static bool read_frame(ArgumentCursor *cursor, uint32_t *frame)
 {
     unsigned long value = 0;
@@ -184,6 +192,7 @@ static const OptionSpec OPTION_SPECS[] = {
     {"--internal", read_internal_directory},
     {"--battery", read_battery},
     {"--charging", read_charging},
+    {"--cable-start", read_cable_start},
     {"--plug-at", read_plug_at},
     {"--unplug-at", read_unplug_at},
     {"--no-clock", read_no_clock},

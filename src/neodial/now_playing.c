@@ -53,7 +53,6 @@ enum {
     ICON_SMALL = 13,
     QUEUE_BIG = 18,
     QUEUE_SMALL = 12,
-    LOW_BATTERY = 10,
     FADE_START = 357,
     FADE_SPAN = 90,
     DISABLED_PERCENT = 35,
@@ -512,7 +511,7 @@ static void draw_covers(Canvas *canvas, const NowPlaying *screen, NowPlayingLook
     }
     int clear = between(FADE_TOP - raised, HOME_PLAYING_CLEAR, look.home);
     cover_fade(&area, (CoverFade){clear, solid, DRAW_OPAQUE, bg});
-    bool low = look.battery_percent >= 0 && look.battery_percent <= LOW_BATTERY;
+    bool low = look.battery_percent >= 0 && look.battery_percent <= CHROME_LOW_PERCENT;
     int before = low ? DRAW_OPAQUE : between(0, DRAW_OPAQUE, lift);
     int strength = between(before, DRAW_OPAQUE, look.home);
     if (strength > 0) {

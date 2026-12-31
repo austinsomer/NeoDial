@@ -43,7 +43,8 @@ static void print_usage(void)
           "                [--keys up,down,play,menu,back,power[:long],...]\n"
           "                [--card MUSIC_DIR] [--system-dir DIR_WITH_LIBRARY_DB]\n"
           "                [--internal INTERNAL_MUSIC_DIR]\n"
-          "                [--battery PERCENT] [--charging] [--plug-at FRAME] [--unplug-at FRAME]\n"
+          "                [--battery PERCENT] [--charging] [--cable-start] [--plug-at FRAME] "
+          "[--unplug-at FRAME]\n"
           "                [--no-clock] [--clock-unset]\n"
           "                [--clock-date YYYY-MM-DD] [--write-playlists]\n",
           stderr);
@@ -210,6 +211,9 @@ int main(int argument_count, char **arguments)
     sim_storage_allow_playlists(session.options.playlists_writable);
     sim_audio_start(session.options.headless);
     sim_power_configure(session.options.battery_percent, session.options.battery_charging);
+    if (session.options.cable_start) {
+        sim_power_start_on_cable();
+    }
     sim_time_configure(session.options.clock_absent, session.options.clock_unset);
     if (session.options.clock_year != 0) {
         sim_time_start_on(session.options.clock_year, session.options.clock_month,

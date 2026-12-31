@@ -362,6 +362,7 @@ void board_main(void)
     board_watchdog_start();
     if (board_restart_take_mark()) {
         usb_state = USB_STATE_HANDLED;
+        (void)hal_power_take_usb_start();
     }
     uint32_t boot_millivolts = battery_millivolts(board_battery_boot_reading());
     board_input_start();

@@ -76,14 +76,16 @@ void chrome_bolt(Canvas *canvas, DrawFine centre, int height, Color color, Color
 
 static int battery(Canvas *canvas, const Palette *palette, int percent)
 {
+    bool low = percent >= 0 && percent <= CHROME_LOW_PERCENT && !status.plugged;
     Color ink = palette->ink;
+    Color cell = low ? palette->acc : ink;
     int left = BATTERY_LEFT;
     if (status.percent && percent >= 0) {
         char text[8];
         StringBuilder builder = string_builder_make(text, sizeof text);
         string_builder_append_unsigned(&builder, (uint32_t)percent);
         string_builder_append_char(&builder, '%');
-        DrawText style = {.font = &FONT_NEODIAL_REGULAR_11, .color = ink, .align = DRAW_RIGHT};
+        DrawText style = {.font = &FONT_NEODIAL_REGULAR_11, .color = cell, .align = DRAW_RIGHT};
         draw_text(canvas, style, (Point){PERCENT_RIGHT, STATUS_BASELINE}, text);
         left = PERCENT_RIGHT - text_width(&FONT_NEODIAL_REGULAR_11, text);
     }
@@ -95,14 +97,14 @@ static int battery(Canvas *canvas, const Palette *palette, int percent)
         canvas_fill_rect(canvas, (Rect){left - 8, PLAY_MID - 4, 2, 9}, ink);
         left -= PLAY_WIDTH;
     }
-    canvas_fill_rect(canvas, (Rect){206, 9, 19, 1}, ink);
-    canvas_fill_rect(canvas, (Rect){206, 17, 19, 1}, ink);
-    canvas_fill_rect(canvas, (Rect){206, 9, 1, 9}, ink);
-    canvas_fill_rect(canvas, (Rect){224, 9, 1, 9}, ink);
-    canvas_fill_rect(canvas, (Rect){225, 12, 2, 3}, ink);
-    int fill = percent < 0 ? 15 : percent * 15 / 100;
+    canvas_fill_rect(canvas, (Rect){206, 9, 19, 1}, cell);
+    canvas_fill_rect(canvas, (Rect){206, 17, 19, 1}, cell);
+    canvas_fill_rect(canvas, (Rect){206, 9, 1, 9}, cell);
+    canvas_fill_rect(canvas, (Rect){224, 9, 1, 9}, cell);
+    canvas_fill_rect(canvas, (Rect){225, 12, 2, 3}, cell);
+    int fill = percent > 0 ? (percent * 15 + 99) / 100 : 0;
     canvas_fill_rect(canvas, (Rect){208, 11, fill, 5},
-                     status.plugged && palette->meter != 0 ? palette->meter : ink);
+                     status.plugged && palette->meter != 0 ? palette->meter : cell);
     if (status.plugged) {
         chrome_bolt(canvas, (DrawFine){BOLT_X, BOLT_Y}, BOLT_HEIGHT, ink, palette->bg);
     }
@@ -160,10 +162,11 @@ void chrome_volume(Canvas *canvas, const Palette *palette, int level, int most)
     canvas_fill_rect(canvas, (Rect){84, VOLUME_TOP + 11, filled, 3}, palette->acc);
 }
 
-void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail)
+void chrome_progress(Canvas *canvas, const Palette *palette, const char *title, const char *detail,
+                     int battery_percent)
 {
     canvas_clear(canvas, palette->bg);
-    chrome_status(canvas, palette, "LIBRARY", -1);
+    chrome_status(canvas, palette, "LIBRARY", battery_percent);
     DrawText heading = {
         .font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
     draw_text(canvas, heading, (Point){SCREEN_WIDTH / 2, 160}, title);
@@ -192,10 +195,11 @@ void chrome_paragraph(Canvas *canvas, DrawText style, int baseline, int gap, con
     }
 }
 
-void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message)
+void chrome_notice(Canvas *canvas, const Palette *palette, const char *title, const char *message,
+                   int battery_percent)
 {
     canvas_clear(canvas, palette->bg);
-    chrome_status(canvas, palette, title, -1);
+    chrome_status(canvas, palette, title, battery_percent);
     DrawText style = {.font = &FONT_NEODIAL_MEDIUM_15, .color = palette->ink, .align = DRAW_CENTER};
     chrome_paragraph(canvas, style, NOTICE_TOP, NOTICE_LINE_GAP, message);
 }

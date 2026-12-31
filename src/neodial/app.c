@@ -96,6 +96,11 @@ enum {
     OFF_AGAIN_MS = 5000,
     EMPTY_NOTICE_MS = 2000,
     CHARGED_PERCENT = 95,
+    CHARGE_LIT_MS = 5000,
+    CABLE_GONE_MS = 1000,
+    VERY_LOW_PERCENT = 5,
+    LOW_AGAIN_PERCENT = 13,
+    LOW_TOAST_MS = 3000,
     TOAST_BYTES = 96,
     PAGE_LISTS = 2,
     CLOCK_PAGE = 0,
@@ -255,6 +260,11 @@ typedef struct NeoDialApp {
     bool cable_seen;
     bool charge_shown;
     bool charged;
+    bool off_on_cable;
+    bool cable_start;
+    uint32_t off_lit_ms;
+    uint32_t cable_ms;
+    int low_warned;
     LowBattery low_battery;
     bool battery_empty;
     bool going_off;
@@ -1936,6 +1946,13 @@ static void set_dimmed(bool dimmed)
     hal_display_set_brightness(dimmed ? SETTINGS_BRIGHTNESS_MIN : app.settings.settings.brightness);
 }
 
+static int screen_battery(void)
+{
+    HalBattery battery = hal_power_battery();
+    (void)chrome_set_status(!app.prefs.hide_battery_percent, battery.usb_power, CHROME_STOPPED);
+    return battery.known ? battery.percent : -1;
+}
+
 static void follow_status(void)
 {
     PlayerStatus status = playback();
@@ -2047,8 +2064,40 @@ static void save_place(void)
     player_save(&app.player);
 }
 
+static void quiet(void)
+{
+    sounder_stop(&app.sounder);
+    if (playback().state == PLAYER_PLAYING) {
+        player_toggle_pause(&app.player);
+    }
+}
+
+static void switch_off_on_cable(void)
+{
+    app.off_on_cable = true;
+    app.going_off = false;
+    app.sleep.choice = 0;
+    quiet();
+    listen_history_close(&app.history, app.now_ms);
+    save_place();
+    player_release_output(&app.player);
+    bluetooth_link_sleep(&app.bluetooth);
+    app.off_lit_ms = app.now_ms;
+    app.cable_ms = app.now_ms;
+    app.toast.until_ms = app.now_ms;
+    set_dimmed(false);
+    if (!app.display_on) {
+        set_display(true);
+    }
+    app.dirty = true;
+}
+
 static void power_off(void)
 {
+    if (hal_power_battery().usb_power) {
+        switch_off_on_cable();
+        return;
+    }
     frame_diff_forget(&frame_diff);
     show_farewell("Turning off");
     listen_history_close(&app.history, app.now_ms);
@@ -2073,7 +2122,9 @@ static void say_battery_empty(void)
 
 static void wait_to_go_off(void)
 {
-    if (app.now_ms - app.going_off_since_ms >= EMPTY_NOTICE_MS) {
+    if (hal_power_battery().usb_power) {
+        switch_off_on_cable();
+    } else if (app.now_ms - app.going_off_since_ms >= EMPTY_NOTICE_MS) {
         hal_display_set_power(false);
         app.lit = false;
         hal_power_off();
@@ -2092,14 +2143,6 @@ static uint32_t clock_seconds(bool *clock_set)
     WallCivil civil;
     *clock_set = time_now(&civil);
     return wall_clock_seconds_of(&civil);
-}
-
-static void quiet(void)
-{
-    sounder_stop(&app.sounder);
-    if (playback().state == PLAYER_PLAYING) {
-        player_toggle_pause(&app.player);
-    }
 }
 
 static bool ring_with(BrowseQuery query, bool shuffled)
@@ -2445,15 +2488,20 @@ static void act_on_screen(InputAction action)
     }
 }
 
-static void read_input(void)
+static void take_keys(void)
 {
     HalKeyTransition transition;
     while (hal_input_next_transition(&transition)) {
         input_key(&app.input, transition);
     }
     input_update(&app.input, app.now_ms);
+}
+
+static void read_input(void)
+{
+    take_keys();
     InputAction action;
-    while (input_next(&app.input, &action)) {
+    while (!app.off_on_cable && input_next(&app.input, &action)) {
         awake_touch(&app.awake, app.now_ms);
         app.rest_since_ms = app.now_ms;
         set_dimmed(false);
@@ -3258,7 +3306,7 @@ static void draw_scanning(void *context, Canvas *canvas)
     StringBuilder builder = string_builder_make(count, sizeof count);
     string_builder_append_unsigned(&builder, app.scanned_tracks);
     string_builder_append(&builder, " SONGS");
-    chrome_progress(canvas, app.palette, "Scanning your music", count);
+    chrome_progress(canvas, app.palette, "Scanning your music", count, app.view.battery_percent);
 }
 
 static void show_scan_progress(uint32_t files, uint32_t tracks)
@@ -3280,7 +3328,7 @@ static void draw_album_step(void *context, Canvas *canvas)
     string_builder_append(&builder, " OF ");
     string_builder_append_unsigned(&builder, app.albums_total);
     string_builder_append(&builder, " ALBUMS");
-    chrome_progress(canvas, app.palette, album_step, count);
+    chrome_progress(canvas, app.palette, album_step, count, app.view.battery_percent);
 }
 
 static void show_album_step(const char *title, uint32_t done, uint32_t total)
@@ -3306,7 +3354,7 @@ static void draw_building_stations(void *context, Canvas *canvas)
     string_builder_append(&builder, " OF ");
     string_builder_append_unsigned(&builder, app.stations_total);
     string_builder_append(&builder, " SONGS");
-    chrome_progress(canvas, app.palette, "Tuning the radio", count);
+    chrome_progress(canvas, app.palette, "Tuning the radio", count, app.view.battery_percent);
 }
 
 static void show_station_progress(uint32_t done, uint32_t total)
@@ -3473,6 +3521,7 @@ ECHO_STARTUP_CODE static void start_up(void)
     ensure_stations();
     refresh_view();
     app.cable_seen = app.usb_power;
+    app.cable_start = hal_power_take_usb_start() && !hal_system_start_info().warm;
     show_loading(MOTION_ONE);
 }
 
@@ -3502,6 +3551,109 @@ static void follow_meter(void)
     }
 }
 
+static const char *charge_note(void)
+{
+    return app.charged ? "Charged" : app.usb_power ? "Charging" : "Unplugged";
+}
+
+static void draw_off_on_cable(void *context, Canvas *canvas)
+{
+    (void)context;
+    LockLook look = {.palette = app.palette,
+                     .heading = "OFF",
+                     .meter = &app.meter,
+                     .clock = app.view.clock,
+                     .title = "",
+                     .detail = "Hold Power to turn on",
+                     .battery_percent = app.view.battery_percent,
+                     .charge = true,
+                     .charge_note = charge_note()};
+    lock_view_draw(canvas, &look);
+}
+
+static void light_off_screen(void)
+{
+    app.off_lit_ms = app.now_ms;
+    if (!app.display_on) {
+        set_display(true);
+    }
+    app.dirty = true;
+}
+
+static void switch_on(void)
+{
+    app.off_on_cable = false;
+    bluetooth_link_start(&app.bluetooth, NULL, app.now_ms);
+    if (app.display_on) {
+        show_first_screen();
+    } else {
+        set_display(true);
+    }
+    app.depth = 1;
+    app.charge_shown = false;
+    app.cable_seen = app.usb_power;
+    app.rest_since_ms = app.now_ms;
+    awake_touch(&app.awake, app.now_ms);
+    app.dirty = true;
+    app_show_splash();
+}
+
+static void step_off_on_cable(void)
+{
+    take_keys();
+    InputAction action;
+    while (input_next(&app.input, &action)) {
+        if (action.kind == INPUT_POWER_HOLD) {
+            switch_on();
+            return;
+        }
+        light_off_screen();
+    }
+    if (app.now_ms - app.info_refreshed_ms > INFO_REFRESH_MS) {
+        app.info_refreshed_ms = app.now_ms;
+        refresh_clock_and_battery();
+        app.dirty = true;
+    }
+    if (app.usb_power) {
+        app.cable_ms = app.now_ms;
+    } else if (app.now_ms - app.cable_ms >= CABLE_GONE_MS) {
+        hal_display_set_power(false);
+        app.lit = false;
+        hal_power_off();
+        return;
+    }
+    if (app.display_on && app.now_ms - app.off_lit_ms >= CHARGE_LIT_MS) {
+        set_display(false);
+    }
+    if (app.display_on && app.dirty) {
+        app.dirty = false;
+        (void)screen_battery();
+        render_with((FrameDrawer){.draw = draw_off_on_cable, .context = NULL});
+    }
+}
+
+static void follow_low_battery(void)
+{
+    int percent = app.view.battery_percent;
+    if (app.usb_power || percent >= LOW_AGAIN_PERCENT) {
+        app.low_warned = 0;
+        return;
+    }
+    int level = percent < 0 || percent > CHROME_LOW_PERCENT ? 0
+                : percent > VERY_LOW_PERCENT                ? 1
+                                                            : 2;
+    if (level <= app.low_warned || !app.display_on || app.intro) {
+        return;
+    }
+    app.low_warned = level;
+    StringBuilder text = string_builder_make(app.toast.text, sizeof app.toast.text);
+    string_builder_append(&text, "Battery low \xC2\xB7 ");
+    string_builder_append_unsigned(&text, (uint32_t)percent);
+    string_builder_append_char(&text, '%');
+    app.toast.until_ms = app.now_ms + LOW_TOAST_MS;
+    app.dirty = true;
+}
+
 void app_step(void)
 {
     hal_audio_service();
@@ -3522,6 +3674,14 @@ void app_step(void)
     }
     use_wanted_clock();
     clock_store_step(&app.clock, app.now_ms);
+    if (app.cable_start) {
+        app.cable_start = false;
+        switch_off_on_cable();
+    }
+    if (app.off_on_cable) {
+        step_off_on_cable();
+        return;
+    }
     follow_history();
     spoken_store_follow(&app.spoken, playback(), app.now_ms);
     if (setup_sleep_ended(&app.sleep, app.now_ms)) {
@@ -3538,6 +3698,9 @@ void app_step(void)
     follow_level();
     step_bluetooth();
     read_input();
+    if (app.off_on_cable) {
+        return;
+    }
     if (app.display_on) {
         update_screens(elapsed);
     }
@@ -3555,6 +3718,7 @@ void app_step(void)
         return;
     }
     follow_cable();
+    follow_low_battery();
     if (app.music_check_wanted && !app.intro) {
         check_music();
     }
@@ -3564,6 +3728,9 @@ void app_step(void)
     }
     follow_status();
     follow_awake();
+    if (app.off_on_cable) {
+        return;
+    }
     if (app.intro && (!app.display_on || top() != SCREEN_HOME || home_moving(&app.home) ||
                       app.now_ms - app.intro_started_ms >= INTRO_MS)) {
         app.intro = false;
@@ -3607,6 +3774,7 @@ int app_screen_depth(void)
 typedef struct Notice {
     const char *title;
     const char *message;
+    int battery_percent;
 } Notice;
 
 static void draw_loading(void *context, Canvas *canvas)
@@ -3655,6 +3823,7 @@ void app_show_usb(const AppUsbLook *look)
     bool still = app.reduce_motion;
     UsbLook usb = {.title = look->title,
                    .note = look->note,
+                   .battery_percent = screen_battery(),
                    .energy = still ? 0 : look->energy,
                    .connected = look->connected,
                    .connected_ms = still ? BLOCK_INTRO_MS : look->connected_ms,
@@ -3671,8 +3840,10 @@ static void draw_safe(void *context, Canvas *canvas)
 
 void app_show_safe(const char *title, const char *note, uint32_t elapsed_ms)
 {
-    SafeLook safe = {
-        .title = title, .note = note, .elapsed_ms = app.reduce_motion ? BLOCK_SAFE_MS : elapsed_ms};
+    SafeLook safe = {.title = title,
+                     .note = note,
+                     .battery_percent = screen_battery(),
+                     .elapsed_ms = app.reduce_motion ? BLOCK_SAFE_MS : elapsed_ms};
     render_with((FrameDrawer){.draw = draw_safe, .context = &safe});
     app.dirty = true;
 }
@@ -3681,13 +3852,14 @@ static void draw_notice(void *context, Canvas *canvas)
 {
     const Notice *notice = context;
     const Palette *palette = app.palette != NULL ? app.palette : palette_of(PALETTE_PAPER);
-    chrome_notice(canvas, palette, notice->title, notice->message);
+    chrome_notice(canvas, palette, notice->title, notice->message, notice->battery_percent);
 }
 
 void app_show_notice(const char *title, const char *message)
 {
     Notice notice = {.title = title != NULL ? title : "",
-                     .message = message != NULL ? message : ""};
+                     .message = message != NULL ? message : "",
+                     .battery_percent = screen_battery()};
     render_with((FrameDrawer){.draw = draw_notice, .context = &notice});
     app.dirty = true;
 }
@@ -3697,6 +3869,7 @@ void app_wake(void)
     awake_touch(&app.awake, hal_clock_milliseconds());
     set_dimmed(false);
     app.dirty = true;
+    app.off_lit_ms = hal_clock_milliseconds();
     if (!app.display_on) {
         set_display(true);
     }
@@ -3853,7 +4026,7 @@ void app_request_rescan_if_music_changed(void)
 
 void app_show_splash(void)
 {
-    if (app.reduce_motion || !app.display_on) {
+    if (app.reduce_motion || !app.display_on || app.cable_start || app.off_on_cable) {
         return;
     }
     app.intro = true;
@@ -3863,7 +4036,7 @@ void app_show_splash(void)
 
 bool app_charging(void)
 {
-    return false;
+    return app.off_on_cable;
 }
 
 bool app_idle(void)

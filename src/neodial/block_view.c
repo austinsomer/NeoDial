@@ -297,6 +297,7 @@ static Bar connected_bar(int column, const UsbLook *look)
 void block_usb_draw(Canvas *canvas, const Palette *palette, const UsbLook *look)
 {
     canvas_clear(canvas, palette->bg);
+    chrome_status(canvas, palette, "", look->battery_percent);
     draw_title(canvas, palette, look->title);
     Blocks blocks = blocks_of(canvas, palette);
     int covered[COLUMNS];
@@ -334,6 +335,7 @@ static void draw_check(const Blocks *blocks, uint32_t elapsed_ms)
 void block_safe_draw(Canvas *canvas, const Palette *palette, const SafeLook *look)
 {
     canvas_clear(canvas, palette->bg);
+    chrome_status(canvas, palette, "", look->battery_percent);
     draw_title(canvas, palette, look->title);
     Blocks blocks = blocks_of(canvas, palette);
     for (int column = 0; column < COLUMNS; column++) {

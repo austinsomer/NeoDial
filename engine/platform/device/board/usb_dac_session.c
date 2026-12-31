@@ -112,7 +112,7 @@ static void append_battery(StringBuilder *line)
         string_builder_append(line, i18n_text(STR_USB_BATTERY_UNKNOWN));
         return;
     }
-    i18n_format(line, battery.charging ? STR_USB_BATTERY_CHARGING : STR_USB_BATTERY, arguments, 1);
+    i18n_format(line, battery.usb_power ? STR_USB_BATTERY_CHARGING : STR_USB_BATTERY, arguments, 1);
 }
 
 static void state_text(char *text, size_t capacity)

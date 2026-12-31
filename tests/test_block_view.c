@@ -42,20 +42,20 @@ static void draw_update_step(Canvas *canvas, const Palette *palette, int step)
 
 static void draw_usb_step(Canvas *canvas, const Palette *palette, int step)
 {
-    UsbLook look = {"Copying", "Don't unplug", step, true, (uint32_t)step, 12345};
+    UsbLook look = {"Copying", "Don't unplug", 64, step, true, (uint32_t)step, 12345};
     block_usb_draw(canvas, palette, &look);
 }
 
 static void draw_calm_step(Canvas *canvas, const Palette *palette, int step)
 {
-    UsbLook look = {"Connected", "Eject before unplugging", 0, true, BLOCK_INTRO_MS, 0};
+    UsbLook look = {"Connected", "Eject before unplugging", 64, 0, true, BLOCK_INTRO_MS, 0};
     look.connected = step > 0;
     block_usb_draw(canvas, palette, &look);
 }
 
 static void draw_safe_step(Canvas *canvas, const Palette *palette, int step)
 {
-    SafeLook look = {"Safe to unplug", "Both drives are ejected", (uint32_t)step};
+    SafeLook look = {"Safe to unplug", "Both drives are ejected", 64, (uint32_t)step};
     block_safe_draw(canvas, palette, &look);
 }
 

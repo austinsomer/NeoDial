@@ -13,6 +13,12 @@ enum {
 };
 
 static SimPower power;
+static bool usb_start;
+
+void sim_power_start_on_cable(void)
+{
+    usb_start = true;
+}
 
 void sim_power_configure(uint8_t battery_percent, bool charging)
 {
@@ -49,7 +55,9 @@ HalPowerHold hal_power_boot_hold(void)
 
 bool hal_power_take_usb_start(void)
 {
-    return false;
+    bool started = usb_start;
+    usb_start = false;
+    return started;
 }
 
 void hal_power_confirm_start(bool hold_required)

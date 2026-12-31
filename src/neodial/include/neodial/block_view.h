@@ -21,6 +21,7 @@ typedef struct UpdateLook {
 typedef struct UsbLook {
     const char *title;
     const char *note;
+    int battery_percent;
     int energy;
     bool connected;
     uint32_t connected_ms;
@@ -30,6 +31,7 @@ typedef struct UsbLook {
 typedef struct SafeLook {
     const char *title;
     const char *note;
+    int battery_percent;
     uint32_t elapsed_ms;
 } SafeLook;
 

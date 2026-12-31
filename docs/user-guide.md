@@ -156,6 +156,8 @@ While the cable is in, the battery at the top of the screen carries a lightning 
 
 The large battery also takes the place of the cover or spectrum when you wake the player on a cable with nothing playing. While music plays, the lock screen keeps its usual picture and says LOCKED · CHARGING at the top.
 
+Turning the player off with the cable in, or plugging a cable into a player that is off, shows OFF with the large battery. The screen goes dark after 5 seconds and any button lights it. Hold Power for 2 seconds to turn the player on. Pulling the cable switches it off completely.
+
 ## Using the Neo as a USB DAC
 
 1. Plug in the USB cable and pick DAC. The Neo shows "USB DAC". No driver is needed on Windows 10 and later, macOS, Linux or Android.
@@ -208,7 +210,7 @@ Settings opens on Bluetooth and four groups, each showing its most useful value.
 | Sleep timer | Off, 15, 30, 45, 60, 90 or 120 minutes, then pause. The volume goes down in the last minute |
 | Auto off | Switches off after a while with nothing playing (never while playing or charging) |
 | Battery % | On: the percentage shows beside the battery at the top of every screen |
-| Battery | Charge level. When it is empty, the player saves your place, shows "Battery empty" and switches off |
+| Battery | Charge level. At 10% the battery in the corner changes colour and "Battery low" shows for a moment, and again at 5%. When it is empty, the player saves your place, shows "Battery empty" and switches off |
 
 ### System
 
