@@ -2354,11 +2354,7 @@ static void act_in_the_dark(InputAction action)
 {
     switch (action.kind) {
     case INPUT_OK:
-        if (app.display_on) {
-            play_or_pause();
-        } else {
-            set_display(true);
-        }
+        play_or_pause();
         return;
     case INPUT_POWER:
         set_display(true);

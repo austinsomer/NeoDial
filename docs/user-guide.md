@@ -31,7 +31,7 @@ NeoDial installs the highest-numbered `DP3_Vnnn.IMG` it finds. Once it's install
 | Control | Screen on | Screen off |
 |---|---|---|
 | Turn the wheel | Move one step per click | Nothing |
-| OK, press | Act on what's under the pointer | Screen on, at the lock screen |
+| OK, press | Act on what's under the pointer | Play / pause |
 | OK, hold | Go back one level | Nothing |
 | Vol + / Vol −, press | Volume one step up or down | The same |
 | Vol + / Vol −, press then turn | For a moment after a press, the wheel changes the volume | The same |
@@ -105,7 +105,7 @@ Utilities on Home opens Sleep sounds: Rain, Thunderstorm, Waves, Crickets, Fire 
 
 **Timer**, below the sounds, is how long a sound plays: Off, 15, 30, 45, 60, 90 or 120 minutes. It starts by itself with the first sound, and the volume goes down slowly in the last minute. Utilities also has the **Sleep timer** for music, the same one as in Settings.
 
-With the screen off, OK turns the screen on, and on the lock screen OK stops the sound and starts it again. Holding a volume button changes to the next or previous sound, with the screen on or off. Unplugging the headphones or losing the Bluetooth connection stops it.
+With the screen off, OK stops the sound and starts it again, and holding a volume button changes to the next or previous sound. Unplugging the headphones or losing the Bluetooth connection stops it.
 
 The sounds are files on the card, in `/.echo/sounds`. All but Brown noise are real recordings, free to use; [sounds.md](sounds.md) says where they come from and how to make the files. Leave the folder alone when you tidy the card.
 
