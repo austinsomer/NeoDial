@@ -36,6 +36,7 @@ NeoDial follows the same rules as the echopod engine it builds on.
 - `docs/prototype.html` is the interactive prototype. It decides look and feel; open it in a browser.
 - `tools/build_fonts.py` renders NeoDial's B612 sizes from `assets/fonts.json` into `src/neodial/fonts.c`. Run it after changing `assets/fonts.json` and commit the result (`--check` compares, on the same machine).
 - The version (`ECHO_FIRMWARE_VERSION`, shown in Settings → About) and the image number (`ECHO_NEO_IMAGE_NUMBER`) are set in `CMakeLists.txt`. 1.0.0 is `DP3_V300.IMG`, and each release goes one number higher. Image numbers must stay above the stock firmware's 137.
+- `tools/release.sh "What changed"` builds the pushed commit, runs the tests, checks the image and publishes it as a GitHub release of `origin`. Crate offers the newest release to the player, so only release what may be installed. `--dry-run` does everything except publishing.
 - `build/neo/sd-card/.echo/neo_image.bin` is only needed if the Neo can't read its internal flash. See `engine/docs/neo-hardware.md`.
 
 ## Commits and pull requests
