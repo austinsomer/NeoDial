@@ -4,6 +4,8 @@ Replacement firmware for the [Fosi DAP Neo](https://fosiaudio.com), built around
 
 This is austinsomer's fork of [BasilSkyWalk/NeoDial](https://github.com/BasilSkyWalk/NeoDial), with its own features and [its own releases](https://github.com/austinsomer/NeoDial/releases). [What's new and what's next](CHANGELOG.md).
 
+It has a companion desktop app for Linux, [Crate](#crate-the-companion-app), for music, playlists and updates.
+
 <table>
   <tr>
     <td align="center"><img src="docs/images/home.gif" width="200" alt="Home: turning the dial of sources"><br>Home</td>
@@ -47,7 +49,24 @@ To update, copy the new file the same way while NeoDial runs, then eject and unp
 
 These releases hold only NeoDial. Fosi Audio's official stock firmware, for recovering a player that won't start, is with the [original project's releases](https://github.com/BasilSkyWalk/NeoDial/releases).
 
+On Linux, [Crate](#crate-the-companion-app) can do these updates for you.
+
 The [user guide](docs/user-guide.md) covers the controls and everything else.
+
+## Crate, the companion app
+
+[Crate](https://github.com/austinsomer/crate) is a desktop app for Linux that looks after a Neo running NeoDial.
+
+![Crate: the albums of a home library, with those on the player marked](docs/images/crate.png)
+
+With it you can:
+
+- Browse and play your home music library, from Plex or a folder, and copy what you pick to the player.
+- Edit tags and covers, and make playlists and smart playlists.
+- Keep your place in audiobooks in step with Audiobookshelf.
+- Install new NeoDial releases when the player is connected.
+
+NeoDial works without it: you can copy music and updates to the player by hand.
 
 ## Built on EchoPod
 
